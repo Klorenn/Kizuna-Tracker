@@ -620,9 +620,8 @@ export default async function RetoPage({ params }: { params: Promise<{ id: strin
           requestedByMe={c.cancel_requested_by === user.id}
           requestedByOther={Boolean(c.cancel_requested_by) && c.cancel_requested_by !== user.id}
         />
-      ) : canDeleteChallenge(c.status, mine) ? (
-        <DeleteChallengeButton id={c.id} otherName={other} leave />
       ) : null}
+      {canDeleteChallenge(c.status, mine) ? <DeleteChallengeButton id={c.id} otherName={other} leave /> : null}
     </main>
   );
 }

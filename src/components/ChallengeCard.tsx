@@ -152,6 +152,7 @@ function ActiveCard({ data }: { data: ChallengeCardData }) {
   const activeItems = (data.items ?? []).filter((i) => i.status === "active");
   const multiActive = activeItems.length > 1;
   return (
+    <div className="flex flex-col gap-2">
     <Link href={`/retos/${data.id}`} className="block">
       <Card accent={p?.type === "weekly"} className="flex flex-col gap-3 p-4 pl-[19px]">
         <div className="flex items-center gap-3">
@@ -184,6 +185,8 @@ function ActiveCard({ data }: { data: ChallengeCardData }) {
         ) : null}
       </Card>
     </Link>
+    <DeleteChallengeButton id={data.id} otherName={data.otherName} />
+    </div>
   );
 }
 

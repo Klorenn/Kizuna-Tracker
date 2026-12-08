@@ -244,11 +244,11 @@ describe('canDeleteChallenge', () => {
     }
   })
 
-  it('lets only the creator delete a proposal, and nobody delete an active challenge', () => {
+  it('lets either player delete an active challenge, and only the creator delete a proposal', () => {
     expect(canDeleteChallenge('proposed', true)).toBe(true)
     expect(canDeleteChallenge('proposed', false)).toBe(false)
-    expect(canDeleteChallenge('active', true)).toBe(false)
-    expect(canDeleteChallenge('active', false)).toBe(false)
+    expect(canDeleteChallenge('active', true)).toBe(true)
+    expect(canDeleteChallenge('active', false)).toBe(true)
   })
 })
 

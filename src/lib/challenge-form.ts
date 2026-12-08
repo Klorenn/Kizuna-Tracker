@@ -53,11 +53,11 @@ export function stakeFromCategory(
 }
 
 /**
- * Finished, cancelled or declined: either player. A proposal nobody accepted yet: only the creator.
- * An active challenge is never deleted.
+ * Active, finished, cancelled or declined: either player. A proposal nobody accepted yet: only the creator.
+ * The database still refuses an active challenge whose unpaid debts do not cancel out.
  */
 export function canDeleteChallenge(status: string, viewerIsCreator: boolean): boolean {
-  if (status === 'finished' || status === 'cancelled' || status === 'declined') return true
+  if (status === 'active' || status === 'finished' || status === 'cancelled' || status === 'declined') return true
   if (status === 'proposed') return viewerIsCreator
   return false
 }
