@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { CatJump } from "@/components/brand/CatJump";
 import { ActivityHeatmap } from "@/components/profile/ActivityHeatmap";
-import { CancelChallengeButton, Pill } from "@/components/ChallengeCard";
+import { CancelChallengeButton, DeleteChallengeButton, Pill } from "@/components/ChallengeCard";
 import { FeedItem } from "@/components/FeedItem";
 import { RejectPhotoButton } from "@/components/RejectSheet";
 import { ChallengeItemRow } from "@/components/ChallengeItemRow";
@@ -16,7 +16,7 @@ import { canReject, periodsFor, REJECT_WINDOW_MS } from "@/domain/challenges";
 import { localDate } from "@/domain/dates";
 import { toHabitColor, type HabitColor } from "@/domain/habit-colors";
 import { formatCLP, netBalances } from "@/domain/ledger";
-import { REJECT_LABEL, stakeLabel, stakePhrase, type RejectReason } from "@/lib/challenge-form";
+import { canDeleteChallenge, REJECT_LABEL, stakeLabel, stakePhrase, type RejectReason } from "@/lib/challenge-form";
 import {
   challengeFrequency,
   countingDates,
@@ -611,6 +611,8 @@ export default async function RetoPage({ params }: { params: Promise<{ id: strin
           requestedByMe={c.cancel_requested_by === user.id}
           requestedByOther={Boolean(c.cancel_requested_by) && c.cancel_requested_by !== user.id}
         />
+      ) : canDeleteChallenge(c.status, mine) ? (
+        <DeleteChallengeButton id={c.id} otherName={other} leave />
       ) : null}
     </main>
   );

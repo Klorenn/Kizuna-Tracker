@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
-  formModeFor,
+  canDeleteChallenge,
+  STAKE_NOTE_PRESET,
+  stakeFromCategory,
   termsFromExisting,
   termsSummary,
   openTermsByRival,
+  subRetoHabitId,
+  subRetoTitle,
+  takenHabitIds,
   parseRetoParam,
   resolveAddMode,
   parseNewChallengeParams,
@@ -153,7 +158,7 @@ describe('parseRetoParam', () => {
   })
 })
 
-describe('resolveAddMode (?reto= or a friend with an open challenge)', () => {
+describe('resolveAddMode (?reto= opens Sub-reto, ?amigo= does not)', () => {
   const terms = openTermsByRival([row({ id: 'c1' }), row({ id: 'c2', rival_id: 'zed' })], 'me')
   it('?reto= picks that challenge and its rival', () => {
     expect(resolveAddMode(terms, { reto: 'c2', rival: null })).toEqual({ rivalId: 'zed', terms: terms.zed })
@@ -161,17 +166,19 @@ describe('resolveAddMode (?reto= or a friend with an open challenge)', () => {
   it('?reto= wins over ?amigo=', () => {
     expect(resolveAddMode(terms, { reto: 'c2', rival: 'ana' })?.rivalId).toBe('zed')
   })
-  it('a friend with an open challenge is add mode too', () => {
-    expect(resolveAddMode(terms, { reto: null, rival: 'ana' })).toEqual({ rivalId: 'ana', terms: terms.ana })
+  it('?amigo= stays on Nuevo reto even when that friend already has a challenge', () => {
+    expect(resolveAddMode(terms, { reto: null, rival: 'ana' })).toBeNull()
   })
-  it('unknown challenge, closed challenge or no open challenge: normal mode', () => {
+  it('unknown challenge or no param: Nuevo reto', () => {
     expect(resolveAddMode(terms, { reto: 'nope', rival: null })).toBeNull()
     expect(resolveAddMode(terms, { reto: null, rival: 'other' })).toBeNull()
     expect(resolveAddMode(terms, { reto: null, rival: null })).toBeNull()
   })
-  it('a challenge the viewer cannot add to (proposed by the other) is not add mode', () => {
+  it('?reto= still opens a challenge this player cannot add to yet', () => {
     const t = openTermsByRival([row({ status: 'proposed', creator_id: 'ana', rival_id: 'me' })], 'me')
-    expect(resolveAddMode(t, { reto: 'c1', rival: null })).toBeNull()
+    const mode = resolveAddMode(t, { reto: 'c1', rival: null })
+    expect(mode).toEqual({ rivalId: 'ana', terms: t.ana })
+    expect(mode?.terms.canAdd).toBe(false)
   })
 })
 
@@ -194,28 +201,54 @@ describe('validateAddItemInput', () => {
   })
 })
 
-describe('formModeFor', () => {
-  const t = (o = {}) => ({
-    id: 'c1',
-    status: 'active',
-    frequency: { type: 'daily' as const },
-    weeks: 4,
-    fineAmount: 1000,
-    stakeNote: null,
-    startsOn: null,
-    timezone: 'America/Santiago',
-    canAdd: true,
-    ...o,
+describe('stakeFromCategory', () => {
+  it('keeps money as a fine and never a note', () => {
+    expect(stakeFromCategory('money', 2500, '10 flexiones')).toEqual({
+      fineAmount: 2500,
+      stakeNote: null,
+      stake: 'money',
+    })
   })
-  it('no rival or no open challenge: a new challenge', () => {
-    expect(formModeFor({}, '')).toEqual({ mode: 'new' })
-    expect(formModeFor({ ana: t() }, 'zed')).toEqual({ mode: 'new' })
+
+  it('stores sin multa with no amount and no note', () => {
+    expect(stakeFromCategory('none', 2500, 'algo')).toEqual({ fineAmount: 0, stakeNote: null, stake: 'none' })
   })
-  it('an open challenge I can add to: add mode with its terms', () => {
-    expect(formModeFor({ ana: t() }, 'ana')).toEqual({ mode: 'add', terms: t() })
+
+  it('stores Ejercicio, Comida, Favor and Otra as a note the person can rewrite', () => {
+    expect(STAKE_NOTE_PRESET.exercise).toBe('10 flexiones')
+    expect(STAKE_NOTE_PRESET.food).toBe('invitas el almuerzo')
+    expect(STAKE_NOTE_PRESET.favor).toBe('le debes un favor')
+    expect(stakeFromCategory('exercise', 2500, '20 sentadillas')).toEqual({
+      fineAmount: 0,
+      stakeNote: '20 sentadillas',
+      stake: 'custom',
+    })
+    expect(stakeFromCategory('food', 0, STAKE_NOTE_PRESET.food!)).toMatchObject({ stake: 'custom', fineAmount: 0 })
+    expect(stakeFromCategory('favor', 0, 'le debes un café')).toMatchObject({ stakeNote: 'le debes un café' })
+    expect(stakeFromCategory('other', 0, 'correr 5 km')).toMatchObject({ stakeNote: 'correr 5 km', stake: 'custom' })
+    expect(
+      validateChallengeInput({
+        ...base,
+        ...stakeFromCategory('exercise', 0, '20 sentadillas'),
+      }),
+    ).toEqual({ ok: true })
+    expect(validateChallengeInput({ ...base, ...stakeFromCategory('other', 0, '   ') }).ok).toBe(false)
   })
-  it('an open challenge I cannot add to: blocked, pointing at it', () => {
-    expect(formModeFor({ ana: t({ canAdd: false }) }, 'ana')).toEqual({ mode: 'blocked', challengeId: 'c1' })
+})
+
+describe('canDeleteChallenge', () => {
+  it('lets either player delete a finished, cancelled or declined challenge', () => {
+    for (const status of ['finished', 'cancelled', 'declined']) {
+      expect(canDeleteChallenge(status, true)).toBe(true)
+      expect(canDeleteChallenge(status, false)).toBe(true)
+    }
+  })
+
+  it('lets only the creator delete a proposal, and nobody delete an active challenge', () => {
+    expect(canDeleteChallenge('proposed', true)).toBe(true)
+    expect(canDeleteChallenge('proposed', false)).toBe(false)
+    expect(canDeleteChallenge('active', true)).toBe(false)
+    expect(canDeleteChallenge('active', false)).toBe(false)
   })
 })
 
@@ -253,5 +286,31 @@ describe('termsFromExisting', () => {
     const terms = { status: 'active', frequency: { type: 'daily' as const }, weeks: 2, fineAmount: 1000 }
     expect(termsFromExisting('c9', terms)).toMatchObject({ id: 'c9', status: 'active', weeks: 2, canAdd: true })
     expect(termsFromExisting('c9', { ...terms, status: 'proposed' }).canAdd).toBe(false)
+  })
+})
+
+describe('subRetoTitle', () => {
+  const row = {
+    creator_id: 'ana',
+    creator_habit_id: 'leer',
+    rival_habit_id: 'correr' as string | null,
+  }
+  it('uses the creator habit for the creator and the rival habit once it exists', () => {
+    expect(subRetoHabitId(row, 'ana')).toBe('leer')
+    expect(subRetoHabitId(row, 'beto')).toBe('correr')
+    expect(subRetoHabitId({ ...row, rival_habit_id: null }, 'beto')).toBe('leer')
+  })
+  it('names the challenge and the other person', () => {
+    expect(subRetoTitle('Leer', 'Beto Prueba')).toBe('Leer · Beto')
+    expect(subRetoTitle('  ', null)).toBe('Reto')
+  })
+  it('hides only the habits this person already plays on a live sub-reto', () => {
+    const items = [
+      { status: 'active', creator_habit_id: 'leer', rival_habit_id: 'correr' },
+      { status: 'withdrawn', creator_habit_id: 'gym', rival_habit_id: null },
+      { status: 'proposed', creator_habit_id: null, rival_habit_id: 'agua' },
+    ]
+    expect(takenHabitIds(items, true)).toEqual(['leer'])
+    expect(takenHabitIds(items, false)).toEqual(['correr', 'agua'])
   })
 })

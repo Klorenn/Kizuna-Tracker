@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { ButtonLink } from "@/components/ui/Button";
+import { ClosePractice } from "./practica/PracticeForm";
 import { practiceReport } from "@/domain/personal-challenge";
 import { formatCLP } from "@/domain/ledger";
 import { localDate } from "@/domain/dates";
@@ -78,7 +79,7 @@ export default async function RetosPage() {
       .select(
         `id,creator_id,rival_id,creator_habit_id,rival_habit_id,cancel_requested_by,frequency_type,target_per_week,requires_photo,weeks,fine_amount,stake_note,timezone,status,starts_on,created_at,challenge_items(${ITEM_COLUMNS})`,
       )
-      .in("status", ["proposed", "active", "finished", "cancelled"])
+      .in("status", ["proposed", "active", "finished", "cancelled", "declined"])
       .order("created_at", { ascending: false })
       .order("id")
       .range(from, to),
@@ -261,6 +262,19 @@ export default async function RetosPage() {
       return { status: c.status, data: { ...base, kind: "active", summary, progress } };
     }
 
+    if (c.status === "declined") {
+      return {
+        status: c.status,
+        data: {
+          ...base,
+          kind: "finished",
+          summary: mine ? `${other} rechazó el reto` : "Rechazaste el reto",
+          outcome: "Rechazado",
+          link: false,
+        },
+      };
+    }
+
     // finished / cancelled
     const mineDebts = debts.filter((d) => d.challenge_id === c.id);
     const iOwe = mineDebts.filter((d) => d.debtor_id === viewer.id).reduce((s, d) => s + d.amount, 0);
@@ -285,11 +299,11 @@ export default async function RetosPage() {
 
   const { data: practice } = await supabase
     .from("personal_challenges")
-    .select("habit_id,target_per_week,weeks,fine_amount,starts_on,timezone")
+    .select("id,habit_id,target_per_week,weeks,fine_amount,starts_on,timezone")
     .eq("user_id", viewer.id)
     .is("cancelled_at", null)
     .maybeSingle();
-  let practiceCard: { name: string; line: string } | null = null;
+  let practiceCard: { id: string; name: string; line: string } | null = null;
   if (practice) {
     const [{ data: habit }, { data: marks }] = await Promise.all([
       supabase.from("habits").select("name").eq("id", practice.habit_id).maybeSingle(),
@@ -306,6 +320,7 @@ export default async function RetosPage() {
       localDate(now, practice.timezone),
     );
     practiceCard = {
+      id: practice.id,
       name: habit?.name ?? "Hábito",
       line: report.finished
         ? report.owed > 0
@@ -319,7 +334,7 @@ export default async function RetosPage() {
 
   const proposed = cards.filter((c) => c.status === "proposed");
   const active = cards.filter((c) => c.status === "active");
-  const done = cards.filter((c) => c.status === "finished" || c.status === "cancelled").slice(0, 10);
+  const done = cards.filter((c) => c.status === "finished" || c.status === "cancelled" || c.status === "declined").slice(0, 10);
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-1">
@@ -346,6 +361,7 @@ export default async function RetosPage() {
           <ButtonLink variant="secondary" href="/retos/practica">
             Ver la práctica
           </ButtonLink>
+          <ClosePractice id={practiceCard.id} />
         </Card>
       ) : null}
 
@@ -353,7 +369,7 @@ export default async function RetosPage() {
         <Card>
           <EmptyState
             title="Aún no tienes retos"
-            body="Rétate con un amigo a cumplir un hábito. Quien falle, anota una multa."
+            body="Rétate con un amigo a cumplir un hábito y decidan qué se juegan, o nada."
             action={
               <span className="flex flex-col gap-2">
                 <ButtonLink href="/retos/nuevo">Nuevo reto</ButtonLink>

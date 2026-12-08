@@ -4,7 +4,7 @@ import { CaretRight, Check, Clock, Warning } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
-import { acceptChallengeWithHabits, requestCancel, respondChallenge } from "@/app/(app)/retos/actions";
+import { acceptChallengeWithHabits, deleteChallenge, requestCancel, respondChallenge } from "@/app/(app)/retos/actions";
 import { AcceptOptions, ProposalHabitLines } from "@/components/AcceptOptions";
 import type { IconKey } from "@/domain/presets";
 import { defaultAcceptSelection } from "@/lib/challenge-accept";
@@ -99,8 +99,10 @@ export type ChallengeCardData = {
   progress?:
     | { type: "weekly"; target: number; you: number; them: number }
     | { type: "daily"; youDone: boolean; themDone: boolean };
-  /** Finished: outcome label ("Ganaste", "Perdiste", "Empate", "Cancelado"). */
+  /** Finished: outcome label ("Ganaste", "Perdiste", "Empate", "Cancelado", "Rechazado"). */
   outcome?: string;
+  /** Declined challenges have no detail screen: the card itself is the delete surface. */
+  link?: boolean;
   habits?: HabitChoice[];
   /** Proposals: the proposer habit as it is shown (icon, kind of record) and the "Crear" option. */
   habitIcon?: IconKey;
@@ -122,20 +124,26 @@ export function ChallengeCard({ data }: { data: ChallengeCardData }) {
   if (data.kind === "incoming") return <IncomingCard data={data} />;
   if (data.kind === "outgoing") return <OutgoingCard data={data} />;
   if (data.kind === "active") return <ActiveCard data={data} />;
+  const body = (
+    <div className="flex items-center gap-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
+        <p className="truncate text-body font-medium text-ink">
+          {data.habitName} con {data.otherName}
+        </p>
+        <p className="truncate text-small text-muted">{data.summary}</p>
+      </div>
+      <p className="shrink-0 text-small text-accent">{data.outcome}</p>
+    </div>
+  );
   return (
-    <Link href={`/retos/${data.id}`} className="block">
-      <Card className="p-4">
-        <div className="flex items-center gap-3">
-          <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
-            <p className="truncate text-body font-medium text-ink">
-              {data.habitName} con {data.otherName}
-            </p>
-            <p className="truncate text-small text-muted">{data.summary}</p>
-          </div>
-          <p className="shrink-0 text-small text-accent">{data.outcome}</p>
-        </div>
-      </Card>
-    </Link>
+    <Card className="flex flex-col gap-3 p-4">
+      {data.link === false ? body : (
+        <Link href={`/retos/${data.id}`} className="block">
+          {body}
+        </Link>
+      )}
+      <DeleteChallengeButton id={data.id} otherName={data.otherName} />
+    </Card>
   );
 }
 
@@ -385,7 +393,45 @@ function OutgoingCard({ data }: { data: ChallengeCardData }) {
       >
         Cancelar propuesta
       </Button>
+      <DeleteChallengeButton id={data.id} otherName={data.otherName} />
     </Card>
+  );
+}
+
+/** Removes a finished, cancelled, declined, or never-accepted challenge. Confirms first. */
+export function DeleteChallengeButton({
+  id,
+  otherName,
+  leave = false,
+}: {
+  id: string;
+  otherName: string;
+  /** Detail screen: leave it after the row is gone. */
+  leave?: boolean;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, start] = useTransition();
+  const router = useRouter();
+  return (
+    <div className="flex flex-col gap-2">
+      <Button
+        variant="ghost"
+        disabled={busy}
+        onClick={() => {
+          if (!window.confirm(`¿Eliminar el reto con ${otherName}? No se puede deshacer.`)) return;
+          start(async () => {
+            setError(null);
+            const r = await deleteChallenge(id);
+            if (!r.ok) return setError(r.error);
+            if (leave) router.replace("/retos");
+            else router.refresh();
+          });
+        }}
+      >
+        Eliminar
+      </Button>
+      {error ? <ErrorLine message={error} /> : null}
+    </div>
   );
 }
 

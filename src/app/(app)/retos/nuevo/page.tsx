@@ -7,9 +7,11 @@ import { Card } from "@/components/ui/Card";
 import { ButtonLink } from "@/components/ui/Button";
 import {
   OPEN_CHALLENGE_STATUSES,
-  openChallengeByRival,
   openTermsByRival,
   parseNewChallengeParams,
+  subRetoHabitId,
+  subRetoTitle,
+  takenHabitIds,
   parseRetoParam,
   parseRivalParam,
   resolveAddMode,
@@ -44,12 +46,11 @@ export default async function NuevoRetoPage({
       .order("created_at"),
     supabase
       .from("challenges")
-      .select("id,creator_id,rival_id,status,frequency_type,target_per_week,weeks,fine_amount,stake_note,starts_on,timezone")
+      .select("id,creator_id,rival_id,creator_habit_id,rival_habit_id,status,frequency_type,target_per_week,weeks,fine_amount,stake_note,starts_on,timezone")
       .in("status", [...OPEN_CHALLENGE_STATUSES])
       .order("created_at", { ascending: false }),
   ]);
-  const openByRival = openChallengeByRival(openRows ?? [], user.id);
-  // add mode: a sub-reto for the open challenge (?reto=, or a friend who already has one with me)
+  // ?reto= opens Sub-reto on that challenge. ?amigo= only preselects the friend on Nuevo reto.
   const openTerms = openTermsByRival(openRows ?? [], user.id);
   const addMode = resolveAddMode(openTerms, { reto: parseRetoParam(reto), rival: rivalParam });
 
@@ -60,11 +61,40 @@ export default async function NuevoRetoPage({
   const friends = (people ?? []).flatMap((p) =>
     p.id && p.username && p.display_name ? [{ id: p.id, name: p.display_name, username: p.username }] : [],
   );
+  const habitIds = [
+    ...new Set(
+      (openRows ?? []).flatMap((row) => [row.creator_habit_id, row.rival_habit_id].filter((id): id is string => !!id)),
+    ),
+  ];
+  const openIds = [...new Set((openRows ?? []).map((row) => row.id))];
+  const [{ data: namedHabits }, { data: itemRows }] = await Promise.all([
+    habitIds.length
+      ? supabase.from("habits").select("id,name").in("id", habitIds)
+      : Promise.resolve({ data: [] as { id: string; name: string }[] }),
+    openIds.length
+      ? supabase
+          .from("challenge_items")
+          .select("challenge_id,status,creator_habit_id,rival_habit_id")
+          .in("challenge_id", openIds)
+      : Promise.resolve({ data: [] as { challenge_id: string; status: string; creator_habit_id: string | null; rival_habit_id: string | null }[] }),
+  ]);
+  const habitName = new Map((namedHabits ?? []).map((h) => [h.id, h.name]));
+  for (const row of openRows ?? []) {
+    const otherId = row.creator_id === user.id ? row.rival_id : row.creator_id;
+    const terms = openTerms[otherId];
+    if (!terms || terms.id !== row.id) continue;
+    const friend = friends.find((f) => f.id === otherId);
+    terms.title = subRetoTitle(habitName.get(subRetoHabitId(row, user.id) ?? "") ?? null, friend?.name);
+    terms.takenHabitIds = takenHabitIds(
+      (itemRows ?? []).filter((item) => item.challenge_id === row.id),
+      row.creator_id === user.id,
+    );
+  }
 
   const all = habits ?? [];
   const params = parseNewChallengeParams(new URLSearchParams(habito ? { habito } : {}));
   const fromHabit = params.habitId ? all.find((h) => h.id === params.habitId) : undefined;
-  const fromFriend = (addMode?.rivalId ?? rivalParam) ? friends.find((f) => f.id === (addMode?.rivalId ?? rivalParam)) : undefined;
+  const fromFriend = rivalParam ? friends.find((f) => f.id === rivalParam) : undefined;
   const back = addMode
     ? { href: `/retos/${addMode.terms.id}`, label: "Reto" }
     : fromHabit
@@ -127,9 +157,9 @@ export default async function NuevoRetoPage({
           initialHabitId={fromHabit?.id ?? null}
           habitLocked={Boolean(fromHabit)}
           initialRivalId={fromFriend?.id ?? null}
-          openByRival={openByRival}
           openTerms={openTerms}
-          addMode={addMode}
+          initialMode={addMode ? "sub" : "new"}
+          initialChallengeId={addMode?.terms.id ?? null}
         />
       )}
     </main>

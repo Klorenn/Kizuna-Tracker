@@ -3090,6 +3090,7 @@ export type Database = {
       }
       cron_secret_valid: { Args: { p_secret: string }; Returns: boolean }
       delete_body_weight: { Args: { p_id: string }; Returns: boolean }
+      delete_challenge: { Args: { p_id: string }; Returns: undefined }
       delete_cardio_entry: { Args: { p_entry_id: string }; Returns: undefined }
       delete_reading_entry: {
         Args: { p_checkin_id: string }

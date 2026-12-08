@@ -33,6 +33,7 @@ vi.mock('@/lib/notify', () => ({ notify: vi.fn(async () => {}) }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
 import {
+  deleteChallenge,
   proposeChallenge,
   rejectCheckin,
   requestCancel,
@@ -169,6 +170,38 @@ describe('respondChallenge', () => {
       p_id: 'c1',
       p_accept: true,
       p_rival_habit_id: H1,
+    })
+  })
+})
+
+describe('deleteChallenge', () => {
+  const C = 'a0000000-0000-4000-8000-00000000000c'
+
+  it('calls the delete RPC', async () => {
+    rpc.mockResolvedValue({ error: null })
+    await expect(deleteChallenge(C)).resolves.toEqual({ ok: true })
+    expect(rpc).toHaveBeenCalledWith('delete_challenge', { p_id: C })
+  })
+
+  it('refuses an id that is not a uuid without calling the RPC', async () => {
+    const r = await deleteChallenge('nope')
+    expect(r.ok).toBe(false)
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('keeps an active challenge and explains the mutual cancel', async () => {
+    rpc.mockResolvedValue({ error: { message: 'challenge_active' } })
+    await expect(deleteChallenge(C)).resolves.toEqual({
+      ok: false,
+      error: 'Un reto activo no se elimina. Pide cancelarlo y espera a que la otra persona confirme.',
+    })
+  })
+
+  it('refuses when the challenge still has an unpaid debt', async () => {
+    rpc.mockResolvedValue({ error: { message: 'unpaid_debts' } })
+    await expect(deleteChallenge(C)).resolves.toEqual({
+      ok: false,
+      error: 'Este reto tiene deudas sin pagar. Márcalas como pagadas antes de eliminarlo.',
     })
   })
 })

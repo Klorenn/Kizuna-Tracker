@@ -70,7 +70,7 @@ export default async function PracticePage() {
           <p className="text-body font-medium text-ink">{current.name}</p>
           <p className="text-small text-ink">{current.line}</p>
           <p className="text-small text-muted">La multa de esta práctica no se suma a tus deudas.</p>
-          <ClosePractice id={open.id} finished={current.finished} />
+          <ClosePractice id={open.id} />
         </Card>
       ) : (habits ?? []).length === 0 ? (
         <Card className="p-4">

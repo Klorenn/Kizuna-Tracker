@@ -54,7 +54,7 @@ function refreshWithProfile(id?: string) {
 
 const EXISTS = "Ya tienes un reto con esta persona.";
 
-/** Terms of the open challenge a "new" challenge collided with: the form switches to "add sub-reto" with them. */
+/** Terms of the open challenge a new one collided with. Nuevo reto stays a new challenge and shows the notice. */
 export type ExistingTerms = {
   status: string;
   frequency: Frequency;
@@ -461,6 +461,17 @@ export async function withdrawChallengeItem(itemId: string): Promise<Result> {
   const { data, error } = await supabase.rpc("withdraw_challenge_item", { p_item_id: itemId });
   if (error) return { ok: false, error: mapError(error.message) };
   refreshWithProfile(typeof data === "string" ? data : undefined);
+  return { ok: true };
+}
+
+export async function deleteChallenge(id: string): Promise<Result> {
+  if (typeof id !== "string" || !UUID.test(id)) return { ok: false, error: ERRORS.challenge_not_found };
+  const { supabase, uid } = await currentUser();
+  if (!uid) return { ok: false, error: NOT_AUTH };
+  const { error } = await supabase.rpc("delete_challenge", { p_id: id });
+  if (error) return { ok: false, error: mapError(error.message) };
+  refresh(id);
+  revalidatePath("/deudas");
   return { ok: true };
 }
 

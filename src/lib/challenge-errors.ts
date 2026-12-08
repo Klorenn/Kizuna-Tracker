@@ -36,6 +36,9 @@ export const CHALLENGE_ERRORS: Record<string, string> = {
   proposer_habit_unavailable: 'El hábito de este sub-reto ya no está disponible.',
   not_proposer: 'Solo quien propuso el sub-reto puede retirarlo.',
   last_item: 'El reto debe conservar al menos un sub-reto. Cancélalo si ya no lo quieres.',
+  challenge_active: 'Un reto activo no se elimina. Pide cancelarlo y espera a que la otra persona confirme.',
+  challenge_not_deletable: 'No puedes eliminar este reto.',
+  unpaid_debts: 'Este reto tiene deudas sin pagar. Márcalas como pagadas antes de eliminarlo.',
 }
 
 const KEYS_LONGEST_FIRST = Object.keys(CHALLENGE_ERRORS).sort((a, b) => b.length - a.length)

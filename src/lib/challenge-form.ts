@@ -19,6 +19,49 @@ export const MAX_STAKE_NOTE = 80
 
 export type StakeKind = 'money' | 'none' | 'custom'
 
+/**
+ * How the form presents the stake. Money and "sin multa" write fine_amount only.
+ * The other four write stake_note and a zero fine. No extra column.
+ */
+export type StakeCategory = 'money' | 'exercise' | 'food' | 'favor' | 'other' | 'none'
+
+export const STAKE_CATEGORIES: readonly { value: StakeCategory; label: string }[] = [
+  { value: 'money', label: 'Plata' },
+  { value: 'exercise', label: 'Ejercicio' },
+  { value: 'food', label: 'Comida' },
+  { value: 'favor', label: 'Favor' },
+  { value: 'other', label: 'Otra' },
+  { value: 'none', label: 'Sin multa' },
+]
+
+/** Starting text for the three named categories. Otra starts empty. The person can replace it. */
+export const STAKE_NOTE_PRESET: Partial<Record<StakeCategory, string>> = {
+  exercise: '10 flexiones',
+  food: 'invitas el almuerzo',
+  favor: 'le debes un favor',
+}
+
+/** The pair the database already stores. Money never carries a note. A note never carries a fine. */
+export function stakeFromCategory(
+  category: StakeCategory,
+  amount: number,
+  note: string,
+): { fineAmount: number; stakeNote: string | null; stake: StakeKind } {
+  if (category === 'money') return { fineAmount: amount, stakeNote: null, stake: 'money' }
+  if (category === 'none') return { fineAmount: 0, stakeNote: null, stake: 'none' }
+  return { fineAmount: 0, stakeNote: note, stake: 'custom' }
+}
+
+/**
+ * Finished, cancelled or declined: either player. A proposal nobody accepted yet: only the creator.
+ * An active challenge is never deleted.
+ */
+export function canDeleteChallenge(status: string, viewerIsCreator: boolean): boolean {
+  if (status === 'finished' || status === 'cancelled' || status === 'declined') return true
+  if (status === 'proposed') return viewerIsCreator
+  return false
+}
+
 export type ChallengeInput = {
   rivalId: string
   habitId: string
@@ -143,6 +186,10 @@ export type OpenTerms = {
   timezone: string
   /** Active: either player adds a sub-reto. Proposed: only the creator (the rival answers the whole challenge). */
   canAdd: boolean
+  /** What the person picks in Sub-reto, e.g. "Leer · Beto". Absent until the page knows the habit. */
+  title?: string
+  /** Habits this person already plays on a live sub-reto. The form does not offer them again. */
+  takenHabitIds?: readonly string[]
 }
 
 /** Other person -> terms of the open challenge shared with them. Rows newest first: the first per person wins. */
@@ -168,25 +215,50 @@ export function openTermsByRival(rows: OpenTermsRow[], me: string): Record<strin
   return out
 }
 
+/** The habit this person already plays. The rival's own habit wins once they have chosen one. */
+export function subRetoHabitId(
+  row: { creator_id: string; creator_habit_id: string | null; rival_habit_id: string | null },
+  me: string,
+): string | null {
+  if (row.creator_id === me) return row.creator_habit_id
+  return row.rival_habit_id ?? row.creator_habit_id
+}
+
+/** Row label so Sub-reto is a challenge, not a second friend picker. */
+export function subRetoTitle(habit: string | null | undefined, friendName: string | null | undefined): string {
+  const what = habit?.trim() || 'Reto'
+  const who = friendName?.trim().split(/\s+/)[0]
+  return who ? `${what} · ${who}` : what
+}
+
+/** Habits already on this person's side of a live sub-reto. Declined and withdrawn do not count. */
+export function takenHabitIds(
+  items: readonly { status: string; creator_habit_id: string | null; rival_habit_id: string | null }[],
+  mine: boolean,
+): string[] {
+  const ids = items
+    .filter((item) => item.status === 'proposed' || item.status === 'active')
+    .map((item) => (mine ? item.creator_habit_id : item.rival_habit_id))
+    .filter((id): id is string => !!id)
+  return [...new Set(ids)]
+}
+
 /** `/retos/nuevo?reto=<id>` (from a challenge): the challenge to add a sub-reto to, uuid only. */
 export function parseRetoParam(value: unknown): string | null {
   return typeof value === 'string' && UUID.test(value) ? value.toLowerCase() : null
 }
 
 /**
- * Add mode of the new-challenge form: `?reto=` names the challenge, otherwise a preselected friend
- * with an open challenge does. The terms (frequency, weeks, fine) are the challenge's, not the form's.
+ * Sub-reto opened from `?reto=`. Returned even when this player cannot add yet, so the screen
+ * can open on that challenge. `rival` (`?amigo=`) never forces Sub-reto: Nuevo reto stays a new challenge.
  */
 export function resolveAddMode(
   termsByRival: Record<string, OpenTerms>,
-  params: { reto: string | null; rival: string | null },
+  params: { reto: string | null; rival?: string | null },
 ): { rivalId: string; terms: OpenTerms } | null {
-  const hit = params.reto
-    ? Object.entries(termsByRival).find(([, t]) => t.id === params.reto)
-    : params.rival && params.rival in termsByRival
-      ? ([params.rival, termsByRival[params.rival]] as const)
-      : undefined
-  return hit && hit[1].canAdd ? { rivalId: hit[0], terms: hit[1] } : null
+  if (!params.reto) return null
+  const hit = Object.entries(termsByRival).find(([, t]) => t.id === params.reto)
+  return hit ? { rivalId: hit[0], terms: hit[1] } : null
 }
 
 export type AddItemInput = { challengeId: string; habitId: string; target: number | null }
@@ -206,18 +278,6 @@ export function validateAddItemInput(
     return { ok: false, error: 'Este reto es diario: el sub-reto no lleva días por semana.' }
   }
   return { ok: true }
-}
-
-export type FormMode =
-  | { mode: 'new' }
-  | { mode: 'add'; terms: OpenTerms }
-  | { mode: 'blocked'; challengeId: string }
-
-/** What the form does for the chosen friend: start a challenge, add a sub-reto to the open one, or point at it. */
-export function formModeFor(termsByRival: Record<string, OpenTerms>, rivalId: string): FormMode {
-  const terms = rivalId ? termsByRival[rivalId] : undefined
-  if (!terms) return { mode: 'new' }
-  return terms.canAdd ? { mode: 'add', terms } : { mode: 'blocked', challengeId: terms.id }
 }
 
 /** "3 por semana", "4 semanas", "$2.500": the inherited terms, as read-only lines of the add form. */

@@ -63,7 +63,7 @@ export function PracticeForm({ habits }: { habits: { id: string; name: string }[
   );
 }
 
-export function ClosePractice({ id, finished }: { id: string; finished: boolean }) {
+export function ClosePractice({ id }: { id: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -72,15 +72,16 @@ export function ClosePractice({ id, finished }: { id: string; finished: boolean 
       <Button
         variant="secondary"
         disabled={pending}
-        onClick={() =>
+        onClick={() => {
+          if (!window.confirm("¿Eliminar esta práctica? No se puede deshacer.")) return;
           start(async () => {
             const r = await cancelPractice(id);
             if (!r.ok) setError(r.error);
             else router.refresh();
-          })
-        }
+          });
+        }}
       >
-        {finished ? "Cerrar la práctica" : "Cancelar la práctica"}
+        {pending ? "Eliminando…" : "Eliminar"}
       </Button>
       {error ? (
         <p role="alert" className="text-small text-ink">
