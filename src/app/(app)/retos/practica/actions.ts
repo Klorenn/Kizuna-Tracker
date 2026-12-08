@@ -18,6 +18,8 @@ export async function startPractice(input: {
   target: number;
   weeks: number;
   fineAmount: number;
+  stakeNote?: string | null;
+  stake?: "money" | "none" | "custom";
 }): Promise<Result> {
   const auth = await requireUser();
   if (!auth.ok) return { ok: false, error: auth.error };
@@ -35,6 +37,7 @@ export async function startPractice(input: {
     .maybeSingle();
   if (!habit) return { ok: false, error: "Elige un hábito." };
 
+  const note = input.stakeNote?.trim() ?? "";
   const { error } = await auth.supabase.from("personal_challenges").insert({
     user_id: auth.userId,
     habit_id: input.habitId,
@@ -42,6 +45,7 @@ export async function startPractice(input: {
     target_per_week: input.target,
     weeks: input.weeks,
     fine_amount: input.fineAmount,
+    stake_note: input.fineAmount > 0 || note.length === 0 ? null : note,
     starts_on: weekStart(localDate(new Date(), profile.timezone)),
     timezone: profile.timezone,
   });

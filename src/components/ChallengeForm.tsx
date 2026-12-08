@@ -155,7 +155,10 @@ export function ChallengeForm({
   const adding = createMode === "sub" && selectedSub?.terms.canAdd === true;
 
   const rival = friends.find((f) => f.id === rivalId);
-  const existing = createMode === "new" && rivalId in found ? found[rivalId] : undefined;
+  // known up front from openTerms; a server "exists" answer (found) covers a race the page did not know about
+  const knownId = rivalId ? (openTerms[rivalId]?.id ?? null) : null;
+  const existing =
+    createMode !== "new" || !rivalId ? undefined : rivalId in found ? found[rivalId] : knownId !== null ? knownId : undefined;
   const hasExisting = existing !== undefined;
   const blockedHabits = new Set(createMode === "sub" ? (selectedSub?.terms.takenHabitIds ?? []) : []);
   const habitChoices = habits.filter((h) => !blockedHabits.has(h.id));
@@ -302,8 +305,16 @@ export function ChallengeForm({
         <>
           <PersonRows label="Amigo" value={rivalId} options={friends} onChange={setRivalId} />
           {!rivalId ? <p className="text-small text-muted">Elige a un amigo.</p> : null}
-          {hasExisting ? <ExistingChallengeNotice username={rival?.username ?? null} challengeId={existing} /> : null}
+          {hasExisting ? (
+            <ExistingChallengeNotice
+              username={rival?.username ?? null}
+              challengeId={existing}
+              canAdd={Boolean(rivalId && openTerms[rivalId]?.id === existing && openTerms[rivalId]?.canAdd)}
+            />
+          ) : null}
 
+          {!hasExisting ? (
+            <>
           {habitField}
 
           <div className="flex flex-col gap-2">
@@ -383,6 +394,8 @@ export function ChallengeForm({
               La app solo lo anota; no cobra ni paga.
             </p>
           </div>
+            </>
+          ) : null}
         </>
       ) : (
         <>

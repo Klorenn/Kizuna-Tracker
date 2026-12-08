@@ -2101,6 +2101,7 @@ export type Database = {
           frequency_type: string
           habit_id: string
           id: string
+          stake_note: string | null
           starts_on: string
           target_per_week: number | null
           timezone: string
@@ -2114,6 +2115,7 @@ export type Database = {
           frequency_type: string
           habit_id: string
           id?: string
+          stake_note?: string | null
           starts_on: string
           target_per_week?: number | null
           timezone: string
@@ -2127,6 +2129,7 @@ export type Database = {
           frequency_type?: string
           habit_id?: string
           id?: string
+          stake_note?: string | null
           starts_on?: string
           target_per_week?: number | null
           timezone?: string

@@ -15,6 +15,8 @@ describe('challengeActivity', () => {
     expect(stats.theirs).toEqual({ value: 1, unit: 'days' })
     expect(stats.grid.total).toBe(3)
     expect(stats.grid.activeDays).toBe(2)
+    expect(stats.mineGrid.total).toBe(2)
+    expect(stats.theirsGrid?.total).toBe(1)
   })
 
   test('hidden rival check-ins do not become a zero streak', () => {
@@ -22,5 +24,6 @@ describe('challengeActivity', () => {
     expect(stats.mine.value).toBe(2)
     expect(stats.theirs).toBeNull()
     expect(stats.grid.total).toBe(2)
+    expect(stats.theirsGrid).toBeNull()
   })
 })

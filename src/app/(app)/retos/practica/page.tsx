@@ -3,9 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Card } from "@/components/ui/Card";
-import { formatCLP } from "@/domain/ledger";
 import { localDate } from "@/domain/dates";
-import { practiceReport } from "@/domain/personal-challenge";
+import { practiceReport, practiceStatusLine } from "@/domain/personal-challenge";
 import { createServerClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/viewer";
 import { ClosePractice, PracticeForm } from "./PracticeForm";
@@ -20,7 +19,7 @@ export default async function PracticePage() {
     supabase.from("habits").select("id,name").eq("user_id", user.id).is("archived_at", null).order("created_at"),
     supabase
       .from("personal_challenges")
-      .select("id,habit_id,target_per_week,weeks,fine_amount,starts_on,timezone")
+      .select("id,habit_id,target_per_week,weeks,fine_amount,stake_note,starts_on,timezone")
       .eq("user_id", user.id)
       .is("cancelled_at", null)
       .maybeSingle(),
@@ -45,13 +44,7 @@ export default async function PracticePage() {
     current = {
       name: habit?.name ?? "Hábito",
       finished: report.finished,
-      line: report.finished
-        ? report.owed > 0
-          ? `Terminó. Anotas ${formatCLP(report.owed)} de práctica.`
-          : "Terminó. Cumpliste la práctica."
-        : report.current
-          ? `Semana ${report.current.index} de ${report.current.total}: ${report.current.done} de ${report.current.needed}.`
-          : "Práctica en curso.",
+      line: practiceStatusLine(report, open.fine_amount, open.stake_note),
     };
   }
 
@@ -63,13 +56,13 @@ export default async function PracticePage() {
       </Link>
       <h1 className="text-[44px] font-semibold leading-[1.1] tracking-[-0.02em] text-ink">Práctica</h1>
       <p className="text-body text-muted">
-        Un reto contra ti, para probar la multa sin un amigo. No entra en Deudas. Dura de 1 a 4 semanas y cuenta esta semana.
+        Un reto contra ti, para probar qué pasa si no cumples, sin un amigo. No entra en Deudas. Dura de 1 a 4 semanas y cuenta esta semana.
       </p>
       {open && current ? (
         <Card className="flex flex-col gap-3 p-4">
           <p className="text-body font-medium text-ink">{current.name}</p>
           <p className="text-small text-ink">{current.line}</p>
-          <p className="text-small text-muted">La multa de esta práctica no se suma a tus deudas.</p>
+          <p className="text-small text-muted">Esto es un ensayo. No entra en Deudas.</p>
           <ClosePractice id={open.id} />
         </Card>
       ) : (habits ?? []).length === 0 ? (

@@ -112,6 +112,10 @@ export default async function DeudasPage() {
     .sort((a, b) => Math.abs(b.balance) - Math.abs(a.balance));
 
   const history = debts.slice(0, HISTORY_LIMIT);
+  // That single debt already has its button on the friend card. Historial keeps the status.
+  const markedOnFriend = new Set(
+    friends.filter((f) => f.balance > 0 && f.owedToMe.length === 1).map((f) => f.owedToMe[0].id),
+  );
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-1">
@@ -208,7 +212,9 @@ export default async function DeudasPage() {
                   {mineCredit && d.paid_at ? (
                     <DebtButton debtIds={[d.id]} paid={false} label="Desmarcar como pagada" variant="ghost" />
                   ) : null}
-                  {mineCredit && !d.paid_at ? <DebtButton debtIds={[d.id]} paid label="Marcar como pagada" /> : null}
+                  {mineCredit && !d.paid_at && !markedOnFriend.has(d.id) ? (
+                    <DebtButton debtIds={[d.id]} paid label="Marcar como pagada" />
+                  ) : null}
                 </div>
               );
             })}

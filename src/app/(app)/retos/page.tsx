@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { ButtonLink } from "@/components/ui/Button";
 import { ClosePractice } from "./practica/PracticeForm";
-import { practiceReport } from "@/domain/personal-challenge";
+import { practiceReport, practiceStatusLine } from "@/domain/personal-challenge";
 import { formatCLP } from "@/domain/ledger";
 import { localDate } from "@/domain/dates";
 import { HABIT_ICONS, type IconKey } from "@/domain/presets";
@@ -299,7 +299,7 @@ export default async function RetosPage() {
 
   const { data: practice } = await supabase
     .from("personal_challenges")
-    .select("id,habit_id,target_per_week,weeks,fine_amount,starts_on,timezone")
+    .select("id,habit_id,target_per_week,weeks,fine_amount,stake_note,starts_on,timezone")
     .eq("user_id", viewer.id)
     .is("cancelled_at", null)
     .maybeSingle();
@@ -322,13 +322,7 @@ export default async function RetosPage() {
     practiceCard = {
       id: practice.id,
       name: habit?.name ?? "Hábito",
-      line: report.finished
-        ? report.owed > 0
-          ? `Terminó. Anotas ${formatCLP(report.owed)} de práctica.`
-          : "Terminó. Cumpliste la práctica."
-        : report.current
-          ? `Semana ${report.current.index} de ${report.current.total}: ${report.current.done} de ${report.current.needed}.`
-          : "Práctica en curso.",
+      line: practiceStatusLine(report, practice.fine_amount, practice.stake_note),
     };
   }
 
@@ -357,7 +351,7 @@ export default async function RetosPage() {
           <p className="text-small font-medium text-accent">Práctica</p>
           <p className="text-body font-medium text-ink">{practiceCard.name}</p>
           <p className="text-small text-ink">{practiceCard.line}</p>
-          <p className="text-small text-muted">Esto es un ensayo. La multa no entra en Deudas.</p>
+          <p className="text-small text-muted">Esto es un ensayo. No entra en Deudas.</p>
           <ButtonLink variant="secondary" href="/retos/practica">
             Ver la práctica
           </ButtonLink>

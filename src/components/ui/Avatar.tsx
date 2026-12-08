@@ -76,11 +76,11 @@ export function Avatar({
     return (
       <button
         type="button"
-        aria-label={`Ver foto de ${name}`}
+        aria-label={name === "Tú" ? "Ver tu foto" : `Ver foto de ${name}`}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          open({ src: source.src, alt: `Foto de ${name}` });
+          open({ src: source.src, alt: name === "Tú" ? "Tu foto" : `Foto de ${name}` });
         }}
         className={`shrink-0 overflow-hidden rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${BOX[size]}`}
       >

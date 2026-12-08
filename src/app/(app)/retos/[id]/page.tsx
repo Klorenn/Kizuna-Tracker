@@ -500,9 +500,18 @@ export default async function RetoPage({ params }: { params: Promise<{ id: strin
             ) : null}
           </Card>
           {activity ? (
-            <Card className="p-4">
-              <p className="mb-3 text-small text-muted">12 semanas</p>
-              <ActivityHeatmap grid={activity.grid} today={today} />
+            <Card className="flex flex-col gap-5 p-4">
+              <p className="text-small text-muted">12 semanas</p>
+              <div className="flex flex-col gap-2">
+                <p className="text-small font-medium text-ink">Tú</p>
+                <ActivityHeatmap grid={activity.mineGrid} today={today} />
+              </div>
+              {activity.theirsGrid ? (
+                <div className="flex flex-col gap-2">
+                  <p className="text-small font-medium text-ink">{other}</p>
+                  <ActivityHeatmap grid={activity.theirsGrid} today={today} />
+                </div>
+              ) : null}
             </Card>
           ) : null}
         </>

@@ -152,6 +152,7 @@ export default async function NuevoRetoPage({
         </Card>
       ) : (
         <ChallengeForm
+          key={addMode ? addMode.terms.id : "nuevo"}
           friends={friends}
           habits={options}
           initialHabitId={fromHabit?.id ?? null}

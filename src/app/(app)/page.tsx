@@ -151,7 +151,7 @@ export default async function Home() {
                   {view.doneCount} de {view.total} hechos
                   {view.bestDailyStreak > 0 ? (
                     <>
-                      · racha de
+                      {" "}· racha de
                       <span className="font-mono text-body font-medium text-ink">
                         {view.bestDailyStreak}
                       </span>

@@ -51,7 +51,17 @@ describe('ExistingChallengeNotice', () => {
     expect(html).toContain('Ya tienes un reto con @ana')
     expect(html).toContain('href="/retos/c1"')
     expect(html).toContain('Ver reto')
+    expect(html).not.toContain('Agregar sub-reto')
     expect(html).toContain('role="alert"')
+  })
+
+  it('offers a sub-reto when this person can add one', () => {
+    const html = renderToStaticMarkup(
+      createElement(ExistingChallengeNotice, { username: 'ana', challengeId: 'c1', canAdd: true }),
+    )
+    expect(html).toContain('href="/retos/nuevo?reto=c1"')
+    expect(html).toContain('Agregar sub-reto')
+    expect(html).toContain('href="/retos/c1"')
   })
 })
 

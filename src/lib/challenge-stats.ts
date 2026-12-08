@@ -27,5 +27,15 @@ export function challengeActivity(habits: ChallengeHabitSide[], today: LocalDate
         ).current
       : null,
     grid: activityGrid(visible, today),
+    mineGrid: activityGrid(
+      visible.filter((h) => h.side === 'mine'),
+      today,
+    ),
+    theirsGrid: includeTheirs
+      ? activityGrid(
+          visible.filter((h) => h.side === 'theirs'),
+          today,
+        )
+      : null,
   }
 }

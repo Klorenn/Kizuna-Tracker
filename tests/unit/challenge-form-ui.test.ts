@@ -47,13 +47,36 @@ describe('ChallengeForm', () => {
     expect(html).toContain('Sub-reto')
     expect(html).toContain('Ana López')
     expect(html).toContain('@ana')
+    expect(html).toContain('Ya tienes un reto con @ana')
+    expect(html).toContain('Ver reto')
+    expect(html).toContain('href="/retos/nuevo?reto=c1"')
+    expect(html).toContain('Agregar sub-reto')
+    expect(html).not.toContain('Elige un hábito')
+    expect(html).not.toContain('id="habit"')
+    expect(html).not.toContain('Frecuencia')
+    expect(html).not.toContain('Si no cumples')
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*type="submit"|<button[^>]*type="submit"[^>]*disabled=""/)
+  })
+
+  it('keeps the full form when the chosen friend has no open challenge', () => {
+    const html = renderToStaticMarkup(
+      createElement(ChallengeForm, {
+        friends,
+        habits,
+        initialHabitId: null,
+        habitLocked: false,
+        initialRivalId: 'ana',
+        openTerms: {},
+        initialMode: 'new',
+      }),
+    )
+    expect(html).not.toContain('Ya tienes un reto')
+    expect(html).toContain('id="habit"')
     expect(html).toContain('Elige un hábito')
     expect(html).toContain('Ejercicio')
     expect(html).toContain('Comida')
     expect(html).toContain('Favor')
     expect(html).toContain('Sin multa')
-    expect(html).not.toContain('Agregar sub-reto')
-    expect(html).not.toContain('Ya tienes un reto')
     expect(html).toContain('Enviar reto')
   })
 
