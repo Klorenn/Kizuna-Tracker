@@ -1,14 +1,16 @@
 import { CaretLeft, CaretRight, Receipt, UsersThree } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
+import { FriendKindButton } from "@/components/friends/FriendKindButton";
 import { ActivityHeatmap } from "@/components/profile/ActivityHeatmap";
 import { Card } from "@/components/ui/Card";
 import { ListCard, ListRow } from "@/components/ui/ListRow";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { Avatar } from "@/components/ui/Avatar";
+import type { FriendKind } from "@/domain/friend-kind";
 import { firstName } from "@/lib/challenge-view";
 import type { FriendProfileData } from "@/lib/friend-profile-data";
 import { balanceCopy } from "@/lib/friend-view";
-import { streakText } from "@/lib/profile-view";
+import { streakText, type activityGrid } from "@/lib/profile-view";
 import { ActivityDays } from "./ActivityItem";
 import { FriendHabitList } from "./FriendHabitList";
 import { FriendOverflow } from "./FriendOverflow";
@@ -41,10 +43,16 @@ export function FriendProfileView({
   friend,
   data,
   today,
+  kind,
+  ownActivity,
 }: {
   friend: { id: string; username: string; name: string; avatar: string | null; avatarPreset?: number | null };
   data: FriendProfileData;
   today: string;
+  /** Null when the label could not be read: the pill stays "Amigos" and cannot be changed. */
+  kind: FriendKind | null;
+  /** The viewer's own 12-week map. Null when that read failed. */
+  ownActivity: ReturnType<typeof activityGrid> | null;
 }) {
   const first = firstName(friend.name, friend.name);
   const balance = balanceCopy(data.record.balance, first);
@@ -68,10 +76,14 @@ export function FriendProfileView({
               {friend.name}
             </h1>
             <p className="max-w-full truncate font-mono text-[14px] text-muted">@{friend.username}</p>
-            <span className="mt-1 inline-flex h-6 items-center gap-1 rounded-full bg-field px-2.5 text-small font-medium text-ink">
-              <UsersThree size={14} weight="light" aria-hidden />
-              Amigos
-            </span>
+            {kind ? (
+              <FriendKindButton friendId={friend.id} kind={kind} />
+            ) : (
+              <span className="mt-1 inline-flex h-6 items-center gap-1 rounded-full bg-field px-2.5 text-small font-medium text-ink">
+                <UsersThree size={14} weight="light" aria-hidden />
+                Amigos
+              </span>
+            )}
           </div>
         </div>
         <div className="flex gap-2">
@@ -128,14 +140,25 @@ export function FriendProfileView({
         )}
       </section>
 
-      {data.habits.length > 0 ? (
+      {data.habits.length > 0 || ownActivity ? (
         <section aria-labelledby="amigo-actividad" className="flex flex-col gap-2">
           <h2 id="amigo-actividad" className="section-label flex h-6 items-center gap-2 text-muted">
             <span className="flex-1">Actividad</span>
             <span>12 semanas</span>
           </h2>
-          <Card className="p-4">
-            <ActivityHeatmap grid={data.activity} today={today} />
+          <Card className="flex flex-col gap-5 p-4">
+            {ownActivity ? (
+              <div className="flex flex-col gap-2">
+                <p className="text-small font-medium text-ink">Tú</p>
+                <ActivityHeatmap grid={ownActivity} today={today} />
+              </div>
+            ) : null}
+            {data.habits.length > 0 ? (
+              <div className="flex flex-col gap-2">
+                <p className="text-small font-medium text-ink">{first}</p>
+                <ActivityHeatmap grid={data.activity} today={today} />
+              </div>
+            ) : null}
           </Card>
           {latestFailed ? (
             <div className="flex flex-col gap-2 pt-2">

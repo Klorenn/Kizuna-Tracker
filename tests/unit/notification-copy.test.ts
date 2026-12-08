@@ -9,6 +9,18 @@ describe('notificationView', () => {
     expect(v.url).toBe('/deudas')
   })
 
+  it('challenge_proposed names money, a consequence, or no stake', () => {
+    expect(notificationView('challenge_proposed', { from_name: 'Ana', habit_name: 'Gym', fine_amount: 2500 }).body).toBe(
+      'Gym · multa $2.500',
+    )
+    expect(
+      notificationView('challenge_proposed', { from_name: 'Ana', habit_name: 'Gym', fine_amount: 0, stake_note: '10 flexiones' }).body,
+    ).toBe('Gym · 10 flexiones')
+    expect(notificationView('challenge_proposed', { from_name: 'Ana', habit_name: 'Gym', fine_amount: 0 }).body).toBe(
+      'Gym · sin multa',
+    )
+  })
+
   it('challenge_item_proposed names the proposer and the habit, links to the challenge', () => {
     const v = notificationView('challenge_item_proposed', { challenge_id: 'c1', from_name: 'Ana', habit_name: 'Agua', target: 3 })
     expect(v.title).toBe('Ana suma un sub-reto')

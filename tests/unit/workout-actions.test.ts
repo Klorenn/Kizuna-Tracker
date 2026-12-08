@@ -72,6 +72,23 @@ describe('saveWorkout', () => {
     expect(rpc).not.toHaveBeenCalled()
   })
 
+  it('sends the gym point when the workout was at the gym', async () => {
+    const r = await saveWorkout(
+      'c1',
+      { dayTypes: ['legs'], exercises: [{ exerciseId: 'sq', sets: [{ reps: 5, kg: 80 }] }] },
+      { venue: 'gym', here: { lat: -33.45, lng: -70.66 } },
+    )
+    expect(r).toEqual({ ok: true })
+    expect(rpc).toHaveBeenCalledWith('save_workout', {
+      p_checkin_id: 'c1',
+      p_day_types: ['legs'],
+      p_sets: [{ exercise_id: 'sq', reps: 5, kg: 80 }],
+      p_venue: 'gym',
+      p_lat: -33.45,
+      p_lng: -70.66,
+    })
+  })
+
   it('saves a cardio day without exercises', async () => {
     const r = await saveWorkout('c1', { dayTypes: ['cardio'], exercises: [] })
     expect(r).toEqual({ ok: true })

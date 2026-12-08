@@ -26,9 +26,28 @@ describe('validateChallengeInput', () => {
   })
 
   it('rejects invalid fines', () => {
-    for (const fineAmount of [0, -1, 1.5, 10_000_001]) {
+    for (const fineAmount of [-1, 1.5, 10_000_001]) {
       expect(validateChallengeInput({ ...base, fineAmount }).ok).toBe(false)
     }
+  })
+
+  it('accepts a challenge with no money and no consequence', () => {
+    expect(validateChallengeInput({ ...base, fineAmount: 0, stake: 'none' })).toEqual({ ok: true })
+  })
+
+  it('accepts a written consequence instead of money', () => {
+    expect(validateChallengeInput({ ...base, fineAmount: 0, stake: 'custom', stakeNote: '  10 flexiones  ' })).toEqual({
+      ok: true,
+    })
+  })
+
+  it('rejects a consequence that is empty, too long, or combined with money', () => {
+    expect(validateChallengeInput({ ...base, fineAmount: 0, stake: 'custom', stakeNote: '   ' }).ok).toBe(false)
+    expect(
+      validateChallengeInput({ ...base, fineAmount: 0, stake: 'custom', stakeNote: 'x'.repeat(81) }).ok,
+    ).toBe(false)
+    expect(validateChallengeInput({ ...base, fineAmount: 2500, stakeNote: '10 flexiones' }).ok).toBe(false)
+    expect(validateChallengeInput({ ...base, fineAmount: 0, stake: 'money' }).ok).toBe(false)
   })
 
   it('rejects weeks outside 1..52', () => {
@@ -98,6 +117,7 @@ describe('openTermsByRival', () => {
       frequency: { type: 'weekly', target: 3 },
       weeks: 6,
       fineAmount: 4500,
+      stakeNote: null,
       startsOn: '2026-11-30',
       timezone: 'America/Santiago',
       canAdd: true,
@@ -181,6 +201,7 @@ describe('formModeFor', () => {
     frequency: { type: 'daily' as const },
     weeks: 4,
     fineAmount: 1000,
+    stakeNote: null,
     startsOn: null,
     timezone: 'America/Santiago',
     canAdd: true,
@@ -205,6 +226,7 @@ describe('termsSummary', () => {
     frequency: { type: 'weekly' as const, target: 3 },
     weeks: 4,
     fineAmount: 2500,
+    stakeNote: null,
     startsOn: null,
     timezone: 'America/Santiago',
     canAdd: true,
@@ -215,6 +237,14 @@ describe('termsSummary', () => {
   })
   it('daily, one week', () => {
     expect(termsSummary(t({ frequency: { type: 'daily' }, weeks: 1 }))).toEqual(['Diario', '1 semana', '$2.500'])
+  })
+  it('names a stake that is not money', () => {
+    expect(termsSummary(t({ fineAmount: 0, stakeNote: null }))).toEqual(['3 por semana', '4 semanas', 'Sin multa'])
+    expect(termsSummary(t({ fineAmount: 0, stakeNote: '10 flexiones' }))).toEqual([
+      '3 por semana',
+      '4 semanas',
+      '10 flexiones',
+    ])
   })
 })
 

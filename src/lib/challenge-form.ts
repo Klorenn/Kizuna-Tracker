@@ -14,6 +14,10 @@ export const REJECT_LABEL: Record<RejectReason, string> = {
 
 export const MAX_FINE = 10_000_000
 export const MAX_WEEKS = 52
+/** A written consequence replaces the fine. Money and a note never travel together. */
+export const MAX_STAKE_NOTE = 80
+
+export type StakeKind = 'money' | 'none' | 'custom'
 
 export type ChallengeInput = {
   rivalId: string
@@ -21,6 +25,31 @@ export type ChallengeInput = {
   frequency: Frequency
   weeks: number
   fineAmount: number
+  /** Trimmed before it is stored. Empty means there is no written consequence. */
+  stakeNote?: string | null
+  /**
+   * How the form meant the stake. Omitted inputs are inferred: a fine above 0 is money,
+   * a note with no fine is a consequence, and neither is "sin multa".
+   */
+  stake?: StakeKind
+}
+
+export function normalizeStakeNote(note: string | null | undefined): string | null {
+  const trimmed = note?.trim() ?? ''
+  return trimmed.length === 0 ? null : trimmed
+}
+
+/** What a card or a summary shows for the stake. Money stays a CLP amount. */
+export function stakeLabel(fineAmount: number, stakeNote: string | null | undefined): string {
+  if (fineAmount > 0) return formatCLP(fineAmount)
+  return normalizeStakeNote(stakeNote) ?? 'Sin multa'
+}
+
+/** Same stake, as a short phrase in a subtitle or a notification. */
+export function stakePhrase(fineAmount: number, stakeNote: string | null | undefined): string {
+  if (fineAmount > 0) return `multa ${formatCLP(fineAmount)}`
+  const note = normalizeStakeNote(stakeNote)
+  return note ?? 'sin multa'
 }
 
 export function validateChallengeInput(input: ChallengeInput): { ok: true } | { ok: false; error: string } {
@@ -35,8 +64,19 @@ export function validateChallengeInput(input: ChallengeInput): { ok: true } | { 
   if (!Number.isInteger(input.weeks) || input.weeks < 1 || input.weeks > MAX_WEEKS) {
     return { ok: false, error: 'La duración va de 1 a 52 semanas.' }
   }
-  if (!Number.isInteger(input.fineAmount) || input.fineAmount < 1 || input.fineAmount > MAX_FINE) {
-    return { ok: false, error: 'La multa debe ser un monto entero entre $1 y $10.000.000.' }
+  const note = normalizeStakeNote(input.stakeNote)
+  const stake: StakeKind = input.stake ?? (input.fineAmount > 0 ? 'money' : note ? 'custom' : 'none')
+  if (stake === 'money') {
+    if (!Number.isInteger(input.fineAmount) || input.fineAmount < 1 || input.fineAmount > MAX_FINE) {
+      return { ok: false, error: 'La multa debe ser un monto entero entre $1 y $10.000.000.' }
+    }
+    if (note) return { ok: false, error: 'Elige multa o una consecuencia, no las dos.' }
+  } else if (stake === 'none') {
+    if (input.fineAmount !== 0 || note) return { ok: false, error: 'Sin multa no lleva monto ni consecuencia.' }
+  } else {
+    if (input.fineAmount !== 0) return { ok: false, error: 'Elige multa o una consecuencia, no las dos.' }
+    if (!note) return { ok: false, error: 'Escribe la consecuencia.' }
+    if (note.length > MAX_STAKE_NOTE) return { ok: false, error: 'La consecuencia puede tener hasta 80 caracteres.' }
   }
   return { ok: true }
 }
@@ -86,6 +126,7 @@ export type OpenTermsRow = {
   target_per_week: number | null
   weeks: number
   fine_amount: number
+  stake_note?: string | null
   starts_on: string | null
   timezone: string
 }
@@ -97,6 +138,7 @@ export type OpenTerms = {
   frequency: Frequency
   weeks: number
   fineAmount: number
+  stakeNote: string | null
   startsOn: string | null
   timezone: string
   /** Active: either player adds a sub-reto. Proposed: only the creator (the rival answers the whole challenge). */
@@ -117,6 +159,7 @@ export function openTermsByRival(rows: OpenTermsRow[], me: string): Record<strin
         r.frequency_type === 'weekly' ? { type: 'weekly', target: r.target_per_week ?? 1 } : { type: 'daily' },
       weeks: r.weeks,
       fineAmount: r.fine_amount,
+      stakeNote: normalizeStakeNote(r.stake_note),
       startsOn: r.starts_on,
       timezone: r.timezone,
       canAdd: r.status === 'active' || r.creator_id === me,
@@ -182,7 +225,7 @@ export function termsSummary(t: OpenTerms): string[] {
   return [
     t.frequency.type === 'weekly' ? `${t.frequency.target} por semana` : 'Diario',
     `${t.weeks} ${t.weeks === 1 ? 'semana' : 'semanas'}`,
-    formatCLP(t.fineAmount),
+    stakeLabel(t.fineAmount, t.stakeNote),
   ]
 }
 
@@ -192,7 +235,7 @@ export function termsSummary(t: OpenTerms): string[] {
  */
 export function termsFromExisting(
   id: string,
-  t: { status: string; frequency: Frequency; weeks: number; fineAmount: number },
+  t: { status: string; frequency: Frequency; weeks: number; fineAmount: number; stakeNote?: string | null },
 ): OpenTerms {
-  return { id, ...t, startsOn: null, timezone: '', canAdd: t.status === 'active' }
+  return { id, ...t, stakeNote: normalizeStakeNote(t.stakeNote), startsOn: null, timezone: '', canAdd: t.status === 'active' }
 }

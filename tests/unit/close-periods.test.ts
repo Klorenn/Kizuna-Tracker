@@ -138,6 +138,15 @@ describe('closeDuePeriods', () => {
     expect(m.notifications).toHaveLength(2)
   })
 
+  it('closes a period with no fine and writes the results, without a debt or a notification', async () => {
+    const m = memoryRepo([challenge({ fineAmount: 0 })], [...creatorTarget3, ...days('hr', week1)])
+    await expect(closeDuePeriods(m.repo, NOW)).resolves.toEqual({ closed: 1, debtsCreated: 0 })
+    expect(m.debts.size).toBe(0)
+    expect(m.notifications).toHaveLength(0)
+    expect(m.periods.size).toBe(1)
+    expect(m.itemResults.size).toBeGreaterThan(0)
+  })
+
   it('creates no debts when both complete', async () => {
     const m = memoryRepo([challenge()], [...days('hc', week1), ...days('hr', week1)])
     await expect(closeDuePeriods(m.repo, NOW)).resolves.toEqual({ closed: 1, debtsCreated: 0 })

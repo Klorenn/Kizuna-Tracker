@@ -14,6 +14,7 @@ import {
   validateAddItemInput,
   validateChallengeInput,
   type OpenTerms,
+  type StakeKind,
 } from "@/lib/challenge-form";
 import { ExistingChallengeNotice } from "./ExistingChallengeNotice";
 import { HabitIcon } from "./habit-icon";
@@ -89,7 +90,9 @@ export function ChallengeForm({
   const [type, setType] = useState<"daily" | "weekly">("weekly");
   const [target, setTarget] = useState(addMode?.terms.frequency.type === "weekly" ? addMode.terms.frequency.target : 4);
   const [weeks, setWeeks] = useState(4);
+  const [stakeKind, setStakeKind] = useState<StakeKind>("money");
   const [fine, setFine] = useState("");
+  const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   // learned from the server when it refuses a duplicate that the page-load snapshot did not know about
   const [found, setFound] = useState<Record<string, string | null>>({});
@@ -111,10 +114,12 @@ export function ChallengeForm({
           : (openByRival[rivalId] ?? undefined);
   const hasExisting = !adding && existing !== undefined;
   const habit = habits.find((h) => h.id === habitId);
-  const fineAmount = fine ? Number(fine) : 0;
+  const fineAmount = stakeKind === "money" && fine ? Number(fine) : 0;
+  const stakeNote = stakeKind === "custom" ? note : null;
   const frequency = type === "daily" ? ({ type: "daily" } as const) : ({ type: "weekly", target } as const);
-  const valid = validateChallengeInput({ rivalId, habitId, frequency, weeks, fineAmount }).ok;
+  const valid = validateChallengeInput({ rivalId, habitId, frequency, weeks, fineAmount, stakeNote, stake: stakeKind }).ok;
   const fineShown = fineAmount > 0 ? formatCLP(fineAmount) : "la multa";
+  const consequence = note.trim() || "la consecuencia";
   const who = rival?.name.split(" ")[0] ?? "tu amigo";
 
   const addTarget = mode.mode === "add" && mode.terms.frequency.type === "weekly" ? target : null;
@@ -134,7 +139,7 @@ export function ChallengeForm({
         else setError(r.error);
         return;
       }
-      const r = await proposeChallenge({ rivalId, habitId, frequency, weeks, fineAmount });
+      const r = await proposeChallenge({ rivalId, habitId, frequency, weeks, fineAmount, stakeNote, stake: stakeKind });
       if (r.ok) router.replace("/retos");
       else if (r.code === "exists") {
         setFound((f) => ({ ...f, [rivalId]: r.existingId ?? null }));
@@ -226,7 +231,7 @@ export function ChallengeForm({
               ))}
             </ul>
             <p className="text-small text-muted">
-              El sub-reto usa las mismas semanas y multa. Si fallas cualquiera, cuenta como una sola falla del período.
+              El sub-reto usa las mismas semanas y {mode.terms.fineAmount > 0 ? "la misma multa" : "la misma consecuencia"}. Si fallas cualquiera, cuenta como una sola falla del período.
             </p>
           </div>
           {mode.terms.frequency.type === "weekly" ? (
@@ -252,28 +257,63 @@ export function ChallengeForm({
         <Stepper label="Duración en semanas" value={weeks} min={1} max={52} onChange={setWeeks} />
       </div>
 
-      <Input
-        label="Multa por falla (CLP)"
-        name="fine"
-        prefix="$"
-        inputMode="numeric"
-        autoComplete="off"
-        placeholder="2.500"
-        value={fine ? new Intl.NumberFormat("es-CL").format(Number(fine)) : ""}
-        onChange={(e) => {
-          const digits = e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 8);
-          setFine(Number(digits) > MAX_FINE ? fine : digits);
-        }}
-        helper={fineAmount > 0 ? `Si no cumples, le debes ${fineShown} a ${who}.` : undefined}
-      />
+      <div className="flex flex-col gap-2">
+        <p className="text-small text-ink">Si no cumples</p>
+        <Segmented
+          label="Si no cumples"
+          value={stakeKind}
+          onChange={setStakeKind}
+          options={[
+            { value: "money", label: "Plata" },
+            { value: "none", label: "Sin multa" },
+            { value: "custom", label: "Otra" },
+          ]}
+        />
+        {stakeKind === "money" ? (
+          <Input
+            label="Multa por falla (CLP)"
+            name="fine"
+            prefix="$"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="2.500"
+            value={fine ? new Intl.NumberFormat("es-CL").format(Number(fine)) : ""}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 8);
+              setFine(Number(digits) > MAX_FINE ? fine : digits);
+            }}
+            helper={fineAmount > 0 ? `Si no cumples, le debes ${fineShown} a ${who}.` : undefined}
+          />
+        ) : null}
+        {stakeKind === "custom" ? (
+          <Input
+            label="Consecuencia"
+            name="stake"
+            autoComplete="off"
+            maxLength={80}
+            placeholder="10 flexiones"
+            value={note}
+            onChange={(e) => setNote(e.target.value.slice(0, 80))}
+            helper="Se anota en el reto. No entra en Deudas."
+          />
+        ) : null}
+      </div>
 
       <div className="flex items-start gap-3 rounded-md bg-field px-4 py-3">
         <Receipt size={20} weight="light" className="shrink-0 text-ink" aria-hidden />
         <p className="flex-1 text-small text-ink">
-          {type === "weekly"
-            ? `Cada semana que alguien no llegue a ${target}, le debe ${fineShown} al otro.`
-            : `Cada día que alguien no cumpla, le debe ${fineShown} al otro.`}{" "}
-          Si fallan los dos, se compensa. La app solo lo anota; no cobra ni paga.
+          {stakeKind === "none"
+            ? type === "weekly"
+              ? `Cada semana que alguien no llegue a ${target}, queda anotado, pero nadie debe plata.`
+              : "Cada día que alguien no cumpla, queda anotado, pero nadie debe plata."
+            : stakeKind === "custom"
+              ? type === "weekly"
+                ? `Cada semana que alguien no llegue a ${target}, la consecuencia es: ${consequence}.`
+                : `Cada día que alguien no cumpla, la consecuencia es: ${consequence}.`
+              : type === "weekly"
+                ? `Cada semana que alguien no llegue a ${target}, le debe ${fineShown} al otro. Si fallan los dos, se compensa.`
+                : `Cada día que alguien no cumpla, le debe ${fineShown} al otro. Si fallan los dos, se compensa.`}{" "}
+          La app solo lo anota; no cobra ni paga.
         </p>
       </div>
 

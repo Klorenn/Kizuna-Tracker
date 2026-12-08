@@ -44,7 +44,7 @@ export default async function NuevoRetoPage({
       .order("created_at"),
     supabase
       .from("challenges")
-      .select("id,creator_id,rival_id,status,frequency_type,target_per_week,weeks,fine_amount,starts_on,timezone")
+      .select("id,creator_id,rival_id,status,frequency_type,target_per_week,weeks,fine_amount,stake_note,starts_on,timezone")
       .in("status", [...OPEN_CHALLENGE_STATUSES])
       .order("created_at", { ascending: false }),
   ]);

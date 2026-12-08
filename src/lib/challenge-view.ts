@@ -189,9 +189,10 @@ export type FailureRow = {
 }
 
 /**
- * "Historial de fallas" for closed periods, built from the ledger: a debt row for a player means
- * that player failed the period, none means both met it. Debts are readable by both players for
- * good, while the rival's check-ins disappear with the friendship (unfriend, account deletion),
+ * "Historial de fallas" for closed periods. A debt row means that player failed a money stake.
+ * A period with no debt is "Los dos cumplieron" unless item results say otherwise: a stake
+ * with no fine never writes a debt, so the results are the record. Debts stay readable by both
+ * players, while the rival's check-ins disappear with the friendship (unfriend, account deletion),
  * so counts are decoration only: shown while visible (`theirDates` is null when hidden) and
  * consistent with the debt. Periods with a debt but no closed row (a crash in between) are kept.
  */
@@ -239,7 +240,17 @@ export function failureHistory(args: {
       const mine = debts.find((d) => d.period_start === p.start && d.debtor_id === myId)
       const theirs = debts.find((d) => d.period_start === p.start && d.debtor_id !== myId)
       const owed = mine ?? theirs
-      if (!owed) return { start: p.start, n, summary: 'Los dos cumplieron', debt: null }
+      if (!owed) {
+        const rows = itemResults.filter((r) => r.period_start === p.start)
+        if (rows.length === 0 || !itemNames) return { start: p.start, n, summary: 'Los dos cumplieron', debt: null }
+        const mineFailed = failedItems(p.start, myId, true)
+        const theirId = rows.find((r) => r.player_id !== myId)?.player_id
+        const theirFailed = theirId ? failedItems(p.start, theirId, false) : null
+        if (mineFailed && theirFailed) return { start: p.start, n, summary: 'Fallaron los dos', debt: null }
+        if (mineFailed) return { start: p.start, n, summary: `No cumpliste: ${mineFailed.join(', ')}`, debt: null }
+        if (theirFailed) return { start: p.start, n, summary: `${otherName} no cumplió: ${theirFailed.join(', ')}`, debt: null }
+        return { start: p.start, n, summary: 'Los dos cumplieron', debt: null }
+      }
       if (mine && theirs) return { start: p.start, n, summary: 'Fallaron los dos · se compensa', debt: null }
       const done = counted(p, mine ? myDates : theirDates)
       const named = failedItems(p.start, mine ? myId : (theirs as HistoryDebt).debtor_id, Boolean(mine))
@@ -256,6 +267,33 @@ export function failureHistory(args: {
             : `${otherName} hizo ${done} de ${need}`
       return { start: p.start, n, summary, debt: { amount: owed.amount, paid: owed.paid_at !== null } }
     })
+}
+
+export type FinishedScore = 'won' | 'lost' | 'tie'
+
+/**
+ * Who came out ahead of a finished challenge. Money uses the ledger. A stake with no fine
+ * never writes a debt, so the count of failed periods (from item results) decides.
+ */
+export function finishedScore(args: {
+  fineAmount: number
+  myDebt: number
+  theirDebt: number
+  myFailedPeriods: number
+  theirFailedPeriods: number
+}): FinishedScore {
+  const ahead = args.fineAmount > 0 ? args.theirDebt - args.myDebt : args.theirFailedPeriods - args.myFailedPeriods
+  if (ahead > 0) return 'won'
+  if (ahead < 0) return 'lost'
+  return 'tie'
+}
+
+/** Periods in which the player missed at least one item. Several misses in one period count once. */
+export function failedPeriodCount(
+  rows: { period_start: string; player_id: string; met: boolean }[],
+  playerId: string,
+): number {
+  return new Set(rows.filter((r) => r.player_id === playerId && !r.met).map((r) => r.period_start)).size
 }
 
 /** Why a challenge was cancelled, when the data says so. */

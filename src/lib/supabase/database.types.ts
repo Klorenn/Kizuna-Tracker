@@ -390,6 +390,7 @@ export type Database = {
           rival_habit_id: string | null
           rival_id: string
           settled_at: string | null
+          stake_note: string | null
           starts_on: string | null
           status: string
           target_per_week: number | null
@@ -409,6 +410,7 @@ export type Database = {
           rival_habit_id?: string | null
           rival_id: string
           settled_at?: string | null
+          stake_note?: string | null
           starts_on?: string | null
           status?: string
           target_per_week?: number | null
@@ -428,6 +430,7 @@ export type Database = {
           rival_habit_id?: string | null
           rival_id?: string
           settled_at?: string | null
+          stake_note?: string | null
           starts_on?: string | null
           status?: string
           target_per_week?: number | null
@@ -843,6 +846,24 @@ export type Database = {
           created_at?: string
           ticket_id?: string
           token?: string
+        }
+        Relationships: []
+      }
+      friend_labels: {
+        Row: {
+          friend_id: string
+          kind: string
+          user_id: string
+        }
+        Insert: {
+          friend_id: string
+          kind: string
+          user_id: string
+        }
+        Update: {
+          friend_id?: string
+          kind?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -1646,6 +1667,38 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gym_places: {
+        Row: {
+          lat: number
+          lng: number
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          lat: number
+          lng: number
+          name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          lat?: number
+          lng?: number
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gym_places_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -2711,6 +2764,8 @@ export type Database = {
           local_date: string
           updated_at: string
           user_id: string
+          venue: string | null
+          at_gym: boolean
         }
         Insert: {
           checkin_id: string
@@ -2721,6 +2776,8 @@ export type Database = {
           local_date: string
           updated_at?: string
           user_id: string
+          venue?: string | null
+          at_gym?: boolean
         }
         Update: {
           checkin_id?: string
@@ -2731,6 +2788,8 @@ export type Database = {
           local_date?: string
           updated_at?: string
           user_id?: string
+          venue?: string | null
+          at_gym?: boolean
         }
         Relationships: [
           {
@@ -3460,7 +3519,14 @@ export type Database = {
         Returns: string
       }
       save_workout: {
-        Args: { p_checkin_id: string; p_day_types: string[]; p_sets: Json }
+        Args: {
+          p_checkin_id: string
+          p_day_types: string[]
+          p_sets: Json
+          p_venue?: string
+          p_lat?: number
+          p_lng?: number
+        }
         Returns: string
       }
       set_avatar_preset: { Args: { p_preset: number }; Returns: undefined }

@@ -16,6 +16,7 @@ import {
   REJECT_REASONS,
   type ChallengeInput,
   type RejectReason,
+  normalizeStakeNote,
   validateAddItemInput,
   validateChallengeInput,
 } from "@/lib/challenge-form";
@@ -54,7 +55,13 @@ function refreshWithProfile(id?: string) {
 const EXISTS = "Ya tienes un reto con esta persona.";
 
 /** Terms of the open challenge a "new" challenge collided with: the form switches to "add sub-reto" with them. */
-export type ExistingTerms = { status: string; frequency: Frequency; weeks: number; fineAmount: number };
+export type ExistingTerms = {
+  status: string;
+  frequency: Frequency;
+  weeks: number;
+  fineAmount: number;
+  stakeNote: string | null;
+};
 
 /**
  * `code: "exists"` = a proposed or active challenge with that person is already there; `existingId` is its id and
@@ -84,7 +91,7 @@ export async function proposeChallenge(input: ChallengeInput): Promise<ProposeRe
 
   const { data: open } = await supabase
     .from("challenges")
-    .select("id,status,frequency_type,target_per_week,weeks,fine_amount")
+    .select("id,status,frequency_type,target_per_week,weeks,fine_amount,stake_note")
     .in("status", [...OPEN_CHALLENGE_STATUSES])
     .or(
       `and(creator_id.eq.${uid},rival_id.eq.${input.rivalId}),and(creator_id.eq.${input.rivalId},rival_id.eq.${uid})`,
@@ -97,7 +104,13 @@ export async function proposeChallenge(input: ChallengeInput): Promise<ProposeRe
       ok: false,
       code: "exists",
       existingId: o.id,
-      terms: { status: o.status, frequency: challengeFrequency(o), weeks: o.weeks, fineAmount: o.fine_amount },
+      terms: {
+        status: o.status,
+        frequency: challengeFrequency(o),
+        weeks: o.weeks,
+        fineAmount: o.fine_amount,
+        stakeNote: normalizeStakeNote(o.stake_note),
+      },
       error: EXISTS,
     };
   }
@@ -114,6 +127,7 @@ export async function proposeChallenge(input: ChallengeInput): Promise<ProposeRe
   const { data: me } = await supabase.from("profiles").select("timezone,first_name").eq("id", uid).maybeSingle();
   if (!me) return { ok: false, error: GENERIC };
 
+  const stakeNote = input.fineAmount > 0 ? null : normalizeStakeNote(input.stakeNote);
   const { data, error } = await supabase
     .from("challenges")
     .insert({
@@ -125,6 +139,7 @@ export async function proposeChallenge(input: ChallengeInput): Promise<ProposeRe
       requires_photo: habit.requires_photo,
       weeks: input.weeks,
       fine_amount: input.fineAmount,
+      stake_note: stakeNote,
       timezone: me.timezone,
     })
     .select("id")
@@ -138,6 +153,7 @@ export async function proposeChallenge(input: ChallengeInput): Promise<ProposeRe
     habit_name: habit.name,
     target: input.frequency.type === "weekly" ? input.frequency.target : null,
     fine_amount: input.fineAmount,
+    stake_note: stakeNote,
   }, { defer: true });
   refresh();
   return { ok: true, id: data.id };

@@ -234,11 +234,27 @@ export async function loadMediaRpc(supabase: Supabase, userId: string): Promise<
 
 // ---- workout and exercises ----
 
-export async function saveWorkoutRpc(supabase: Supabase, checkinId: string, draft: WorkoutDraft): Promise<LogResult> {
+export async function saveWorkoutRpc(
+  supabase: Supabase,
+  checkinId: string,
+  draft: WorkoutDraft,
+  place?: { venue: "home" | "gym"; here: { lat: number; lng: number } | null },
+): Promise<LogResult> {
   const valid = validateWorkoutDraft(draft);
   if (!valid.ok) return valid;
   return run(
-    () => supabase.rpc("save_workout", { p_checkin_id: checkinId, p_day_types: draft.dayTypes, p_sets: toSetsPayload(draft) }),
+    () =>
+      supabase.rpc("save_workout", {
+        p_checkin_id: checkinId,
+        p_day_types: draft.dayTypes,
+        p_sets: toSetsPayload(draft),
+        ...(place
+          ? {
+              p_venue: place.venue,
+              ...(place.here ? { p_lat: place.here.lat, p_lng: place.here.lng } : {}),
+            }
+          : {}),
+      }),
     workoutMessageFor,
     WORKOUT_GENERIC,
   );

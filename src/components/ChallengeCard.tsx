@@ -16,7 +16,7 @@ import {
   toAcceptChoices,
   type PendingItem,
 } from "@/lib/item-accept";
-import { formatCLP } from "@/domain/ledger";
+import { stakeLabel } from "@/lib/challenge-form";
 import type { CardItem } from "@/lib/retos-cards";
 import { Avatar } from "./ui/Avatar";
 import { Button } from "./ui/Button";
@@ -92,6 +92,8 @@ export type ChallengeCardData = {
   habitName: string;
   summary: string;
   fine: number;
+  /** Written consequence when the stake is not money. */
+  stakeNote?: string | null;
   requiresPhoto: boolean;
   /** Active: progress per player in the current period (weekly) or today's state (daily). */
   progress?:
@@ -154,6 +156,7 @@ function ActiveCard({ data }: { data: ChallengeCardData }) {
           </div>
           <CaretRight size={20} weight="light" className="shrink-0 text-muted" aria-hidden />
         </div>
+        <StakeLine data={data} />
         {multiActive ? (
           <div className="flex flex-col gap-4">
             {activeItems.map((i) => (
@@ -255,10 +258,7 @@ function IncomingCard({ data }: { data: ChallengeCardData }) {
           <ProposalSummary data={data} />
         </div>
       </div>
-      <div className="flex items-center gap-2 text-small">
-        <p className="flex-1 text-muted">Multa por falla</p>
-        <p className="font-mono text-[15px] font-medium text-ink">{formatCLP(data.fine)}</p>
-      </div>
+      <StakeLine data={data} />
       {error && !sheet ? <ErrorLine message={error} /> : null}
       <div className="flex gap-2">
         <Button variant="secondary" disabled={busy} onClick={decline}>
@@ -310,6 +310,20 @@ function IncomingCard({ data }: { data: ChallengeCardData }) {
  * Proposal lines: icon + habit · frequency · weeks, then the kind of record (and "Con foto"). One block per sub-reto
  * when the card carries them; the legacy single proposal otherwise.
  */
+function StakeLine({ data }: { data: ChallengeCardData }) {
+  const money = data.fine > 0;
+  return (
+    <div className="flex items-center gap-2 text-small">
+      <p className="flex-1 text-muted">{money ? "Multa por falla" : "Si no cumples"}</p>
+      <p
+        className={`max-w-[60%] truncate text-right ${money ? "font-mono text-[15px] font-medium text-ink" : "text-body text-ink"}`}
+      >
+        {stakeLabel(data.fine, data.stakeNote)}
+      </p>
+    </div>
+  );
+}
+
 function ProposalSummary({ data }: { data: ChallengeCardData }) {
   const items = data.items ?? [];
   if (items.length === 0) {
@@ -355,6 +369,7 @@ function OutgoingCard({ data }: { data: ChallengeCardData }) {
           <ProposalSummary data={data} />
         </div>
       </div>
+      <StakeLine data={data} />
       {error ? <ErrorLine message={error} /> : null}
       <Button
         variant="secondary"

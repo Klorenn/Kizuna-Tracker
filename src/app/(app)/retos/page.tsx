@@ -26,6 +26,8 @@ import {
   countDone,
   dayMonthLabel,
   endsOn,
+  failedPeriodCount,
+  finishedScore,
   firstName,
   frequencyLabel,
   itemViews,
@@ -54,6 +56,7 @@ type ChallengeListRow = {
   requires_photo: boolean;
   weeks: number;
   fine_amount: number;
+  stake_note: string | null;
   timezone: string;
   status: string;
   starts_on: string | null;
@@ -73,7 +76,7 @@ export default async function RetosPage() {
     supabase
       .from("challenges")
       .select(
-        `id,creator_id,rival_id,creator_habit_id,rival_habit_id,cancel_requested_by,frequency_type,target_per_week,requires_photo,weeks,fine_amount,timezone,status,starts_on,created_at,challenge_items(${ITEM_COLUMNS})`,
+        `id,creator_id,rival_id,creator_habit_id,rival_habit_id,cancel_requested_by,frequency_type,target_per_week,requires_photo,weeks,fine_amount,stake_note,timezone,status,starts_on,created_at,challenge_items(${ITEM_COLUMNS})`,
       )
       .in("status", ["proposed", "active", "finished", "cancelled"])
       .order("created_at", { ascending: false })
@@ -109,7 +112,8 @@ export default async function RetosPage() {
   ];
   const since = running.reduce<string | null>((min, r) => (min === null || r.start < min ? r.start : min), null);
 
-  const [{ data: profiles }, { data: habits }, { data: myHabits }, debts, checkins] =
+  const stakeFreeIds = challenges.filter((c) => c.status === "finished" && c.fine_amount === 0).map((c) => c.id);
+  const [{ data: profiles }, { data: habits }, { data: myHabits }, debts, checkins, stakeResults] =
     await Promise.all([
       people.length
         ? supabase.from("public_profiles").select("id,display_name,avatar_path,avatar_preset").in("id", people)
@@ -145,6 +149,18 @@ export default async function RetosPage() {
               .gte("local_date", since)
               .order("local_date")
               .order("habit_id")
+              .range(from, to),
+          )
+        : Promise.resolve([]),
+      stakeFreeIds.length
+        ? fetchAll<{ challenge_id: string; period_start: string; player_id: string; met: boolean }>((from, to) =>
+            supabase
+              .from("challenge_item_results")
+              .select("challenge_id,period_start,player_id,met")
+              .in("challenge_id", stakeFreeIds)
+              .eq("met", false)
+              .order("challenge_id")
+              .order("period_start")
               .range(from, to),
           )
         : Promise.resolve([]),
@@ -186,6 +202,7 @@ export default async function RetosPage() {
       otherPreset: avatarOf.get(otherOf(c))?.avatar_preset ?? null,
       habitName: myHabit,
       fine: c.fine_amount,
+      stakeNote: c.stake_note,
       requiresPhoto: c.requires_photo,
     };
     const proposalSummary = [frequencyLabel(f), `${c.weeks} ${c.weeks === 1 ? "semana" : "semanas"}`].join(" · ");
@@ -248,9 +265,16 @@ export default async function RetosPage() {
     const mineDebts = debts.filter((d) => d.challenge_id === c.id);
     const iOwe = mineDebts.filter((d) => d.debtor_id === viewer.id).reduce((s, d) => s + d.amount, 0);
     const theyOwe = mineDebts.filter((d) => d.creditor_id === viewer.id).reduce((s, d) => s + d.amount, 0);
-    const theyFailed = mineDebts.filter((d) => d.debtor_id !== viewer.id).length;
-    const outcome =
-      c.status === "cancelled" ? cancelledLabel(c) : theyOwe > iOwe ? "Ganaste" : theyOwe < iOwe ? "Perdiste" : "Empate";
+    const misses = stakeResults.filter((r) => r.challenge_id === c.id);
+    const score = finishedScore({
+      fineAmount: c.fine_amount,
+      myDebt: iOwe,
+      theirDebt: theyOwe,
+      myFailedPeriods: failedPeriodCount(misses, viewer.id),
+      theirFailedPeriods: failedPeriodCount(misses, otherOf(c)),
+    });
+    const theyFailed = c.fine_amount > 0 ? mineDebts.filter((d) => d.debtor_id !== viewer.id).length : failedPeriodCount(misses, otherOf(c));
+    const outcome = c.status === "cancelled" ? cancelledLabel(c) : score === "won" ? "Ganaste" : score === "lost" ? "Perdiste" : "Empate";
     const unit = f.type === "daily" ? "días" : "semanas";
     const summary =
       c.status === "cancelled"

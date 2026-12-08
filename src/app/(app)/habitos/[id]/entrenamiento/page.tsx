@@ -23,6 +23,8 @@ const HISTORY_SESSIONS = 40;
 type SessionRow = {
   local_date: string;
   day_types: string[];
+  venue: string | null;
+  at_gym: boolean;
   workout_sets: { exercise_id: string; reps: number; weight_kg: number; position: number }[];
 };
 
@@ -84,12 +86,17 @@ export default async function EntrenamientoPage({
     );
   }
 
-  const [exercisesRes, currentRes, historyRes] = await Promise.all([
+  const [exercisesRes, currentRes, gymRes, historyRes] = await Promise.all([
     supabase.from("exercises").select("id,user_id,name,muscle_group,archived_at").order("name"),
     supabase
       .from("workout_sessions")
-      .select("local_date,day_types,workout_sets(exercise_id,reps,weight_kg,position)")
+      .select("local_date,day_types,venue,at_gym,workout_sets(exercise_id,reps,weight_kg,position)")
       .eq("checkin_id", checkin.id)
+      .maybeSingle(),
+    supabase
+      .from("gym_places")
+      .select("name,lat,lng")
+      .eq("user_id", user.id)
       .maybeSingle(),
     supabase
       .from("workout_sessions")
@@ -129,6 +136,9 @@ export default async function EntrenamientoPage({
         exercises={exercises}
         initial={current ? toDraft(current) : null}
         history={history}
+        gym={gymRes.data ? { name: gymRes.data.name, lat: gymRes.data.lat, lng: gymRes.data.lng } : null}
+        initialVenue={current?.venue === "gym" ? "gym" : "home"}
+        initialVerified={current?.at_gym === true}
       />
     </main>
   );

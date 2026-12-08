@@ -17,7 +17,9 @@ import { SectionHeader } from "@/components/ui/SectionHeader";
 import { localDate } from "@/domain/dates";
 import { avatarUrl } from "@/lib/avatar";
 import type { IconKey } from "@/domain/presets";
+import { friendKindFromStored } from "@/domain/friend-kind";
 import { loadFriendProfile } from "@/lib/friend-profile-data";
+import { loadOwnActivity } from "@/lib/own-activity";
 import { viewerState, type ViewerState } from "@/lib/friend-view";
 import {
   profileShareUrl,
@@ -98,7 +100,11 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
       friendshipId = f?.id ?? null;
       if (state === "friend") {
         const today = localDate(new Date(), timezone);
-        const data = await loadFriendProfile(supabase, viewer.id, target.id, today, timezone);
+        const [data, label, own] = await Promise.all([
+          loadFriendProfile(supabase, viewer.id, target.id, today, timezone),
+          supabase.from("friend_labels").select("kind").eq("user_id", viewer.id).eq("friend_id", target.id).maybeSingle(),
+          loadOwnActivity(supabase, viewer.id, today),
+        ]);
         return (
           <InAppShell>
             <FriendProfileView
@@ -111,6 +117,8 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
               }}
               data={data}
               today={today}
+              kind={label.error ? null : friendKindFromStored(label.data?.kind)}
+              ownActivity={own.ok ? own.grid : null}
             />
           </InAppShell>
         );

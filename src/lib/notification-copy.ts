@@ -30,6 +30,15 @@ export type NotificationView = { title: string; body: string; url: string }
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null)
 
+/** Money prints as a fine. A note replaces it. Zero with no note is a stake with nothing owed. */
+function challengeStake(payload: Record<string, unknown>): string | null {
+  const note = str(payload.stake_note)
+  if (typeof payload.fine_amount === 'number' && payload.fine_amount > 0) return `multa ${formatCLP(payload.fine_amount)}`
+  if (note) return note.trim()
+  if (payload.fine_amount === 0) return 'sin multa'
+  return null
+}
+
 /** A whole, positive amount of pesos as the app prints it ("$2.500"); anything else is not printed. */
 const money = (v: unknown): string | null => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? formatCLP(v) : null)
 
@@ -74,7 +83,7 @@ export function notificationView(type: string, payload: Record<string, unknown>)
       const parts = [
         str(payload.habit_name),
         typeof payload.target === 'number' ? `${payload.target} por semana` : null,
-        typeof payload.fine_amount === 'number' ? `multa ${formatCLP(payload.fine_amount)}` : null,
+        challengeStake(payload),
       ].filter(Boolean)
       return {
         title: name ? `${name} te propone un reto` : 'Te proponen un reto',

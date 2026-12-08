@@ -9,6 +9,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { Sheet } from "@/components/ui/Sheet";
 import { Toast, useToast } from "@/components/ui/Toast";
+import { resolveGymSave, type LatLng, type Venue } from "@/domain/gym-place";
 import {
   MAX_EXERCISES,
   MAX_SETS_PER_EXERCISE,
@@ -26,6 +27,7 @@ import {
   type SetFields,
   type WorkoutFields,
 } from "@/lib/workout-form";
+import { GymVenue, type SavedGym } from "./GymVenue";
 import { DayTypeChips } from "./DayTypeChips";
 import { ExercisePicker, type ExerciseOption } from "./ExercisePicker";
 import { SetRow } from "./SetRow";
@@ -53,6 +55,9 @@ export function WorkoutLogger({
   exercises: initialOptions,
   initial,
   history,
+  gym = null,
+  initialVenue = "home",
+  initialVerified = false,
 }: {
   checkinId: string;
   date: LocalDate;
@@ -60,11 +65,18 @@ export function WorkoutLogger({
   exercises: ExerciseOption[];
   initial: WorkoutDraft | null;
   history: ({ date: LocalDate } & WorkoutDraft)[];
+  gym?: SavedGym | null;
+  initialVenue?: Venue;
+  initialVerified?: boolean;
 }) {
   const router = useRouter();
   const [fields, setFields] = useState<WorkoutFields>(() =>
     initial ? fieldsFromDraft(initial) : { dayTypes: [], exercises: [] },
   );
+  const [venue, setVenue] = useState<Venue>(initialVerified ? "gym" : initialVenue);
+  const [gymPlace, setGymPlace] = useState<SavedGym | null>(gym);
+  const [here, setHere] = useState<LatLng | null>(null);
+  const [verified, setVerified] = useState(initialVerified);
   const [options, setOptions] = useState(initialOptions);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -124,8 +136,15 @@ export function WorkoutLogger({
     }
     const valid = validateWorkoutDraft(parsed.draft);
     if (!valid.ok) return setError(valid.error);
+    const place = resolveGymSave({
+      venue,
+      gym: gymPlace,
+      here,
+      alreadyVerified: verified && here === null,
+    });
+    if (!place.ok) return setError(place.error);
     start(async () => {
-      const r = await saveWorkout(checkinId, parsed.draft);
+      const r = await saveWorkout(checkinId, parsed.draft, { venue: place.venue, here: place.here });
       if (!r.ok) return setError(r.error);
       setSaved(true);
       showToast("Entrenamiento guardado");
@@ -147,6 +166,25 @@ export function WorkoutLogger({
 
   return (
     <div className="flex flex-col gap-6">
+      <GymVenue
+        gym={gymPlace}
+        venue={venue}
+        here={here}
+        verified={verified}
+        onVenue={(next) => {
+          setVenue(next);
+          if (next === "home") setHere(null);
+        }}
+        onGym={(next) => {
+          setGymPlace(next);
+          setHere(null);
+          setVerified(false);
+        }}
+        onLocated={(point) => {
+          setHere(point);
+          setVerified(false);
+        }}
+      />
       <section className="flex flex-col gap-3">
         <SectionHeader label="Tipo de día" />
         <DayTypeChips value={fields.dayTypes} onChange={(dayTypes) => setFields((f) => ({ ...f, dayTypes }))} />

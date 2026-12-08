@@ -61,7 +61,7 @@ describe('cancelledLabel', () => {
   })
 })
 
-import { failureHistory } from '@/lib/challenge-view'
+import { failedPeriodCount, failureHistory, finishedScore } from '@/lib/challenge-view'
 import { periodsFor } from '@/domain/challenges'
 
 describe('failureHistory (built from debts, readable by both players)', () => {
@@ -248,6 +248,33 @@ describe('subRetosLabel', () => {
   })
 })
 
+describe('finishedScore', () => {
+  it('uses the ledger when the stake is money', () => {
+    expect(finishedScore({ fineAmount: 2500, myDebt: 0, theirDebt: 2500, myFailedPeriods: 0, theirFailedPeriods: 0 })).toBe('won')
+    expect(finishedScore({ fineAmount: 2500, myDebt: 2500, theirDebt: 0, myFailedPeriods: 0, theirFailedPeriods: 0 })).toBe('lost')
+    expect(finishedScore({ fineAmount: 2500, myDebt: 2500, theirDebt: 2500, myFailedPeriods: 1, theirFailedPeriods: 2 })).toBe('tie')
+  })
+
+  it('uses failed periods when nobody owes money', () => {
+    expect(finishedScore({ fineAmount: 0, myDebt: 0, theirDebt: 0, myFailedPeriods: 1, theirFailedPeriods: 3 })).toBe('won')
+    expect(finishedScore({ fineAmount: 0, myDebt: 0, theirDebt: 0, myFailedPeriods: 2, theirFailedPeriods: 1 })).toBe('lost')
+    expect(finishedScore({ fineAmount: 0, myDebt: 0, theirDebt: 0, myFailedPeriods: 0, theirFailedPeriods: 0 })).toBe('tie')
+  })
+})
+
+describe('failedPeriodCount', () => {
+  it('counts periods where the player missed at least one item', () => {
+    const rows = [
+      { period_start: '2026-11-02', player_id: 'me', met: false },
+      { period_start: '2026-11-02', player_id: 'me', met: false },
+      { period_start: '2026-11-09', player_id: 'me', met: true },
+      { period_start: '2026-11-09', player_id: 'them', met: false },
+    ]
+    expect(failedPeriodCount(rows, 'me')).toBe(1)
+    expect(failedPeriodCount(rows, 'them')).toBe(1)
+  })
+})
+
 describe('failureHistory with sub-reto results', () => {
   const ME = 'me'
   const THEM = 'them'
@@ -316,6 +343,31 @@ describe('failureHistory with sub-reto results', () => {
   it('works unchanged when no itemResults are given', () => {
     const rows = failureHistory({ ...base, itemNames: undefined, debts: [debt('2026-11-02', ME)] })
     expect(rows[0].summary).toBe('Hiciste 0 de 3')
+  })
+
+  it('reads a failure from item results when the stake created no debt', () => {
+    const rows = failureHistory({
+      ...base,
+      debts: [],
+      itemResults: [
+        { period_start: '2026-11-02', item_id: 'i1', player_id: ME, met: false },
+        { period_start: '2026-11-02', item_id: 'i1', player_id: THEM, met: true },
+      ],
+    })
+    expect(rows[0]).toEqual({ start: '2026-11-02', n: 1, summary: 'No cumpliste: Agua', debt: null })
+  })
+
+  it('says both failed, without compensation, when nobody owes money', () => {
+    const rows = failureHistory({
+      ...base,
+      debts: [],
+      itemResults: [
+        { period_start: '2026-11-02', item_id: 'i1', player_id: ME, met: false },
+        { period_start: '2026-11-02', item_id: 'i2', player_id: THEM, met: false },
+      ],
+    })
+    expect(rows[0].summary).toBe('Fallaron los dos')
+    expect(rows[0].debt).toBeNull()
   })
 })
 

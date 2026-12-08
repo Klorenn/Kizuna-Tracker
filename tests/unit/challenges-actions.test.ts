@@ -92,6 +92,7 @@ describe('proposeChallenge', () => {
         requires_photo: true,
         weeks: 4,
         fine_amount: 4500,
+        stake_note: null,
         timezone: 'America/Santiago',
       },
     })
@@ -109,7 +110,7 @@ describe('proposeChallenge', () => {
       ok: false,
       code: 'exists',
       existingId: 'c-open',
-      terms: { status: 'active', frequency: { type: 'weekly', target: 3 }, weeks: 6, fineAmount: 2500 },
+      terms: { status: 'active', frequency: { type: 'weekly', target: 3 }, weeks: 6, fineAmount: 2500, stakeNote: null },
       error: 'Ya tienes un reto con esta persona.',
     })
     expect(writes).toHaveLength(0)
@@ -131,9 +132,26 @@ describe('proposeChallenge', () => {
   })
 
   it('validates the input first', async () => {
-    const r = await proposeChallenge({ ...input, fineAmount: 0 })
+    const r = await proposeChallenge({ ...input, fineAmount: -1 })
     expect(r.ok).toBe(false)
     expect(writes).toHaveLength(0)
+  })
+
+  it('stores a consequence with no fine, trimmed', async () => {
+    reads['friendships.select'] = { data: [{ id: 'f1' }], error: null }
+    reads['habits.select'] = { data: { name: 'Gym', visibility: 'friends', requires_photo: false, archived_at: null }, error: null }
+    reads['profiles.select'] = { data: { timezone: 'America/Santiago', first_name: 'Ana' }, error: null }
+    const r = await proposeChallenge({ ...input, fineAmount: 0, stake: 'custom', stakeNote: '  10 flexiones  ' })
+    expect(r).toEqual({ ok: true, id: 'c1' })
+    expect(writes[0]?.payload).toMatchObject({ fine_amount: 0, stake_note: '10 flexiones' })
+  })
+
+  it('stores sin multa as a zero fine and a null note', async () => {
+    reads['friendships.select'] = { data: [{ id: 'f1' }], error: null }
+    reads['habits.select'] = { data: { name: 'Gym', visibility: 'friends', requires_photo: false, archived_at: null }, error: null }
+    reads['profiles.select'] = { data: { timezone: 'America/Santiago', first_name: 'Ana' }, error: null }
+    await proposeChallenge({ ...input, fineAmount: 0, stake: 'none' })
+    expect(writes[0]?.payload).toMatchObject({ fine_amount: 0, stake_note: null })
   })
 })
 

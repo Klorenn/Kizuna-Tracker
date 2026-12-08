@@ -74,7 +74,7 @@ export interface ClosePeriodsRepo {
 
 /**
  * Closes every challenge period that is over (and whose photos can no longer be rejected),
- * turning failures into debts. Every active item (sub-reto) is evaluated per player and a
+ * turning failures into debts when the stake is money. Every active item (sub-reto) is evaluated per player and a
  * player who misses ANY of them owes ONE debt for the period. Safe to re-run: item results go
  * in first (unique per challenge/period/item/player), then the debts (unique per
  * challenge/period/debtor) and the period row last, so a crash in between is repaired by
@@ -180,6 +180,9 @@ async function closeChallenge(repo: ClosePeriodsRepo, c: ActiveChallenge, now: D
     if (rivalFailed) owed.push({ debtorId: c.rivalId, creditorId: c.creatorId, side: 'rival' })
 
     for (const o of owed) {
+      // A stake with no money still closes and keeps the item results. Debts require amount > 0,
+      // and there is nothing to notify: nobody owes a fine.
+      if (c.fineAmount <= 0) continue
       const inserted = await repo.insertDebt({
         challengeId: c.id,
         periodStart: period.start,

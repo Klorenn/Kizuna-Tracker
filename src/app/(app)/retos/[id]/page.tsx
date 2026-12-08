@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { CatJump } from "@/components/brand/CatJump";
+import { ActivityHeatmap } from "@/components/profile/ActivityHeatmap";
 import { CancelChallengeButton, Pill } from "@/components/ChallengeCard";
 import { FeedItem } from "@/components/FeedItem";
 import { RejectPhotoButton } from "@/components/RejectSheet";
@@ -15,14 +16,16 @@ import { canReject, periodsFor, REJECT_WINDOW_MS } from "@/domain/challenges";
 import { localDate } from "@/domain/dates";
 import { toHabitColor, type HabitColor } from "@/domain/habit-colors";
 import { formatCLP, netBalances } from "@/domain/ledger";
-import { REJECT_LABEL, type RejectReason } from "@/lib/challenge-form";
+import { REJECT_LABEL, stakeLabel, stakePhrase, type RejectReason } from "@/lib/challenge-form";
 import {
   challengeFrequency,
   countingDates,
   cancelledLabel,
   dayMonthLabel,
   endsOn,
+  failedPeriodCount,
   failureHistory,
+  finishedScore,
   firstName,
   frequencyLabel,
   itemNamesOf,
@@ -35,6 +38,11 @@ import {
   type ItemRow,
 } from "@/lib/challenge-view";
 import { readChallengeCheckins } from "@/lib/challenge-checkins";
+import { challengeActivity, type ChallengeHabitSide } from "@/lib/challenge-stats";
+import { loadCheckinDates } from "@/lib/checkin-dates";
+import { pairRecord } from "@/lib/friend-view";
+import { streakText } from "@/lib/profile-view";
+import { streakWindow } from "@/lib/stats";
 import { fetchAll } from "@/lib/paginate";
 import { createServerClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
@@ -48,6 +56,18 @@ export const metadata: Metadata = { title: "Reto" };
 const SIGNED_SECONDS = 300;
 
 /** Period progress in the player's habit color (empty segments stay neutral). */
+function Stat({ label, value, unit }: { label: string; value: number; unit?: "days" | "weeks" }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5 p-4">
+      <p className="truncate text-small text-muted">{label}</p>
+      <p className="flex items-baseline gap-1.5">
+        <span className="font-mono text-[28px] font-semibold leading-none tracking-[-0.02em] text-ink">{value}</span>
+        {unit ? <span className="text-small text-muted">{streakText(value, unit)}</span> : null}
+      </p>
+    </div>
+  );
+}
+
 function Segments({ done, total, color }: { done: number; total: number; color: HabitColor }) {
   return (
     <div className="flex gap-[6px]" data-habit-color={color}>
@@ -96,10 +116,15 @@ export default async function RetoPage({ params }: { params: Promise<{ id: strin
 
   // my habits that can answer a sub-reto proposed to me (only read when there is one to answer)
   const answering = c.status === "active" && pending.some((v) => v.pendingFor === "me");
-  const [{ data: profile }, { data: habits }, { data: checkins }, { data: debts }, { data: closed }, { data: friends }, { data: me }, itemResults, { data: myHabits }] =
+  const now = new Date();
+  const today = localDate(now, c.timezone);
+  const historyFrom = streakWindow(today).from;
+  const pairOr = `and(creator_id.eq.${user.id},rival_id.eq.${otherId}),and(creator_id.eq.${otherId},rival_id.eq.${user.id})`;
+  const debtOr = `and(debtor_id.eq.${user.id},creditor_id.eq.${otherId}),and(debtor_id.eq.${otherId},creditor_id.eq.${user.id})`;
+  const [{ data: profile }, { data: habits }, { data: checkins }, { data: debts }, { data: closed }, { data: friends }, { data: me }, itemResults, { data: myHabits }, wideDates, pairChallenges, pairDebts] =
     await Promise.all([
       supabase.from("public_profiles").select("display_name,avatar_path,avatar_preset").eq("id", otherId).maybeSingle(),
-      supabase.from("habits").select("id,name,color").in("id", habitIds),
+      supabase.from("habits").select("id,name,color,frequency_type,target_per_week").in("id", habitIds),
       c.starts_on
         ? readChallengeCheckins(supabase, habitIds, c.starts_on, endsOn(c) ?? c.starts_on).then((rows) => ({ data: rows }))
         : Promise.resolve({ data: [] }),
@@ -128,6 +153,33 @@ export default async function RetoPage({ params }: { params: Promise<{ id: strin
             .neq("visibility", "private")
             .order("created_at")
         : Promise.resolve({ data: [] as { id: string; name: string; requires_photo: boolean }[] }),
+      habitIds.length
+        ? loadCheckinDates(supabase, habitIds, historyFrom)
+        : Promise.resolve({ ok: true as const, byHabit: new Map<string, string[]>() }),
+      fetchAll<{ id: string; creator_id: string; rival_id: string; status: string }>((from, to) =>
+        supabase
+          .from("challenges")
+          .select("id,creator_id,rival_id,status")
+          .eq("status", "finished")
+          .or(pairOr)
+          .order("id")
+          .range(from, to),
+      ).then(
+        (rows) => rows,
+        () => null,
+      ),
+      fetchAll<{ challenge_id: string; debtor_id: string; creditor_id: string; amount: number; paid_at: string | null }>(
+        (from, to) =>
+          supabase
+            .from("debts")
+            .select("challenge_id,debtor_id,creditor_id,amount,paid_at")
+            .or(debtOr)
+            .order("id")
+            .range(from, to),
+      ).then(
+        (rows) => rows,
+        () => null,
+      ),
     ]);
 
   const other = firstName(profile?.display_name);
@@ -135,8 +187,6 @@ export default async function RetoPage({ params }: { params: Promise<{ id: strin
   const myHabitName = habitRow(myHabitId)?.name ?? "Hábito";
   const theirHabitName = habitRow(theirHabitId)?.name ?? myHabitName;
   const f = challengeFrequency(c);
-  const now = new Date();
-  const today = localDate(now, c.timezone);
   const st = periodStatus(c, today);
   const rows = checkins ?? [];
   // same rule as the close-periods cron, per sub-reto: from its start, and a photo sub-reto only counts photos
@@ -175,7 +225,7 @@ export default async function RetoPage({ params }: { params: Promise<{ id: strin
         ? `Empieza el ${c.starts_on ? weekdayLabel(c.starts_on) : ""}`
         : "Período final",
     frequencyLabel(f).toLowerCase(),
-    `multa ${formatCLP(c.fine_amount)}`,
+    stakePhrase(c.fine_amount, c.stake_note),
   ].join(" · ");
 
   // photos
@@ -242,7 +292,42 @@ export default async function RetoPage({ params }: { params: Promise<{ id: strin
   // same outcome rule as the Retos list: the viewer won when the rival owes more than they do
   const iOwe = (debts ?? []).filter((d) => d.debtor_id === user.id).reduce((n, d) => n + d.amount, 0);
   const theyOwe = (debts ?? []).filter((d) => d.creditor_id === user.id).reduce((n, d) => n + d.amount, 0);
-  const iWon = c.status === "finished" && theyOwe > iOwe;
+  const score = finishedScore({
+    fineAmount: c.fine_amount,
+    myDebt: iOwe,
+    theirDebt: theyOwe,
+    myFailedPeriods: failedPeriodCount(itemResults, user.id),
+    theirFailedPeriods: failedPeriodCount(itemResults, otherId),
+  });
+  const iWon = c.status === "finished" && score === "won";
+  const sideOf = new Map<string, "mine" | "theirs">();
+  for (const v of views) {
+    if (v.myHabitId) sideOf.set(v.myHabitId, "mine");
+    if (v.theirHabitId) sideOf.set(v.theirHabitId, "theirs");
+  }
+  if (sideOf.size === 0) {
+    if (myHabitId) sideOf.set(myHabitId, "mine");
+    if (theirHabitId) sideOf.set(theirHabitId, "theirs");
+  }
+  const withFriend = friends === true;
+  const statHabits: ChallengeHabitSide[] = wideDates.ok
+    ? [...sideOf].flatMap(([habitId, side]) => {
+        const row = habitRow(habitId);
+        if (!row) return [];
+        return [
+          {
+            side,
+            frequency_type: row.frequency_type,
+            target_per_week: row.target_per_week,
+            dates: wideDates.byHabit.get(habitId) ?? [],
+          },
+        ];
+      })
+    : [];
+  const activity =
+    statHabits.some((h) => h.side === "mine" || withFriend) ? challengeActivity(statHabits, today, withFriend) : null;
+  const headToHead =
+    pairChallenges && pairDebts ? pairRecord(user.id, otherId, pairChallenges, pairDebts) : null;
 
   const closesLabel = st.state === "running" ? (f.type === "weekly" ? `Cierra ${weekdayLabel(st.period.end).split(" ")[0]} 23:59` : "Cierra hoy 23:59") : undefined;
   const statusPill =
@@ -395,26 +480,77 @@ export default async function RetoPage({ params }: { params: Promise<{ id: strin
         </>
       ) : null}
 
-      <SectionHeader label="Saldo del reto" />
-      <div className="flex gap-3">
-        <Card className="flex flex-1 flex-col gap-1 p-4">
-          <p className="text-small text-muted">Total adeudado</p>
-          <p className="text-title font-semibold text-ink">{formatCLP(Math.abs(balance))}</p>
-          <p className="text-small text-muted">{balanceCaption}</p>
-        </Card>
-        {hasPhotos ? (
-          <Card className="flex flex-1 flex-col gap-1 p-4">
-            <p className="text-small text-muted">Fotos rechazadas</p>
-            <p className="text-title font-semibold text-ink">{rejectedByMe + rejectedByOther}</p>
-            <p className="text-small text-muted">
-              Tú {rejectedByMe} · {other} {rejectedByOther}
-            </p>
+      {activity || headToHead ? (
+        <>
+          <SectionHeader label="Estadísticas" />
+          <Card>
+            {activity ? (
+              <div className={`grid ${activity.theirs ? "grid-cols-2 divide-x divide-line" : "grid-cols-1"}`}>
+                <Stat label="Tu racha" value={activity.mine.value} unit={activity.mine.unit} />
+                {activity.theirs ? (
+                  <Stat label={`Racha de ${other}`} value={activity.theirs.value} unit={activity.theirs.unit} />
+                ) : null}
+              </div>
+            ) : null}
+            {headToHead ? (
+              <div className={`grid grid-cols-2 divide-x divide-line ${activity ? "border-t border-line" : ""}`}>
+                <Stat label="Le ganaste" value={headToHead.won} />
+                <Stat label="Te ganó" value={headToHead.lost} />
+              </div>
+            ) : null}
           </Card>
-        ) : null}
-      </div>
-      <Link href="/deudas" className="text-small text-accent">
-        Ver deudas
-      </Link>
+          {activity ? (
+            <Card className="p-4">
+              <p className="mb-3 text-small text-muted">12 semanas</p>
+              <ActivityHeatmap grid={activity.grid} today={today} />
+            </Card>
+          ) : null}
+        </>
+      ) : null}
+
+      {c.fine_amount > 0 ? (
+        <>
+          <SectionHeader label="Saldo del reto" />
+          <div className="flex gap-3">
+            <Card className="flex flex-1 flex-col gap-1 p-4">
+              <p className="text-small text-muted">Total adeudado</p>
+              <p className="text-title font-semibold text-ink">{formatCLP(Math.abs(balance))}</p>
+              <p className="text-small text-muted">{balanceCaption}</p>
+            </Card>
+            {hasPhotos ? (
+              <Card className="flex flex-1 flex-col gap-1 p-4">
+                <p className="text-small text-muted">Fotos rechazadas</p>
+                <p className="text-title font-semibold text-ink">{rejectedByMe + rejectedByOther}</p>
+                <p className="text-small text-muted">
+                  Tú {rejectedByMe} · {other} {rejectedByOther}
+                </p>
+              </Card>
+            ) : null}
+          </div>
+          <Link href="/deudas" className="text-small text-accent">
+            Ver deudas
+          </Link>
+        </>
+      ) : (
+        <>
+          <SectionHeader label="Si no cumples" />
+          <div className="flex gap-3">
+            <Card className="flex flex-1 flex-col gap-1 p-4">
+              <p className="text-title font-semibold text-ink">{stakeLabel(c.fine_amount, c.stake_note)}</p>
+              <p className="text-small text-muted">Queda anotado en el historial. No entra en Deudas.</p>
+            </Card>
+            {hasPhotos ? (
+              <Card className="flex flex-1 flex-col gap-1 p-4">
+                <p className="text-small text-muted">Fotos rechazadas</p>
+                <p className="text-title font-semibold text-ink">{rejectedByMe + rejectedByOther}</p>
+                <p className="text-small text-muted">
+                  Tú {rejectedByMe} · {other} {rejectedByOther}
+                </p>
+              </Card>
+            ) : null}
+          </div>
+        </>
+      )}
 
       {rejectedMine.length > 0 ? (
         <>

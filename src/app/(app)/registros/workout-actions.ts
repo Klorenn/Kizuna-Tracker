@@ -27,7 +27,9 @@ function refresh() {
   revalidatePath("/resumen");
 }
 
-export async function saveWorkout(checkinId: string, draft: WorkoutDraft): Promise<Result> {
+export type WorkoutPlace = { venue: "home" | "gym"; here: { lat: number; lng: number } | null };
+
+export async function saveWorkout(checkinId: string, draft: WorkoutDraft, place?: WorkoutPlace): Promise<Result> {
   const auth = await requireUser();
   if (!auth.ok) return { ok: false, error: auth.error };
   const { supabase } = auth;
@@ -37,9 +39,34 @@ export async function saveWorkout(checkinId: string, draft: WorkoutDraft): Promi
     p_checkin_id: checkinId,
     p_day_types: draft.dayTypes,
     p_sets: toSetsPayload(draft),
+    ...(place
+      ? {
+          p_venue: place.venue,
+          ...(place.here ? { p_lat: place.here.lat, p_lng: place.here.lng } : {}),
+        }
+      : {}),
   });
   if (error) return { ok: false, error: messageFor(error) };
   refresh();
+  return { ok: true };
+}
+
+export async function saveGymPlace(input: {
+  name: string;
+  lat: number;
+  lng: number;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const auth = await requireUser();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  const name = input.name.trim();
+  if (name.length < 1 || name.length > 120) return { ok: false, error: "Elige un gym de la lista." };
+  if (!Number.isFinite(input.lat) || input.lat < -90 || input.lat > 90) return { ok: false, error: GENERIC };
+  if (!Number.isFinite(input.lng) || input.lng < -180 || input.lng > 180) return { ok: false, error: GENERIC };
+  const { error } = await auth.supabase.from("gym_places").upsert(
+    { user_id: auth.userId, name, lat: input.lat, lng: input.lng, updated_at: new Date().toISOString() },
+    { onConflict: "user_id" },
+  );
+  if (error) return { ok: false, error: GENERIC };
   return { ok: true };
 }
 
