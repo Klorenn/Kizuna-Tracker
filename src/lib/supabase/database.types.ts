@@ -34,6 +34,33 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_actions: {
+        Row: {
+          action: string
+          admin_id: string
+          created_at: string
+          detail: string | null
+          id: string
+          target_user_id: string
+        }
+        Insert: {
+          action: string
+          admin_id: string
+          created_at?: string
+          detail?: string | null
+          id?: string
+          target_user_id: string
+        }
+        Update: {
+          action?: string
+          admin_id?: string
+          created_at?: string
+          detail?: string | null
+          id?: string
+          target_user_id?: string
+        }
+        Relationships: []
+      }
       body_weights: {
         Row: {
           created_at: string
@@ -3264,6 +3291,21 @@ export type Database = {
         }
         Returns: string
       }
+      admin_revoke_sessions: { Args: { p_user: string }; Returns: undefined }
+      admin_search_users: {
+        Args: { p_query: string }
+        Returns: {
+          banned_until: string
+          created_at: string
+          deleted_at: string
+          display_name: string
+          email: string
+          id: string
+          last_sign_in_at: string
+          username: string
+        }[]
+      }
+      admin_stats: { Args: never; Returns: Json }
       archive_group: { Args: { p_group_id: string }; Returns: undefined }
       call_cron_endpoints: { Args: never; Returns: undefined }
       cancel_challenges_between: {
