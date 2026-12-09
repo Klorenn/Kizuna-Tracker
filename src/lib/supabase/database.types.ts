@@ -2246,6 +2246,33 @@ export type Database = {
           },
         ]
       }
+      plus_grants: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          reason: string
+          revoked_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          reason: string
+          revoked_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          reason?: string
+          revoked_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       pomodoro_blocks: {
         Row: {
           block_id: string
@@ -3265,6 +3292,10 @@ export type Database = {
           user_id: string
         }[]
       }
+      grant_plus: {
+        Args: { p_months: number; p_reason: string; p_username: string }
+        Returns: string
+      }
       group_board: {
         Args: { p_group_id: string }
         Returns: {
@@ -3662,6 +3693,7 @@ export type Database = {
         Args: { p_accept: boolean; p_invite_id: string }
         Returns: Json
       }
+      revoke_plus_grant: { Args: { p_id: string }; Returns: undefined }
       revoke_group_invites: { Args: { p_group_id: string }; Returns: number }
       revoke_widget_token: { Args: { p_token_id: string }; Returns: boolean }
       save_reading_entry: {

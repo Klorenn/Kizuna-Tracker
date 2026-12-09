@@ -7,7 +7,9 @@ const maybeSingle = vi.fn()
 vi.mock('@/lib/supabase/server', () => ({
   createServerClient: async () => ({
     auth: { getUser },
-    from: () => ({ select: () => ({ maybeSingle }) }),
+    from: (table: string) => ({
+      select: () => ({ maybeSingle, is: async () => ({ data: table === 'plus_grants' ? [] : null, error: null }) }),
+    }),
   }),
 }))
 

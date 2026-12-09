@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/mobile-auth";
 import { fetchAll } from "@/lib/paginate";
 import { checkinExportCsv } from "@/lib/checkin-export";
-import { hasPlusAccess } from "@/lib/subscription-access";
+import { loadPlusAccess } from "@/lib/subscription-access";
 import { createBearerClient, verifyJwt } from "@/lib/supabase/bearer";
 
 export const dynamic = "force-dynamic";
@@ -16,12 +16,9 @@ export async function GET(request: Request) {
   if (!jwt) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const db = createBearerClient(jwt);
 
-  const { data: entitlement, error: entitlementError } = await db
-    .from("subscription_entitlements")
-    .select("status,expires_at")
-    .maybeSingle();
-  if (entitlementError) return NextResponse.json({ error: "unavailable" }, { status: 503 });
-  if (!hasPlusAccess(entitlement)) return NextResponse.json({ error: "plus_required" }, { status: 403 });
+  const plus = await loadPlusAccess(db);
+  if (plus.error) return NextResponse.json({ error: "unavailable" }, { status: 503 });
+  if (!plus.hasPlus) return NextResponse.json({ error: "plus_required" }, { status: 403 });
 
   try {
     const [habits, checkins] = await Promise.all([

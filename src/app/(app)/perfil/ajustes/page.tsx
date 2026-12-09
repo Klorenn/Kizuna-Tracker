@@ -16,6 +16,7 @@ import { deviceMeta } from "@/domain/widget-code";
 import { loadDiscoverable, loadNotifyPrefs } from "@/lib/discover-data";
 import { loadWidgetDevices } from "@/lib/widget-devices";
 import { createServerClient } from "@/lib/supabase/server";
+import { loadPlusAccess } from "@/lib/subscription-access";
 import { timezoneLock } from "@/lib/profile-view";
 import { getSessionUser, getViewerProfile, viewerMissingDestination } from "@/lib/viewer";
 import { COLOR_COOKIE, THEME_COOKIE, parseColor, parseTheme } from "@/lib/theme";
@@ -30,7 +31,7 @@ export default async function AjustesPage() {
   const session = await getSessionUser();
   // the privacy switch is not part of the shared viewer read: its own query, started together with
   // the profile (null = the read failed)
-  const [profile, discoverable, notifyPrefs, widgetDevices, entitlement] = await Promise.all([
+  const [profile, discoverable, notifyPrefs, widgetDevices, plus] = await Promise.all([
     getViewerProfile(),
     session
       ? createServerClient()
@@ -49,8 +50,7 @@ export default async function AjustesPage() {
       : Promise.resolve(null),
     session
       ? createServerClient()
-          .then((supabase) => supabase.from("subscription_entitlements").select("status,expires_at").maybeSingle())
-          .then(({ data }) => data)
+          .then((supabase) => loadPlusAccess(supabase))
           .catch(() => null)
       : Promise.resolve(null),
   ]);
@@ -92,7 +92,7 @@ export default async function AjustesPage() {
           timezone={profile.timezone}
           theme={theme}
           color={color}
-          hasPlus={entitlement?.status ? ["active", "canceling", "grace_period"].includes(entitlement.status) && Date.parse(entitlement.expires_at) > Date.now() : false}
+          hasPlus={plus?.hasPlus ?? false}
           tzLock={tzLock}
         />
       </ListSection>

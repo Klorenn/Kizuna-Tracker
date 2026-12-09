@@ -12,7 +12,7 @@ import {
   type Color,
   type Theme,
 } from "@/lib/theme";
-import { hasPlusAccess } from "@/lib/subscription-access";
+import { loadPlusAccess } from "@/lib/subscription-access";
 import { createServerClient } from "@/lib/supabase/server";
 
 /** Perfil > Tema. Works with or without a session: the theme is a device preference. */
@@ -33,8 +33,7 @@ export async function setColor(color: string): Promise<{ ok: true } | { ok: fals
     const supabase = await createServerClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { ok: false, error: "Inicia sesión para usar este color." };
-    const { data: entitlement } = await supabase.from("subscription_entitlements").select("status,expires_at").maybeSingle();
-    if (!hasPlusAccess(entitlement)) return { ok: false, error: "Este color está disponible con Kizuna Plus." };
+    if (!(await loadPlusAccess(supabase)).hasPlus) return { ok: false, error: "Este color está disponible con Kizuna Plus." };
   }
   (await cookies()).set(COLOR_COOKIE, color as Color, colorCookieOptions(process.env.NODE_ENV === "production"));
   return { ok: true };

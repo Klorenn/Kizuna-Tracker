@@ -54,7 +54,7 @@ import {
 } from "@/lib/stats";
 import { readRows } from "@/lib/read";
 import { createServerClient } from "@/lib/supabase/server";
-import { hasPlusAccess } from "@/lib/subscription-access";
+import { loadPlusAccess } from "@/lib/subscription-access";
 import { getSessionUser, getViewerProfile } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Resumen" };
@@ -174,7 +174,7 @@ export default async function ResumenPage({
   const supabase = await createServerClient();
   const user = await getSessionUser();
   if (!user) redirect("/bienvenida");
-  const [profile, habitsRes, entitlementRes] = await Promise.all([
+  const [profile, habitsRes, plus] = await Promise.all([
     getViewerProfile(),
     supabase
       .from("habits")
@@ -185,10 +185,10 @@ export default async function ResumenPage({
       .is("archived_at", null)
       .order("created_at")
       .order("id"),
-    supabase.from("subscription_entitlements").select("status,expires_at").maybeSingle(),
+    loadPlusAccess(supabase),
   ]);
   if (!profile) redirect("/login?error=perfil");
-  const hasPlus = hasPlusAccess(entitlementRes.data);
+  const hasPlus = plus.hasPlus;
   const habits = readRows(habitsRes).map((x) => ({
     ...x,
     color: toHabitColor(x.color),
