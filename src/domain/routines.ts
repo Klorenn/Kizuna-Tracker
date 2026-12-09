@@ -46,3 +46,25 @@ export function moveItem<T>(list: readonly T[], index: number, dir: -1 | 1): T[]
   ;[out[index], out[to]] = [out[to], out[index]]
   return out
 }
+
+export type RoutineDraft = { name: string; exerciseIds: string[] }
+
+export type RoutineDraftAction =
+  | { type: 'rename'; name: string }
+  | { type: 'add'; id: string }
+  | { type: 'remove'; index: number }
+  | { type: 'move'; index: number; dir: -1 | 1 }
+
+/** Pure state transitions for the routine editor. */
+export function editRoutineDraft(draft: RoutineDraft, action: RoutineDraftAction): RoutineDraft {
+  switch (action.type) {
+    case 'rename':
+      return { ...draft, name: action.name }
+    case 'add':
+      return draft.exerciseIds.includes(action.id) ? draft : { ...draft, exerciseIds: [...draft.exerciseIds, action.id] }
+    case 'remove':
+      return { ...draft, exerciseIds: draft.exerciseIds.filter((_, i) => i !== action.index) }
+    case 'move':
+      return { ...draft, exerciseIds: moveItem(draft.exerciseIds, action.index, action.dir) }
+  }
+}

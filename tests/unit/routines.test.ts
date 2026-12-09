@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { moveItem, routinesFromRows, validateRoutine } from '@/domain/routines'
+import { editRoutineDraft, moveItem, routinesFromRows, validateRoutine } from '@/domain/routines'
 
 describe('validateRoutine', () => {
   it('trims the name', () => {
@@ -52,5 +52,23 @@ describe('moveItem', () => {
     expect(moveItem(list, 1, 1)).toEqual(['a', 'b'])
     expect(moveItem(list, 0, 1)).not.toBe(list)
     expect(list).toEqual(['a', 'b'])
+  })
+})
+
+describe('editRoutineDraft', () => {
+  const draft = { name: 'A', exerciseIds: ['a', 'b'] }
+  it('appends and ignores duplicates', () => {
+    expect(editRoutineDraft(draft, { type: 'add', id: 'c' }).exerciseIds).toEqual(['a', 'b', 'c'])
+    expect(editRoutineDraft(draft, { type: 'add', id: 'a' })).toEqual(draft)
+  })
+  it('removes by index', () => {
+    expect(editRoutineDraft(draft, { type: 'remove', index: 0 }).exerciseIds).toEqual(['b'])
+  })
+  it('moves via moveItem', () => {
+    expect(editRoutineDraft(draft, { type: 'move', index: 1, dir: -1 }).exerciseIds).toEqual(['b', 'a'])
+  })
+  it('renames and keeps the draft immutable', () => {
+    expect(editRoutineDraft(draft, { type: 'rename', name: 'B' }).name).toBe('B')
+    expect(draft).toEqual({ name: 'A', exerciseIds: ['a', 'b'] })
   })
 })
