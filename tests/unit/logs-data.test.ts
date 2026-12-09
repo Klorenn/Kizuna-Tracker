@@ -108,11 +108,21 @@ describe('toDayLogs', () => {
     expect(toDayLogs({ reading: [], sessions, sets, books, exercises }).get('c2')).toEqual({
       kind: 'workout',
       dayTypes: ['legs'],
+      routineName: null,
       exercises: [
         { name: 'Sentadilla', sets: [{ reps: 5, kg: 75 }, { reps: 5, kg: 80 }], bestKg: 80 },
         { name: 'Prensa', sets: [{ reps: 10, kg: 120 }], bestKg: 120 },
       ],
       volumeKg: 1975,
+    })
+  })
+
+  test('entrenamiento: el nombre de la rutina viene del join workout_routines', () => {
+    const sessions: SessionRow[] = [
+      { id: 's1', checkin_id: 'c2', local_date: '2026-11-22', day_types: ['legs'], workout_routines: { name: 'Pierna A' } },
+    ]
+    expect(toDayLogs({ reading: [], sessions, sets: [], books, exercises }).get('c2')).toMatchObject({
+      routineName: 'Pierna A',
     })
   })
 })

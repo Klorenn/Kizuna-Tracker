@@ -61,7 +61,7 @@ describe('buildDaySummaries', () => {
       timezone: TZ,
       logs: new Map<string, DayLog>([
         ['c1', reading],
-        ['c2', { kind: 'workout', dayTypes: ['cardio'], exercises: [], volumeKg: 0 }],
+        ['c2', { kind: 'workout', dayTypes: ['cardio'], routineName: null, exercises: [], volumeKg: 0 }],
       ]),
     })
     expect(days['2026-11-23'][0].log).toEqual(reading)

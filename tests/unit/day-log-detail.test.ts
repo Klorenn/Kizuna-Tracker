@@ -26,6 +26,24 @@ describe('DayLogDetail: cantidad', () => {
   })
 })
 
+describe('DayLogDetail: entrenamiento', () => {
+  const workout = (routineName: string | null): DayLog => ({
+    kind: 'workout',
+    dayTypes: ['legs'],
+    routineName,
+    exercises: [],
+    volumeKg: 0,
+  })
+  const renderW = (log: DayLog) =>
+    renderToStaticMarkup(createElement(DayLogDetail, { log, habitId: 'h1', logType: 'workout', date: '2026-11-20' }))
+  test('muestra la rutina cuando existe', () => {
+    expect(renderW(workout('Pierna A'))).toContain('Rutina: Pierna A')
+  })
+  test('sin rutina no muestra "Rutina:"', () => {
+    expect(renderW(workout(null))).not.toContain('Rutina:')
+  })
+})
+
 describe('log-text: módulo puro', () => {
   const src = (p: string) => readFileSync(new URL(`../../src/${p}`, import.meta.url), 'utf8')
   test('no importa Supabase ni los lectores de logs-data', () => {

@@ -44,6 +44,7 @@ export type DayLog =
   | {
       kind: "workout";
       dayTypes: DayType[];
+      routineName: string | null;
       exercises: { name: string; sets: { reps: number; kg: number }[]; bestKg: number }[];
       volumeKg: number;
     }
@@ -70,7 +71,7 @@ export type DayLog =
 
 /** Rows with the database column names. */
 export type ReadingRow = { checkin_id: string; book_id: string; local_date: LocalDate; from_page: number; to_page: number };
-export type SessionRow = { id: string; checkin_id: string; local_date: LocalDate; day_types: string[] };
+export type SessionRow = { id: string; checkin_id: string; local_date: LocalDate; day_types: string[]; workout_routines?: { name: string } | null };
 export type SetRow = {
   session_id: string;
   exercise_id: string;
@@ -250,7 +251,7 @@ export function toDayLogs(rows: {
       bestKg: Math.max(0, ...e.sets.map((x) => x.kg)),
     }));
     const volume = exercises.reduce((sum, e) => sum + e.sets.reduce((v, x) => v + x.reps * x.kg, 0), 0);
-    out.set(s.checkin_id, { kind: "workout", dayTypes: toDayTypes(s.day_types), exercises, volumeKg: round2(volume) });
+    out.set(s.checkin_id, { kind: "workout", dayTypes: toDayTypes(s.day_types), routineName: s.workout_routines?.name ?? null, exercises, volumeKg: round2(volume) });
   }
 
   for (const t of rows.time ?? []) {
@@ -822,7 +823,7 @@ export async function loadMonthLogs(
       ? fetchAll<SessionRow>((a, b) =>
           supabase
             .from("workout_sessions")
-            .select("id,checkin_id,local_date,day_types")
+            .select("id,checkin_id,local_date,day_types,workout_routines(name)")
             .eq("user_id", userId)
             .gte("local_date", first)
             .lte("local_date", until)

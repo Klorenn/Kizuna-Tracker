@@ -46,6 +46,13 @@ describe('saveRoutine', () => {
     expect(revalidatePath).toHaveBeenCalledWith('/habitos/[id]/entrenamiento', 'page')
   })
 
+  it('revalidates the day views that show the routine name', async () => {
+    await saveRoutine({ id: 'r1', name: 'A', exerciseIds: ['e1'] })
+    expect(revalidatePath).toHaveBeenCalledWith('/habitos/[id]', 'page')
+    expect(revalidatePath).toHaveBeenCalledWith('/resumen')
+    expect(revalidatePath).toHaveBeenCalledWith('/')
+  })
+
   it('does not revalidate on error', async () => {
     rpc.mockResolvedValue({ data: null, error: { message: 'routine_limit' } })
     await saveRoutine({ id: null, name: 'A', exerciseIds: ['e1'] })

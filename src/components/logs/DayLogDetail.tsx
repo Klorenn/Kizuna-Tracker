@@ -170,6 +170,7 @@ export function DayLogDetail({
   return (
     <div className="flex flex-col gap-1">
       <p className="text-small text-ink">{logSubtitle({ kind: "workout", dayTypes: log.dayTypes, exerciseCount: 0 })}</p>
+      {log.routineName ? <p className="text-small text-muted">Rutina: {log.routineName}</p> : null}
       {log.exercises.length > 0 ? (
         <ul className="flex flex-col gap-1">
           {log.exercises.map((e, i) => (

@@ -8,6 +8,10 @@ import { routineMessageFor } from "@/lib/workout-copy";
 function refresh() {
   revalidatePath("/habitos/rutinas");
   revalidatePath("/habitos/[id]/entrenamiento", "page");
+  // the day detail (habit calendar, resumen, Hoy) shows the routine name
+  revalidatePath("/");
+  revalidatePath("/habitos/[id]", "page");
+  revalidatePath("/resumen");
 }
 
 export async function saveRoutine(input: {
