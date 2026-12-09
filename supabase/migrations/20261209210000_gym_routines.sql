@@ -2,6 +2,8 @@
 -- Tables are written only through save_routine / delete_routine. save_workout learns
 -- to remember which routine a session came from.
 
+begin;
+
 create table public.workout_routines (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
@@ -281,3 +283,7 @@ revoke all on function public.save_workout(uuid, text[], jsonb, text, double pre
   from public, anon;
 grant execute on function public.save_workout(uuid, text[], jsonb, text, double precision, double precision, uuid)
   to authenticated;
+
+notify pgrst, 'reload schema';
+
+commit;
