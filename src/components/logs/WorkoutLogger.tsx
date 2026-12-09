@@ -18,7 +18,7 @@ import {
   validateWorkoutDraft,
   type WorkoutDraft,
 } from "@/domain/logs";
-import type { Routine } from "@/domain/routines";
+import { dropArchived, type Routine } from "@/domain/routines";
 import type { LocalDate } from "@/domain/types";
 import {
   draftFromFields,
@@ -112,10 +112,10 @@ export function WorkoutLogger({
     () => (fields.dayTypes.length > 0 ? prefillFromLast(history, fields.dayTypes, date) : null),
     [history, fields.dayTypes, date],
   );
+  const activeIds = useMemo(() => new Set(options.filter((o) => !o.archived).map((o) => o.id)), [options]);
   const atMaxExercises = fields.exercises.length >= MAX_EXERCISES;
 
   function pickRoutine(r: Routine) {
-    const activeIds = new Set(options.filter((o) => !o.archived).map((o) => o.id));
     const started = startFromRoutine(r.exerciseIds, history, activeIds);
     setRoutinePickerOpen(false);
     if (!started.ok) return setError(started.error);
@@ -341,7 +341,7 @@ export function WorkoutLogger({
       <RoutinePicker
         open={routinePickerOpen}
         routines={routines}
-        exerciseCount={(r) => r.exerciseIds.length}
+        exerciseCount={(r) => dropArchived(r.exerciseIds, activeIds).ids.length}
         onClose={() => setRoutinePickerOpen(false)}
         onPick={pickRoutine}
       />
@@ -349,6 +349,7 @@ export function WorkoutLogger({
       <SaveRoutineSheet
         open={saveRoutineOpen}
         exerciseIds={fields.exercises.map((e) => e.exerciseId)}
+        activeIds={activeIds}
         onClose={() => setSaveRoutineOpen(false)}
         onSaved={(r) => {
           setRoutines((rs) => [...rs, r]);

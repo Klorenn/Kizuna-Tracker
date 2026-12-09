@@ -6,17 +6,20 @@ import { saveRoutine } from "@/app/(app)/registros/routine-actions";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
-import { ROUTINE_NAME_MAX, type Routine } from "@/domain/routines";
+import { dropArchived, ROUTINE_NAME_MAX, type Routine } from "@/domain/routines";
+import { ROUTINE_ERRORS } from "@/lib/workout-copy";
 
 /** Sheet that asks for a name and saves the workout's exercises as a routine. */
 export function SaveRoutineSheet({
   open,
   exerciseIds,
+  activeIds,
   onClose,
   onSaved,
 }: {
   open: boolean;
   exerciseIds: string[];
+  activeIds: ReadonlySet<string>;
   onClose: () => void;
   onSaved: (routine: Routine) => void;
 }) {
@@ -32,10 +35,12 @@ export function SaveRoutineSheet({
 
   function save() {
     setError(null);
+    const { ids } = dropArchived(exerciseIds, activeIds);
+    if (ids.length === 0) return setError(ROUTINE_ERRORS.routine_empty);
     start(async () => {
-      const r = await saveRoutine({ id: null, name, exerciseIds });
+      const r = await saveRoutine({ id: null, name, exerciseIds: ids });
       if (!r.ok) return setError(r.error);
-      const saved: Routine = { id: r.id, name: name.trim(), exerciseIds };
+      const saved: Routine = { id: r.id, name: name.trim(), exerciseIds: ids };
       setName("");
       onSaved(saved);
     });

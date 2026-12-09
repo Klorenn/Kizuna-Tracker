@@ -9,6 +9,8 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
 import {
+  archivedNote,
+  dropArchived,
   editRoutineDraft,
   MAX_ROUTINES,
   ROUTINE_NAME_MAX,
@@ -18,7 +20,7 @@ import {
 import { ExercisePicker, type ExerciseOption } from "./ExercisePicker";
 import { routineCountLabel } from "./RoutinePicker";
 
-type Editing = { id: string | null; draft: RoutineDraft };
+type Editing = { id: string | null; draft: RoutineDraft; note?: string | null };
 
 /** Lists the user's routines and edits them in a sheet (name, exercises, order, delete). */
 export function RoutineManager({ routines, exercises }: { routines: Routine[]; exercises: ExerciseOption[] }) {
@@ -31,7 +33,13 @@ export function RoutineManager({ routines, exercises }: { routines: Routine[]; e
   const [pending, start] = useTransition();
 
   const atLimit = routines.length >= MAX_ROUTINES;
+  const activeIds = new Set(options.filter((o) => !o.archived).map((o) => o.id));
   const nameOf = (id: string) => options.find((o) => o.id === id)?.name ?? "Ejercicio";
+
+  function openRoutine(r: Routine) {
+    const { ids, dropped } = dropArchived(r.exerciseIds, activeIds);
+    setEditing({ id: r.id, draft: { name: r.name, exerciseIds: ids }, note: archivedNote(dropped) });
+  }
 
   function close() {
     setEditing(null);
@@ -97,11 +105,11 @@ export function RoutineManager({ routines, exercises }: { routines: Routine[]; e
             <li key={r.id}>
               <button
                 type="button"
-                onClick={() => setEditing({ id: r.id, draft: { name: r.name, exerciseIds: r.exerciseIds } })}
+                onClick={() => openRoutine(r)}
                 className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md py-2 text-left text-body text-ink hover:bg-field"
               >
                 <span className="min-w-0 flex-1 truncate">{r.name}</span>
-                <span className="shrink-0 text-small text-muted">{routineCountLabel(r.exerciseIds.length)}</span>
+                <span className="shrink-0 text-small text-muted">{routineCountLabel(dropArchived(r.exerciseIds, activeIds).ids.length)}</span>
               </button>
             </li>
           ))}
@@ -138,6 +146,7 @@ export function RoutineManager({ routines, exercises }: { routines: Routine[]; e
                 </li>
               ))}
             </ul>
+            {editing?.note ? <p className="text-small text-muted">{editing.note}</p> : null}
             <Button variant="secondary" onClick={() => setPickerOpen(true)}>
               Agregar ejercicio
             </Button>

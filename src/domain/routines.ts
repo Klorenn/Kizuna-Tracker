@@ -68,3 +68,16 @@ export function editRoutineDraft(draft: RoutineDraft, action: RoutineDraftAction
       return { ...draft, exerciseIds: moveItem(draft.exerciseIds, action.index, action.dir) }
   }
 }
+
+/** Removes exercises that are no longer active (archived) so a routine can be saved. */
+export function dropArchived(ids: string[], activeIds: ReadonlySet<string>): { ids: string[]; dropped: number } {
+  const kept = ids.filter((id) => activeIds.has(id))
+  return { ids: kept, dropped: ids.length - kept.length }
+}
+
+export function archivedNote(dropped: number): string | null {
+  if (dropped <= 0) return null
+  return dropped === 1
+    ? 'Quitamos 1 ejercicio archivado de esta rutina.'
+    : `Quitamos ${dropped} ejercicios archivados de esta rutina.`
+}

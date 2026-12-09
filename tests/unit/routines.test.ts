@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { editRoutineDraft, moveItem, routinesFromRows, validateRoutine } from '@/domain/routines'
+import { archivedNote, dropArchived, editRoutineDraft, moveItem, routinesFromRows, validateRoutine } from '@/domain/routines'
 
 describe('validateRoutine', () => {
   it('trims the name', () => {
@@ -70,5 +70,28 @@ describe('editRoutineDraft', () => {
   it('renames and keeps the draft immutable', () => {
     expect(editRoutineDraft(draft, { type: 'rename', name: 'B' }).name).toBe('B')
     expect(draft).toEqual({ name: 'A', exerciseIds: ['a', 'b'] })
+  })
+})
+
+describe('dropArchived', () => {
+  const active = new Set(['a', 'c'])
+  it('keeps active ids in order and counts the dropped ones', () => {
+    expect(dropArchived(['a', 'b', 'c', 'd'], active)).toEqual({ ids: ['a', 'c'], dropped: 2 })
+  })
+  it('drops nothing when all are active', () => {
+    expect(dropArchived(['c', 'a'], active)).toEqual({ ids: ['c', 'a'], dropped: 0 })
+  })
+  it('can leave an empty list', () => {
+    expect(dropArchived(['b'], active)).toEqual({ ids: [], dropped: 1 })
+  })
+})
+
+describe('archivedNote', () => {
+  it('is null when nothing was dropped', () => {
+    expect(archivedNote(0)).toBeNull()
+  })
+  it('uses singular and plural', () => {
+    expect(archivedNote(1)).toBe('Quitamos 1 ejercicio archivado de esta rutina.')
+    expect(archivedNote(2)).toBe('Quitamos 2 ejercicios archivados de esta rutina.')
   })
 })
