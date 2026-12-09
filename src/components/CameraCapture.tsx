@@ -2,6 +2,7 @@
 
 import { ArrowsClockwise, X } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { drawSnapshot, isMirrored, type CameraFacing } from "@/lib/camera-snapshot";
 
 /**
  * Live camera (Figma 06). `getUserMedia` into a <video>, snapshot to a <canvas>.
@@ -18,7 +19,7 @@ export function CameraCapture({
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const [facing, setFacing] = useState<"environment" | "user">("environment");
+  const [facing, setFacing] = useState<CameraFacing>("environment");
   const [mode, setMode] = useState<"starting" | "live" | "fallback">("starting");
   useEffect(() => {
     let cancelled = false;
@@ -61,9 +62,11 @@ export function CameraCapture({
     const canvas = document.createElement("canvas");
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
-    canvas.getContext("2d")?.drawImage(video, 0, 0);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    drawSnapshot(ctx, video, canvas.width, canvas.height, facing);
     canvas.toBlob((b) => b && onCapture(b), "image/jpeg", 0.92);
-  }, [onCapture]);
+  }, [onCapture, facing]);
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-media text-on-media">
@@ -72,7 +75,7 @@ export function CameraCapture({
           ref={videoRef}
           playsInline
           muted
-          className={`absolute inset-0 size-full object-cover ${mode === "live" ? "" : "invisible"}`}
+          className={`absolute inset-0 size-full object-cover ${isMirrored(facing) ? "-scale-x-100" : ""} ${mode === "live" ? "" : "invisible"}`}
         />
         <div className="relative z-10 flex flex-col items-center gap-3 px-4 pt-[calc(1rem+env(safe-area-inset-top))]">
           <div className="flex w-full items-center">
