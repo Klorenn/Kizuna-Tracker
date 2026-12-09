@@ -49,7 +49,8 @@ test("signup, habit from a preset, invite link, challenge proposal and acceptanc
   await expect(a.getByRole("heading", { name: "Retar a un amigo" })).toBeVisible();
   await expect(a.getByLabel("Bloqueado")).toBeVisible();
   await a.getByLabel("Amigo").selectOption({ label: `Beto E2E · @${handleB}` });
-  await a.getByLabel("Multa por falla (CLP)").fill("2500");
+  await a.getByRole("button", { name: "Ejercicio", exact: true }).click();
+  await a.getByLabel("Ejercicio").fill("20 sentadillas");
   await a.getByRole("button", { name: "Enviar reto a Beto" }).click();
   await expect(a).toHaveURL(/\/retos$/);
   await expect(a.getByText("Propuestos", { exact: true })).toBeVisible();
@@ -57,6 +58,7 @@ test("signup, habit from a preset, invite link, challenge proposal and acceptanc
   // B accepts with their own habit.
   await b.goto("/retos");
   await expect(b.getByText("Ana te propone un reto")).toBeVisible();
+  await expect(b.getByText("20 sentadillas")).toBeVisible();
   await b.getByRole("button", { name: "Aceptar", exact: true }).click();
   await expect(b.getByRole("radio", { name: /Leer/ })).toBeVisible();
   await b.getByRole("radio", { name: /Leer/ }).click();
@@ -64,6 +66,16 @@ test("signup, habit from a preset, invite link, challenge proposal and acceptanc
   await expect(b.getByText("Activos", { exact: true })).toBeVisible();
   await a.goto("/retos");
   await expect(a.getByText("Activos", { exact: true })).toBeVisible();
+
+  // An active no-money challenge with no debt can be removed by either participant.
+  const challengeHref = await a.locator('a[href^="/retos/"]').filter({ hasText: "Agua" }).first().getAttribute("href");
+  expect(challengeHref).toMatch(/^\/retos\/[0-9a-f-]+$/i);
+  await a.goto(challengeHref!);
+  await expect(a.getByRole("button", { name: "Eliminar", exact: true })).toBeVisible();
+  a.once("dialog", (dialog) => void dialog.accept());
+  await a.getByRole("button", { name: "Eliminar", exact: true }).click();
+  await expect(a).toHaveURL(/\/retos$/);
+  await expect(a.getByText("Activos", { exact: true })).toHaveCount(0);
 
   // Debts page renders (no debts yet) and main screens fit 375 px.
   await a.goto("/perfil");

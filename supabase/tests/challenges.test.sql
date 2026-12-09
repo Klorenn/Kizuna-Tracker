@@ -4,7 +4,7 @@ begin;
 truncate public.profiles cascade;
 delete from auth.users where email like '%@example.com';
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(36);
 
 insert into auth.users (id) values
   ('a0000000-0000-0000-0000-000000000001'),
@@ -63,10 +63,10 @@ select throws_ok($$ insert into public.challenges (creator_id, rival_id, creator
 select throws_ok($$ insert into public.challenges (creator_id, rival_id, creator_habit_id, frequency_type, target_per_week, requires_photo, weeks, fine_amount, timezone)
   values ('a0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000002', 'daily', null, false, 2, 1000, 'Mars/Phobos') $$,
   '42501', null, 'bogus timezone rejected');
--- a valid proposal by the creator goes through
-select lives_ok($$ insert into public.challenges (creator_id, rival_id, creator_habit_id, frequency_type, target_per_week, requires_photo, weeks, fine_amount, timezone)
-  values ('a0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000006', 'b0000000-0000-0000-0000-000000000002', 'daily', null, false, 2, 1000, 'America/Santiago') $$,
-  'creator can propose with a shared habit');
+-- A written consequence with no money uses the new, separately granted column.
+select lives_ok($$ insert into public.challenges (creator_id, rival_id, creator_habit_id, frequency_type, target_per_week, requires_photo, weeks, fine_amount, stake_note, timezone)
+  values ('a0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000006', 'b0000000-0000-0000-0000-000000000002', 'daily', null, false, 2, 0, '10 flexiones', 'America/Santiago') $$,
+  'creator can propose a no-money consequence with a shared habit');
 -- one open challenge per pair, in either direction (unique_violation)
 select throws_ok($$ insert into public.challenges (creator_id, rival_id, creator_habit_id, frequency_type, target_per_week, requires_photo, weeks, fine_amount, timezone)
   values ('a0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000002', 'daily', null, false, 2, 1000, 'America/Santiago') $$,
@@ -141,6 +141,8 @@ select is((select count(*)::int from public.notifications where user_id = 'a0000
 select is((select status from public.challenges where id = 'c0000000-0000-0000-0000-000000000003'), 'cancelled', 'proposed challenge cancelled');
 select is((select status from public.challenges where id = 'c0000000-0000-0000-0000-000000000001'), 'cancelled', 'active challenge cancelled');
 select is((select count(*)::int from public.debts), 0, 'no debts for the period in progress');
+select lives_ok($$ select public.delete_challenge('c0000000-0000-0000-0000-000000000003') $$, 'participant can remove a cancelled challenge');
+select is((select count(*)::int from public.challenges where id = 'c0000000-0000-0000-0000-000000000003'), 0, 'deleted challenge no longer exists');
 select ok((select rejected_at is not null and reject_reason = 'duplicate' and rejected_by = 'a0000000-0000-0000-0000-000000000001' from public.checkins where id = 'd0000000-0000-0000-0000-000000000002'), 'rejection recorded');
 select * from finish();
 rollback;
