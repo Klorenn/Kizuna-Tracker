@@ -11,7 +11,7 @@ describe('widgetPairIntentUrl', () => {
   })
   it('lleva el fallback del navegador codificado', () => {
     expect(url).toContain(
-      `S.browser_fallback_url=${encodeURIComponent('https://kizuna-tracker.vercel.app/perfil/ajustes#widget')};`,
+      `S.browser_fallback_url=${encodeURIComponent('https://kizunatracker.xyz/perfil/ajustes#widget')};`,
     )
   })
   it('codifica el código', () => {

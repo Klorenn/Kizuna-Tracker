@@ -4,7 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
  * Production smoke suite (tests/e2e-prod). Runs against the live site with a dedicated test
  * account: run it through `pnpm e2e:prod` (scripts/e2e-prod.sh), which provides the credentials.
  */
-export const PROD_URL = process.env.E2E_BASE_URL ?? "https://kizuna-tracker.vercel.app";
+export const PROD_URL = process.env.E2E_BASE_URL ?? "https://kizunatracker.xyz";
 export const STORAGE_STATE = "tests/e2e-prod/.auth/state.json";
 
 export default defineConfig({

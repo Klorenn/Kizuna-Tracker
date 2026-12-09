@@ -1,4 +1,4 @@
-export const FALLBACK_SITE_URL = "https://kizuna-tracker.vercel.app";
+export const FALLBACK_SITE_URL = "https://kizunatracker.xyz";
 
 type SiteEnv = Partial<Record<string, string | undefined>> & {
   NEXT_PUBLIC_SITE_URL?: string;
