@@ -57,7 +57,7 @@ export function SaveRoutineSheet({
         </p>
       ) : null}
       <div className="flex gap-2">
-        <Button variant="secondary" onClick={close}>
+        <Button variant="secondary" onClick={close} disabled={pending}>
           Cancelar
         </Button>
         <Button onClick={save} disabled={pending}>

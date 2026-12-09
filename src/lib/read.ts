@@ -16,3 +16,10 @@ export function readRows<R extends { data: unknown[] | null; error?: { message: 
 ): NonNullable<R["data"]> {
   return (read(res) ?? []) as NonNullable<R["data"]>;
 }
+
+/** Rows of an optional list read: a failed read degrades to an empty list instead of throwing. */
+export function readRowsOrEmpty<R extends { data: unknown[] | null; error?: { message: string } | null }>(
+  res: R,
+): NonNullable<R["data"]> {
+  return (res.error ? [] : (res.data ?? [])) as NonNullable<R["data"]>;
+}

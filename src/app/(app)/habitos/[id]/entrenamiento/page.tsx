@@ -12,7 +12,7 @@ import { localDate } from "@/domain/dates";
 import { type DayType, type MuscleGroup, type WorkoutDraft } from "@/domain/logs";
 import { routinesFromRows } from "@/domain/routines";
 import { logDateParam } from "@/lib/log-date";
-import { read, readRows } from "@/lib/read";
+import { read, readRows, readRowsOrEmpty } from "@/lib/read";
 import { createServerClient } from "@/lib/supabase/server";
 import { getSessionUser, getViewerProfile } from "@/lib/viewer";
 import { exercisesFromRows } from "@/lib/workout-form";
@@ -142,7 +142,7 @@ export default async function EntrenamientoPage({
         gym={gymRes.data ? { name: gymRes.data.name, lat: gymRes.data.lat, lng: gymRes.data.lng } : null}
         initialVenue={current?.venue === "gym" ? "gym" : "home"}
         initialVerified={current?.at_gym === true}
-        routines={routinesFromRows(readRows(routinesRes))}
+        routines={routinesFromRows(readRowsOrEmpty(routinesRes))}
         initialRoutineId={current?.routine_id ?? null}
       />
     </main>
