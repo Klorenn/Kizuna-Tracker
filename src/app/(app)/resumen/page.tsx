@@ -54,14 +54,14 @@ import {
 } from "@/lib/stats";
 import { readRows } from "@/lib/read";
 import { createServerClient } from "@/lib/supabase/server";
+import { hasPlusAccess } from "@/lib/subscription-access";
 import { getSessionUser, getViewerProfile } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Resumen" };
 
-/** One year back, per habit: always under the API cap of 1000 rows per query. */
-const HISTORY_DAYS = 366;
-/** "Ver por meses": up to a year of months (all inside HISTORY_DAYS). */
-const OVERVIEW_MONTHS = 12;
+/** Free keeps one year of detail; Plus extends the history to three years. */
+const FREE_HISTORY_DAYS = 366;
+const PLUS_HISTORY_DAYS = 1096;
 /** `?vista=meses` shows the month-by-month view instead of the calendar. */
 const MONTHS_VIEW = "meses";
 
@@ -174,19 +174,21 @@ export default async function ResumenPage({
   const supabase = await createServerClient();
   const user = await getSessionUser();
   if (!user) redirect("/bienvenida");
-  const [profile, habitsRes] = await Promise.all([
+  const [profile, habitsRes, entitlementRes] = await Promise.all([
     getViewerProfile(),
     supabase
       .from("habits")
       .select(
-        "id,name,icon,color,frequency_type,target_per_week,created_at,log_type,quantity_unit,quantity_label,quantity_target,quantity_step,quantity_display,glass_ml",
+        "id,name,icon,color,frequency_type,target_per_week,created_at,log_type,requires_photo,quantity_unit,quantity_label,quantity_target,quantity_step,quantity_display,glass_ml",
       )
       .eq("user_id", user.id)
       .is("archived_at", null)
       .order("created_at")
       .order("id"),
+    supabase.from("subscription_entitlements").select("status,expires_at").maybeSingle(),
   ]);
   if (!profile) redirect("/login?error=perfil");
+  const hasPlus = hasPlusAccess(entitlementRes.data);
   const habits = readRows(habitsRes).map((x) => ({
     ...x,
     color: toHabitColor(x.color),
@@ -223,6 +225,7 @@ export default async function ResumenPage({
   const selected = showAll ? habits : [habit];
   const now = new Date();
   const today = localDate(now, tz);
+  const historyDays = hasPlus ? PLUS_HISTORY_DAYS : FREE_HISTORY_DAYS;
   const yesterdayOpen = checkinDateAllowed(now, tz, addDays(today, -1));
   const since = (x: { created_at: string }): LocalDate => localDate(new Date(x.created_at), tz);
 
@@ -250,7 +253,7 @@ export default async function ResumenPage({
         .select("habit_id,local_date")
         .in("habit_id", selectedIds)
         .is("rejected_at", null)
-        .gte("local_date", addDays(today, -HISTORY_DAYS))
+        .gte("local_date", addDays(today, -historyDays))
         .order("local_date")
         .order("id")
         .range(a, b),
@@ -291,13 +294,14 @@ export default async function ResumenPage({
     color: x.color,
     icon: x.icon,
     logType: x.logType,
+    requiresPhoto: x.requires_photo,
   }));
   let calendarSection: ReactNode;
   if (monthsView) {
     const doneByDay: Record<LocalDate, number> = {};
     for (const x of history) for (const d of new Set(x.dates)) doneByDay[d] = (doneByDay[d] ?? 0) + 1;
     const starts = selected.map((x) => ({ since: since(x) }));
-    const months = recentMonths(current, earliest, OVERVIEW_MONTHS);
+    const months = recentMonths(current, earliest, hasPlus ? 36 : 12);
     calendarSection = (
       <>
         <SectionHeader
@@ -349,7 +353,7 @@ export default async function ResumenPage({
   if (showAll) {
     const { current: currentStreak, best } = profileStreaks(history, today);
     const weekBuckets = weeklyCounts([], 8, today).map((w) => w.weekStart);
-    const monthBuckets = monthlyCounts([], 6, today).map((m) => m.month);
+    const monthBuckets = monthlyCounts([], hasPlus ? 12 : 6, today).map((m) => m.month);
     const series = habits.map((x) => ({ id: x.id, name: x.name, color: x.color }));
     const weekly = stackRows(
       weekBuckets,
@@ -419,7 +423,7 @@ export default async function ResumenPage({
 
       <SectionHeader label="Por mes" action="Check-ins" />
       <Card className="p-4">
-        <MonthlyBarsLazy data={monthlyCounts(dates, 6, today)} color={habit.color} />
+        <MonthlyBarsLazy data={monthlyCounts(dates, hasPlus ? 12 : 6, today)} color={habit.color} />
       </Card>
     </main>
   );

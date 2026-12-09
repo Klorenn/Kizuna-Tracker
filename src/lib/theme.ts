@@ -75,6 +75,7 @@ export const COLORS = [
 /** Swatches per row of the setting's grid (375 px): Up/Down move by this many. */
 export const COLOR_COLUMNS = 6
 export type Color = (typeof COLORS)[number]
+export const FREE_COLORS: readonly Color[] = ['indigo', 'sakura', 'matcha', 'yuzu']
 
 export const COLOR_COOKIE = 'color'
 

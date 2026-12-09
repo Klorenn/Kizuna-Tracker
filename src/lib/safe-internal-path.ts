@@ -7,7 +7,7 @@ const MAX_PATH = 512
 const MAX_QUERY = 128
 const PATH = /^\/[A-Za-z0-9/_@.-]*$/
 /** The web app's page routes (src/app/(app)) plus the public profile paths. Never /auth, /api or any route outside this list. */
-const PAGES = new Set(['amigos', 'deudas', 'grupos', 'habitos', 'libros', 'listo', 'metas', 'notificaciones', 'perfil', 'registros', 'resumen', 'retos', 'series', 'u'])
+const PAGES = new Set(['amigos', 'deudas', 'grupos', 'habitos', 'libros', 'listo', 'metas', 'notificaciones', 'perfil', 'premium', 'registros', 'resumen', 'retos', 'series', 'u'])
 const QUERY = /^[A-Za-z0-9_=&.-]*$/
 
 /** `value` when it is a safe internal path, else null. */

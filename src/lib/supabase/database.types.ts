@@ -639,6 +639,57 @@ export type Database = {
           },
         ]
       }
+      client_errors: {
+        Row: {
+          app_version: string | null
+          bucket: string
+          count: number
+          created_at: string
+          fingerprint: string
+          id: string
+          kind: string
+          last_seen_at: string
+          message: string
+          release: string | null
+          stack: string | null
+          ua_kind: string
+          url_path: string
+          user_id: string | null
+        }
+        Insert: {
+          app_version?: string | null
+          bucket?: string
+          count?: number
+          created_at?: string
+          fingerprint: string
+          id?: string
+          kind: string
+          last_seen_at?: string
+          message: string
+          release?: string | null
+          stack?: string | null
+          ua_kind: string
+          url_path?: string
+          user_id?: string | null
+        }
+        Update: {
+          app_version?: string | null
+          bucket?: string
+          count?: number
+          created_at?: string
+          fingerprint?: string
+          id?: string
+          kind?: string
+          last_seen_at?: string
+          message?: string
+          release?: string | null
+          stack?: string | null
+          ua_kind?: string
+          url_path?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       debts: {
         Row: {
           amount: number
@@ -707,57 +758,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      client_errors: {
-        Row: {
-          app_version: string | null
-          bucket: string
-          count: number
-          created_at: string
-          fingerprint: string
-          id: string
-          kind: string
-          last_seen_at: string
-          message: string
-          release: string | null
-          stack: string | null
-          ua_kind: string
-          url_path: string
-          user_id: string | null
-        }
-        Insert: {
-          app_version?: string | null
-          bucket?: string
-          count?: number
-          created_at?: string
-          fingerprint: string
-          id?: string
-          kind: string
-          last_seen_at?: string
-          message: string
-          release?: string | null
-          stack?: string | null
-          ua_kind: string
-          url_path?: string
-          user_id?: string | null
-        }
-        Update: {
-          app_version?: string | null
-          bucket?: string
-          count?: number
-          created_at?: string
-          fingerprint?: string
-          id?: string
-          kind?: string
-          last_seen_at?: string
-          message?: string
-          release?: string | null
-          stack?: string | null
-          ua_kind?: string
-          url_path?: string
-          user_id?: string | null
-        }
-        Relationships: []
       }
       device_push_tokens: {
         Row: {
@@ -865,7 +865,36 @@ export type Database = {
           kind?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "friend_labels_friend_id_fkey"
+            columns: ["friend_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "friend_labels_friend_id_fkey"
+            columns: ["friend_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "friend_labels_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "friend_labels_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       friendships: {
         Row: {
@@ -977,6 +1006,36 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      google_play_subscription_tokens: {
+        Row: {
+          expires_at: string
+          plan: string
+          product_id: string
+          state: string
+          token_hash: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          expires_at: string
+          plan: string
+          product_id: string
+          state: string
+          token_hash: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          expires_at?: string
+          plan?: string
+          product_id?: string
+          state?: string
+          token_hash?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       group_checkin_rejections: {
         Row: {
@@ -1616,6 +1675,45 @@ export type Database = {
           },
         ]
       }
+      gym_places: {
+        Row: {
+          lat: number
+          lng: number
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          lat: number
+          lng: number
+          name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          lat?: number
+          lng?: number
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gym_places_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gym_places_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       habit_items: {
         Row: {
           archived_at: string | null
@@ -1667,38 +1765,6 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "public_profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      gym_places: {
-        Row: {
-          lat: number
-          lng: number
-          name: string
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          lat: number
-          lng: number
-          name: string
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          lat?: number
-          lng?: number
-          name?: string
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "gym_places_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: true
-            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -2013,6 +2079,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "outing_invites_invitee_id_fkey"
+            columns: ["invitee_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "outing_invites_outing_id_fkey"
             columns: ["outing_id"]
             isOneToOne: false
@@ -2025,6 +2098,7 @@ export type Database = {
         Row: {
           created_at: string
           ends_on: string
+          guest_name: string | null
           id: string
           lat: number
           lng: number
@@ -2038,11 +2112,13 @@ export type Database = {
           starts_on: string
           status: string
           trip_id: string | null
+          undated: boolean
           went_on: string | null
         }
         Insert: {
           created_at?: string
           ends_on: string
+          guest_name?: string | null
           id?: string
           lat: number
           lng: number
@@ -2056,11 +2132,13 @@ export type Database = {
           starts_on: string
           status: string
           trip_id?: string | null
+          undated?: boolean
           went_on?: string | null
         }
         Update: {
           created_at?: string
           ends_on?: string
+          guest_name?: string | null
           id?: string
           lat?: number
           lng?: number
@@ -2074,6 +2152,7 @@ export type Database = {
           starts_on?: string
           status?: string
           trip_id?: string | null
+          undated?: boolean
           went_on?: string | null
         }
         Relationships: [
@@ -2082,6 +2161,13 @@ export type Database = {
             columns: ["owner_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outings_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
             referencedColumns: ["id"]
           },
           {
@@ -2149,6 +2235,13 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "personal_challenges_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -2492,6 +2585,30 @@ export type Database = {
           },
         ]
       }
+      subscription_entitlements: {
+        Row: {
+          expires_at: string
+          plan: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          expires_at: string
+          plan: string
+          status: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          expires_at?: string
+          plan?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       time_entries: {
         Row: {
           checkin_id: string
@@ -2564,18 +2681,21 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          link: string | null
           name: string
           owner_id: string
         }
         Insert: {
           created_at?: string
           id?: string
+          link?: string | null
           name: string
           owner_id: string
         }
         Update: {
           created_at?: string
           id?: string
+          link?: string | null
           name?: string
           owner_id?: string
         }
@@ -2585,6 +2705,13 @@ export type Database = {
             columns: ["owner_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trips_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -2759,6 +2886,7 @@ export type Database = {
       }
       workout_sessions: {
         Row: {
+          at_gym: boolean
           checkin_id: string
           created_at: string
           day_types: string[]
@@ -2768,9 +2896,9 @@ export type Database = {
           updated_at: string
           user_id: string
           venue: string | null
-          at_gym: boolean
         }
         Insert: {
+          at_gym?: boolean
           checkin_id: string
           created_at?: string
           day_types: string[]
@@ -2780,9 +2908,9 @@ export type Database = {
           updated_at?: string
           user_id: string
           venue?: string | null
-          at_gym?: boolean
         }
         Update: {
+          at_gym?: boolean
           checkin_id?: string
           created_at?: string
           day_types?: string[]
@@ -2792,7 +2920,6 @@ export type Database = {
           updated_at?: string
           user_id?: string
           venue?: string | null
-          at_gym?: boolean
         }
         Relationships: [
           {
@@ -3027,15 +3154,15 @@ export type Database = {
           created: boolean
         }[]
       }
-      create_checkin_on: {
-        Args: { p_date: string; p_habit_id: string }
+      create_checkin_as: {
+        Args: { p_habit_id: string; p_user_id: string }
         Returns: {
           checkin_id: string
           created: boolean
         }[]
       }
-      create_checkin_as: {
-        Args: { p_habit_id: string; p_user_id: string }
+      create_checkin_on: {
+        Args: { p_date: string; p_habit_id: string }
         Returns: {
           checkin_id: string
           created: boolean
@@ -3057,21 +3184,10 @@ export type Database = {
       }
       create_group_invite: { Args: { p_group_id: string }; Returns: string }
       create_invite: { Args: never; Returns: string }
-      log_visit: {
-        Args: {
-          p_lat: number
-          p_lng: number
-          p_on: string | null
-          p_place_detail: string | null
-          p_place_key: string
-          p_place_name: string
-        }
-        Returns: string
-      }
       create_outing: {
         Args: {
           p_ends_on: string
-          p_guest_name: string | null
+          p_guest_name?: string
           p_lat: number
           p_lng: number
           p_note: string
@@ -3082,8 +3198,10 @@ export type Database = {
         }
         Returns: string
       }
-      create_trip: { Args: { p_name: string; p_outing_ids: string[] }; Returns: string }
-      set_trip_link: { Args: { p_id: string; p_link: string | null }; Returns: undefined }
+      create_trip: {
+        Args: { p_name: string; p_outing_ids: string[] }
+        Returns: string
+      }
       create_widget_pairing_code: {
         Args: never
         Returns: {
@@ -3093,8 +3211,8 @@ export type Database = {
       }
       cron_secret_valid: { Args: { p_secret: string }; Returns: boolean }
       delete_body_weight: { Args: { p_id: string }; Returns: boolean }
-      delete_challenge: { Args: { p_id: string }; Returns: undefined }
       delete_cardio_entry: { Args: { p_entry_id: string }; Returns: undefined }
+      delete_challenge: { Args: { p_id: string }; Returns: undefined }
       delete_reading_entry: {
         Args: { p_checkin_id: string }
         Returns: undefined
@@ -3115,6 +3233,10 @@ export type Database = {
           relation: string
           username: string
         }[]
+      }
+      distance_meters: {
+        Args: { p_lat1: number; p_lat2: number; p_lng1: number; p_lng2: number }
+        Returns: number
       }
       email_for_username: { Args: { p_username: string }; Returns: string }
       end_group_fine: { Args: { p_group_id: string }; Returns: undefined }
@@ -3377,6 +3499,17 @@ export type Database = {
         Args: { p_date?: string; p_kg: number }
         Returns: string
       }
+      log_visit: {
+        Args: {
+          p_lat: number
+          p_lng: number
+          p_on: string
+          p_place_detail: string
+          p_place_key: string
+          p_place_name: string
+        }
+        Returns: string
+      }
       mark_outing_went: { Args: { p_id: string }; Returns: undefined }
       my_fund_debts: { Args: never; Returns: Json }
       my_groups: {
@@ -3418,12 +3551,53 @@ export type Database = {
         }[]
       }
       outing_photo_path: { Args: { p_id: string }; Returns: string }
+      outings_clean: {
+        Args: {
+          p_ends_on: string
+          p_lat: number
+          p_lng: number
+          p_month: string
+          p_note: string
+          p_place_detail: string
+          p_place_key: string
+          p_place_name: string
+          p_starts_on: string
+        }
+        Returns: {
+          ends_on: string
+          lat: number
+          lng: number
+          note: string
+          place_detail: string
+          place_key: string
+          place_name: string
+          starts_on: string
+        }[]
+      }
+      outings_self: {
+        Args: never
+        Returns: {
+          month_start: string
+          today: string
+          uid: string
+        }[]
+      }
+      outings_shift_month: { Args: { p_day: string }; Returns: string }
       propose_group_fine: {
         Args: { p_amount: number; p_group_id: string; p_purpose: string }
         Returns: string
       }
       public_profile: { Args: { p_username: string }; Returns: Json }
       purge_client_errors: { Args: never; Returns: number }
+      rate_limit: {
+        Args: {
+          p_key: string
+          p_limit: number
+          p_record: boolean
+          p_window_seconds: number
+        }
+        Returns: boolean
+      }
       record_client_error: {
         Args: {
           p_app_version: string
@@ -3437,15 +3611,6 @@ export type Database = {
           p_user_id: string
         }
         Returns: undefined
-      }
-      rate_limit: {
-        Args: {
-          p_key: string
-          p_limit: number
-          p_record: boolean
-          p_window_seconds: number
-        }
-        Returns: boolean
       }
       register_login_attempt: { Args: { p_keys: string[] }; Returns: boolean }
       reject_checkin: {
@@ -3480,10 +3645,6 @@ export type Database = {
       }
       repeat_outing: { Args: { p_id: string }; Returns: string }
       request_cancel: { Args: { p_id: string }; Returns: boolean }
-      respond_outing_invite: {
-        Args: { p_accept: boolean; p_invite_id: string }
-        Returns: Json
-      }
       respond_challenge: {
         Args: {
           p_accept: boolean
@@ -3496,6 +3657,10 @@ export type Database = {
       respond_challenge_item: {
         Args: { p_accept: boolean; p_habit_id?: string; p_item_id: string }
         Returns: string
+      }
+      respond_outing_invite: {
+        Args: { p_accept: boolean; p_invite_id: string }
+        Returns: Json
       }
       revoke_group_invites: { Args: { p_group_id: string }; Returns: number }
       revoke_widget_token: { Args: { p_token_id: string }; Returns: boolean }
@@ -3526,10 +3691,10 @@ export type Database = {
         Args: {
           p_checkin_id: string
           p_day_types: string[]
-          p_sets: Json
-          p_venue?: string
           p_lat?: number
           p_lng?: number
+          p_sets: Json
+          p_venue?: string
         }
         Returns: string
       }
@@ -3562,6 +3727,10 @@ export type Database = {
         Returns: string
       }
       set_timezone: { Args: { p_tz: string }; Returns: undefined }
+      set_trip_link: {
+        Args: { p_id: string; p_link: string }
+        Returns: undefined
+      }
       uncheck_item: { Args: { p_item_id: string }; Returns: undefined }
       undo_group_checkin_rejection: {
         Args: { p_checkin_id: string; p_group_id: string }

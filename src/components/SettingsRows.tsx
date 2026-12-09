@@ -287,6 +287,7 @@ export function PreferenceRows({
   timezone,
   theme,
   color,
+  hasPlus = false,
   tzLock,
 }: {
   firstName: string;
@@ -295,6 +296,7 @@ export function PreferenceRows({
   timezone: string;
   theme: Theme;
   color: Color;
+  hasPlus?: boolean;
   tzLock: TimezoneLock;
 }) {
   const [sheet, setSheet] = useState<null | "time" | "tz">(null);
@@ -311,7 +313,7 @@ export function PreferenceRows({
   return (
     <>
       <ThemeRow initial={theme} />
-      <ColorRow initial={color} />
+      <ColorRow initial={color} hasPlus={hasPlus} />
       <ListRow
         icon={<Bell size={20} weight="light" />}
         label="Hora de recordatorio"

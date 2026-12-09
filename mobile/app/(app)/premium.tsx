@@ -1,0 +1,198 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
+import { useIAP, type Purchase } from "expo-iap";
+import * as FileSystem from "expo-file-system/legacy";
+import * as Sharing from "expo-sharing";
+import { useSession } from "../../src/auth/session";
+import { obfuscatedPlayAccountId } from "../../src/lib/play-account-id";
+import { supabase } from "../../src/lib/supabase";
+import { env } from "../../src/lib/env";
+import { useTheme } from "../../src/theme/ThemeProvider";
+import { hasPlusAccess } from "../../../src/lib/subscription-access";
+import { offerForPlan, PLUS_PRODUCT_ID, priceCopy, type PlusPlan } from "../../src/lib/plus-offer";
+
+type Plan = PlusPlan;
+const PLAN_TITLE: Record<Plan, string> = { monthly: "Mensual", annual: "Anual" };
+
+export default function PremiumScreen() {
+  const { colors, radius, space } = useTheme();
+  const router = useRouter();
+  const session = useSession().session;
+  const [plan, setPlan] = useState<Plan>("monthly");
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [entitlement, setEntitlement] = useState<{ plan: string; status: string; expires_at: string } | null>(null);
+  const seen = useRef(new Set<string>());
+  const verifyRef = useRef<(purchase: Purchase) => Promise<void>>(async () => undefined);
+
+  const iap = useIAP({
+    onPurchaseSuccess: (purchase) => void verifyRef.current(purchase),
+    onPurchaseError: (error) => {
+      setBusy(false);
+      if (error.code !== "user-cancelled") setMessage("No pudimos completar la compra. Inténtalo de nuevo.");
+    },
+  });
+  const { connected, subscriptions, fetchProducts, requestPurchase, finishTransaction, getAvailablePurchases, availablePurchases } = iap;
+  const subscription = useMemo(() => subscriptions.find((item) => item.id === PLUS_PRODUCT_ID), [subscriptions]);
+  const offer = offerForPlan(subscription, plan);
+  const plusActive = hasPlusAccess(entitlement);
+
+  const syncPurchase = useCallback(async (purchase: Purchase) => {
+    const token = purchase.purchaseToken;
+    if (!session?.user.id || !session.access_token || purchase.productId !== PLUS_PRODUCT_ID || !token || seen.current.has(token)) return;
+    seen.current.add(token);
+    setBusy(true);
+    setMessage(null);
+    try {
+      const response = await fetch(`${env().apiUrl}/api/play/subscription/verify`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ productId: PLUS_PRODUCT_ID, purchaseToken: token }),
+      });
+      if (!response.ok) throw new Error("purchase_verification_failed");
+      await finishTransaction({ purchase, isConsumable: false });
+      const { data } = await supabase().from("subscription_entitlements").select("plan,status,expires_at").maybeSingle();
+      setEntitlement(data ?? null);
+      setMessage("Kizuna Plus está activado en tu cuenta.");
+    } catch {
+      seen.current.delete(token);
+      setMessage("La compra quedó pendiente de verificación. Pulsa Restaurar compra para volver a intentarlo.");
+    } finally {
+      setBusy(false);
+    }
+  }, [finishTransaction, session]);
+  verifyRef.current = syncPurchase;
+
+  useEffect(() => {
+    if (!connected) return;
+    void fetchProducts({ skus: [PLUS_PRODUCT_ID], type: "subs" }).catch(() => setMessage("No pudimos cargar los planes desde Google Play."));
+    void getAvailablePurchases().catch(() => undefined);
+  }, [connected, fetchProducts, getAvailablePurchases]);
+
+  useEffect(() => {
+    for (const purchase of availablePurchases) void verifyRef.current(purchase);
+  }, [availablePurchases]);
+
+  useEffect(() => {
+    void supabase().from("subscription_entitlements").select("plan,status,expires_at").maybeSingle().then(({ data }) => setEntitlement(data ?? null));
+  }, []);
+
+  const buy = async () => {
+    if (!offer?.offerTokenAndroid || !session?.user.id || busy) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await requestPurchase({
+        request: {
+          google: {
+            skus: [PLUS_PRODUCT_ID],
+            subscriptionOffers: [{ sku: PLUS_PRODUCT_ID, offerToken: offer.offerTokenAndroid }],
+            obfuscatedAccountId: await obfuscatedPlayAccountId(session.user.id),
+          },
+        },
+        type: "subs",
+      });
+    } catch {
+      setBusy(false);
+      setMessage("Google Play no pudo iniciar la compra. Revisa tu conexión y vuelve a intentarlo.");
+    }
+  };
+
+  const restore = async () => {
+    if (!connected || busy) return;
+    setBusy(true);
+    setMessage("Buscando compras asociadas a Google Play…");
+    try {
+      await getAvailablePurchases();
+      setMessage("Revisamos las compras disponibles. Si tienes Plus, aparecerá activo en tu cuenta.");
+    } catch {
+      setMessage("No pudimos consultar Google Play. Inténtalo de nuevo.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const exportRecords = async () => {
+    if (!session?.access_token || busy) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const response = await fetch(`${env().apiUrl}/api/plus/export`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+      if (!response.ok) throw new Error("export_unavailable");
+      const directory = FileSystem.cacheDirectory;
+      if (!directory) throw new Error("file_cache_unavailable");
+      const uri = `${directory}kizuna-registros.csv`;
+      await FileSystem.writeAsStringAsync(uri, await response.text(), { encoding: FileSystem.EncodingType.UTF8 });
+      if (!(await Sharing.isAvailableAsync())) throw new Error("sharing_unavailable");
+      await Sharing.shareAsync(uri, { mimeType: "text/csv", dialogTitle: "Exportar registros de Kizuna" });
+    } catch {
+      setMessage("No pudimos exportar tus registros. Inténtalo de nuevo.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ width: "100%", maxWidth: 480, alignSelf: "center", padding: space.lg, gap: space.md }}>
+      <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
+        <Text style={{ color: colors.accent, fontSize: 16 }}>‹  Perfil</Text>
+      </Pressable>
+      <View style={{ gap: 8 }}>
+        <Text style={{ color: colors.text, fontSize: 32, fontWeight: "700" }}>Kizuna Plus</Text>
+        <Text style={{ color: colors.muted, fontSize: 16, lineHeight: 23 }}>Conoce mejor tu progreso, personaliza tu espacio y lleva tus datos contigo.</Text>
+      </View>
+      <View style={[styles.benefits, { borderColor: colors.line, borderRadius: radius.lg, backgroundColor: colors.surface }]}>
+        <Text style={[styles.benefit, { color: colors.text }]}>Hasta 3 años de estadísticas de tus hábitos</Text>
+        <Text style={[styles.benefit, { color: colors.text }]}>13 colores adicionales para Kizuna</Text>
+        <Text style={[styles.benefit, { color: colors.text }]}>Exporta tus check-ins en CSV</Text>
+      </View>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        {(["monthly", "annual"] as const).map((item) => {
+          const selected = plan === item;
+          return (
+            <Pressable key={item} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => setPlan(item)} style={[styles.plan, { borderColor: selected ? colors.accent : colors.line, backgroundColor: selected ? colors.accentSoft : colors.surface, borderRadius: radius.md }]}>
+              <Text style={{ color: colors.text, fontWeight: selected ? "700" : "500" }}>{PLAN_TITLE[item]}</Text>
+              <Text style={{ color: colors.muted, fontSize: 12 }}>{item === "monthly" ? "Cada mes" : "Cada año"}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>{priceCopy(offer, plan)}</Text>
+      {plusActive && entitlement ? (
+        <Text style={{ color: colors.text, fontWeight: "600" }}>Plus activo hasta {new Date(entitlement.expires_at).toLocaleDateString()}.</Text>
+      ) : null}
+      {plusActive ? (
+        <View style={[styles.exportBox, { borderColor: colors.line, borderRadius: radius.md, backgroundColor: colors.surface }]}>
+          <Text style={{ color: colors.text, fontWeight: "600" }}>Tus registros</Text>
+          <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>Descarga tus check-ins en un archivo CSV.</Text>
+          <Pressable accessibilityRole="button" disabled={busy} onPress={() => void exportRecords()} style={[styles.secondary, { borderRadius: radius.md, borderColor: colors.line }]}>
+            {busy ? <ActivityIndicator color={colors.accent} /> : <Text style={{ color: colors.accent, fontWeight: "600" }}>Exportar CSV</Text>}
+          </Pressable>
+        </View>
+      ) : null}
+      <Pressable accessibilityRole="button" disabled={!connected || !offer?.offerTokenAndroid || busy || plusActive} onPress={() => void buy()} style={[styles.primary, { backgroundColor: colors.accent, borderRadius: radius.md, opacity: !connected || !offer?.offerTokenAndroid || busy || plusActive ? 0.55 : 1 }]}>
+        {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={{ color: colors.onAccent, fontSize: 16, fontWeight: "700" }}>{plusActive ? "Kizuna Plus activo" : offer ? "Continuar con Google Play" : "Planes no disponibles"}</Text>}
+      </Pressable>
+      {message ? <Text accessibilityRole="alert" style={{ color: colors.muted, textAlign: "center", lineHeight: 19 }}>{message}</Text> : null}
+      <Pressable accessibilityRole="button" onPress={() => void restore()} disabled={!connected || busy} style={styles.linkButton}>
+        <Text style={{ color: colors.accent, textDecorationLine: "underline" }}>Restaurar compra</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => void Linking.openURL("https://play.google.com/store/account/subscriptions")} style={styles.linkButton}>
+        <Text style={{ color: colors.muted, textDecorationLine: "underline" }}>Gestionar o cancelar suscripción</Text>
+      </Pressable>
+      <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: "center" }}>La prueba gratis de un mes se ofrece a cuentas elegibles. Al terminar, comienza la renovación al precio y período que muestra Google Play antes de confirmar. Cancela antes de que termine la prueba para evitar el primer cobro.</Text>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  back: { minHeight: 44, justifyContent: "center" },
+  benefits: { borderWidth: 1, padding: 16, gap: 14 },
+  benefit: { fontSize: 15 },
+  exportBox: { borderWidth: 1, padding: 16, gap: 10 },
+  secondary: { minHeight: 44, borderWidth: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
+  plan: { flex: 1, minHeight: 60, padding: 12, borderWidth: 1, gap: 4 },
+  primary: { minHeight: 48, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
+  linkButton: { minHeight: 44, alignItems: "center", justifyContent: "center" },
+});

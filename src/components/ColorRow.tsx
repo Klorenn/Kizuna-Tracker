@@ -1,14 +1,14 @@
 "use client";
 
-import { Check, Swatches, Warning } from "@phosphor-icons/react";
+import { Check, LockSimple, Swatches, Warning } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 import { setColor } from "@/app/theme-actions";
-import { COLORS, COLOR_LABEL, COLOR_NAME, nextColor, type Color } from "@/lib/theme";
+import { COLORS, COLOR_LABEL, COLOR_NAME, FREE_COLORS, nextColor, type Color } from "@/lib/theme";
+import { useNativeShell } from "@/components/NativeShell";
 
 type Result = { ok: true } | { ok: false; error: string };
 
 const GENERIC_ERROR = "No pudimos guardar el color. Inténtalo de nuevo.";
-
 /**
  * Applies the choice at once (`apply`), then saves it. If the server refuses or the call fails,
  * it applies the previous colour back and returns the message to show. No layout depends on it.
@@ -36,7 +36,8 @@ export async function commitColor(
  * which scopes the accent tokens (tokens.css), so it paints its colour as it looks in the current
  * mode with no hex here. The selected one is marked by a check and an ink ring, never colour alone.
  */
-export function ColorRow({ initial }: { initial: Color }) {
+export function ColorRow({ initial, hasPlus = false }: { initial: Color; hasPlus?: boolean }) {
+  const native = useNativeShell();
   const [color, setColorState] = useState<Color>(initial);
   const [error, setError] = useState<string | null>(null);
   const shown = useRef<Color>(initial);
@@ -46,6 +47,10 @@ export function ColorRow({ initial }: { initial: Color }) {
   // earlier save is still in flight (React batches transition updates until the pending action ends).
   function choose(next: Color) {
     if (next === color) return;
+    if (!hasPlus && !FREE_COLORS.includes(next)) {
+      setError("Este color está disponible con Kizuna Plus.");
+      return;
+    }
     const previous = color;
     setError(null);
     void commitColor(next, previous, {
@@ -73,6 +78,7 @@ export function ColorRow({ initial }: { initial: Color }) {
       <div role="radiogroup" aria-label="Color" className="-mx-1.5 grid grid-cols-6 justify-items-center gap-y-1">
         {COLORS.map((c, i) => {
           const selected = c === color;
+          const locked = !hasPlus && !FREE_COLORS.includes(c) && !selected;
           return (
             <button
               key={c}
@@ -82,7 +88,8 @@ export function ColorRow({ initial }: { initial: Color }) {
               type="button"
               role="radio"
               aria-checked={selected}
-              aria-label={COLOR_NAME[c]}
+              aria-disabled={locked}
+              aria-label={`${COLOR_NAME[c]}${locked ? ", Kizuna Plus" : ""}`}
               tabIndex={selected ? 0 : -1}
               data-color-option={c}
               onClick={() => choose(c)}
@@ -98,12 +105,17 @@ export function ColorRow({ initial }: { initial: Color }) {
               }`}
             >
               <span data-color={c} className="grid size-7 place-items-center rounded-full bg-accent text-on-accent">
-                {selected ? <Check size={20} weight="light" data-selected-mark="" aria-hidden /> : null}
+                {locked ? <LockSimple size={14} weight="light" aria-hidden /> : selected ? <Check size={20} weight="light" data-selected-mark="" aria-hidden /> : null}
               </span>
             </button>
           );
         })}
       </div>
+      {!hasPlus ? (
+        <p className="text-small text-muted">
+          13 colores más con {native ? <a href="kizuna://app/premium" className="text-accent underline underline-offset-4">Kizuna Plus</a> : "Kizuna Plus en la app Android"}.
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="flex items-center gap-1 text-small text-ink">
           <Warning size={16} weight="light" className="shrink-0 text-alert" aria-hidden />

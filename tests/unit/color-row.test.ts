@@ -8,7 +8,7 @@ vi.mock('@/app/theme-actions', () => ({ setColor: async () => ({ ok: true }) }))
 import { ColorRow, commitColor } from '@/components/ColorRow'
 import { COLORS, COLOR_COLUMNS, nextColor, type Color } from '@/lib/theme'
 
-const html = (initial: Color) => renderToStaticMarkup(createElement(ColorRow, { initial }))
+const html = (initial: Color, hasPlus = true) => renderToStaticMarkup(createElement(ColorRow, { initial, hasPlus }))
 const radios = (h: string) => [...h.matchAll(/<button[^>]*role="radio"[^>]*>/g)].map((m) => m[0])
 const attr = (tag: string, name: string) => tag.match(new RegExp(`${name}="([^"]*)"`))?.[1]
 
@@ -68,6 +68,11 @@ describe('ColorRow markup', () => {
     expect(html('budo')).toContain('>Budō<')
     expect(html('matcha')).toContain('>Matcha<')
     expect(html('indigo')).toContain('>Índigo<')
+  })
+
+  it('labels locked premium colors for free accounts', () => {
+    const h = html('indigo', false)
+    expect(radios(h).find((r) => attr(r, 'data-color-option') === 'umi')).toContain('aria-label="Umi, turquesa, Kizuna Plus"')
   })
 
   it('every radio is a 44 px target; swatches scope the accent with data-color and carry no hex', () => {

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { DeleteAccountButton } from "@/components/DeleteAccountButton";
 import { LoadFailed } from "@/components/LoadFailed";
 import { HideInNative } from "@/components/NativeShell";
+import { NativePlusRow } from "@/components/NativePlusRow";
 import { NotificationSection } from "@/components/NotificationSection";
 import { AccountRows, PreferenceRows } from "@/components/SettingsRows";
 import { SignOutButton } from "@/components/SignOutButton";
@@ -29,7 +30,7 @@ export default async function AjustesPage() {
   const session = await getSessionUser();
   // the privacy switch is not part of the shared viewer read: its own query, started together with
   // the profile (null = the read failed)
-  const [profile, discoverable, notifyPrefs, widgetDevices] = await Promise.all([
+  const [profile, discoverable, notifyPrefs, widgetDevices, entitlement] = await Promise.all([
     getViewerProfile(),
     session
       ? createServerClient()
@@ -45,6 +46,12 @@ export default async function AjustesPage() {
       ? createServerClient()
           .then((supabase) => loadWidgetDevices(supabase, session.id))
           .catch((): null => null)
+      : Promise.resolve(null),
+    session
+      ? createServerClient()
+          .then((supabase) => supabase.from("subscription_entitlements").select("status,expires_at").maybeSingle())
+          .then(({ data }) => data)
+          .catch(() => null)
       : Promise.resolve(null),
   ]);
   if (!profile) redirect(await viewerMissingDestination());
@@ -65,6 +72,7 @@ export default async function AjustesPage() {
       </div>
 
       <ListSection id="ajustes-cuenta" label="Cuenta">
+        <NativePlusRow />
         <AccountRows
           firstName={profile.firstName}
           lastName={profile.lastName}
@@ -84,6 +92,7 @@ export default async function AjustesPage() {
           timezone={profile.timezone}
           theme={theme}
           color={color}
+          hasPlus={entitlement?.status ? ["active", "canceling", "grace_period"].includes(entitlement.status) && Date.parse(entitlement.expires_at) > Date.now() : false}
           tzLock={tzLock}
         />
       </ListSection>
