@@ -130,7 +130,10 @@ export function CameraCapture({
             <button
               type="button"
               aria-label="Cambiar de cámara"
-              onClick={() => setFacing((f) => (f === "environment" ? "user" : "environment"))}
+              onClick={() => {
+                setMode("starting");
+                setFacing((f) => (f === "environment" ? "user" : "environment"));
+              }}
               className="absolute right-0 inline-flex size-11 items-center justify-center rounded-full bg-on-media/15"
             >
               <ArrowsClockwise size={20} weight="light" aria-hidden />
