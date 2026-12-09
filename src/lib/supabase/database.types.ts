@@ -2947,6 +2947,81 @@ export type Database = {
           },
         ]
       }
+      workout_routine_exercises: {
+        Row: {
+          exercise_id: string
+          position: number
+          routine_id: string
+          user_id: string
+        }
+        Insert: {
+          exercise_id: string
+          position: number
+          routine_id: string
+          user_id: string
+        }
+        Update: {
+          exercise_id?: string
+          position?: number
+          routine_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workout_routine_exercises_exercise_id_fkey"
+            columns: ["exercise_id"]
+            isOneToOne: false
+            referencedRelation: "exercises"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workout_routine_exercises_routine_id_fkey"
+            columns: ["routine_id"]
+            isOneToOne: false
+            referencedRelation: "workout_routines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workout_routines: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workout_routines_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workout_routines_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       workout_sessions: {
         Row: {
           at_gym: boolean
@@ -2956,6 +3031,7 @@ export type Database = {
           habit_id: string
           id: string
           local_date: string
+          routine_id: string | null
           updated_at: string
           user_id: string
           venue: string | null
@@ -2968,6 +3044,7 @@ export type Database = {
           habit_id: string
           id?: string
           local_date: string
+          routine_id?: string | null
           updated_at?: string
           user_id: string
           venue?: string | null
@@ -2980,6 +3057,7 @@ export type Database = {
           habit_id?: string
           id?: string
           local_date?: string
+          routine_id?: string | null
           updated_at?: string
           user_id?: string
           venue?: string | null
@@ -2997,6 +3075,13 @@ export type Database = {
             columns: ["habit_id"]
             isOneToOne: false
             referencedRelation: "habits"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workout_sessions_routine_id_fkey"
+            columns: ["routine_id"]
+            isOneToOne: false
+            referencedRelation: "workout_routines"
             referencedColumns: ["id"]
           },
           {
@@ -3280,6 +3365,7 @@ export type Database = {
         Args: { p_checkin_id: string }
         Returns: undefined
       }
+      delete_routine: { Args: { p_id: string }; Returns: undefined }
       delete_time_entry: { Args: { p_checkin_id: string }; Returns: undefined }
       delete_watch_entry: { Args: { p_checkin_id: string }; Returns: undefined }
       delete_workout: { Args: { p_checkin_id: string }; Returns: undefined }
@@ -3742,6 +3828,10 @@ export type Database = {
         }
         Returns: string
       }
+      save_routine: {
+        Args: { p_exercise_ids: string[]; p_id: string; p_name: string }
+        Returns: string
+      }
       save_watch_entry: {
         Args: {
           p_checkin_id: string
@@ -3761,6 +3851,7 @@ export type Database = {
           p_day_types: string[]
           p_lat?: number
           p_lng?: number
+          p_routine_id?: string
           p_sets: Json
           p_venue?: string
         }
