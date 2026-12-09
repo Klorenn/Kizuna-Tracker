@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { TopBar } from "@/components/ui/TopBar";
 import { localDate } from "@/domain/dates";
 import { type DayType, type MuscleGroup, type WorkoutDraft } from "@/domain/logs";
+import { routinesFromRows } from "@/domain/routines";
 import { logDateParam } from "@/lib/log-date";
 import { read, readRows } from "@/lib/read";
 import { createServerClient } from "@/lib/supabase/server";
@@ -25,6 +26,7 @@ type SessionRow = {
   day_types: string[];
   venue: string | null;
   at_gym: boolean;
+  routine_id: string | null;
   workout_sets: { exercise_id: string; reps: number; weight_kg: number; position: number }[];
 };
 
@@ -86,11 +88,11 @@ export default async function EntrenamientoPage({
     );
   }
 
-  const [exercisesRes, currentRes, gymRes, historyRes] = await Promise.all([
+  const [exercisesRes, currentRes, gymRes, historyRes, routinesRes] = await Promise.all([
     supabase.from("exercises").select("id,user_id,name,muscle_group,archived_at").order("name"),
     supabase
       .from("workout_sessions")
-      .select("local_date,day_types,venue,at_gym,workout_sets(exercise_id,reps,weight_kg,position)")
+      .select("local_date,day_types,venue,at_gym,routine_id,workout_sets(exercise_id,reps,weight_kg,position)")
       .eq("checkin_id", checkin.id)
       .maybeSingle(),
     supabase
@@ -105,6 +107,7 @@ export default async function EntrenamientoPage({
       .lt("local_date", date)
       .order("local_date", { ascending: false })
       .limit(HISTORY_SESSIONS),
+    supabase.from("workout_routines").select("id,name,workout_routine_exercises(exercise_id,position)"),
   ]);
 
   const exercises: ExerciseOption[] = readRows(exercisesRes).map((e) => ({
@@ -139,6 +142,8 @@ export default async function EntrenamientoPage({
         gym={gymRes.data ? { name: gymRes.data.name, lat: gymRes.data.lat, lng: gymRes.data.lng } : null}
         initialVenue={current?.venue === "gym" ? "gym" : "home"}
         initialVerified={current?.at_gym === true}
+        routines={routinesFromRows(readRows(routinesRes))}
+        initialRoutineId={current?.routine_id ?? null}
       />
     </main>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowCounterClockwise, Plus, Trash, Warning } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, ListChecks, Plus, Trash, Warning } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { deleteWorkout, saveWorkout } from "@/app/(app)/registros/workout-actions";
@@ -18,11 +18,13 @@ import {
   validateWorkoutDraft,
   type WorkoutDraft,
 } from "@/domain/logs";
+import type { Routine } from "@/domain/routines";
 import type { LocalDate } from "@/domain/types";
 import {
   draftFromFields,
   fieldsFromDraft,
   nextSet,
+  startFromRoutine,
   type FieldError,
   type SetFields,
   type WorkoutFields,
@@ -30,6 +32,8 @@ import {
 import { GymVenue, type SavedGym } from "./GymVenue";
 import { DayTypeChips } from "./DayTypeChips";
 import { ExercisePicker, type ExerciseOption } from "./ExercisePicker";
+import { RoutinePicker } from "./RoutinePicker";
+import { SaveRoutineSheet } from "./SaveRoutineSheet";
 import { SetRow } from "./SetRow";
 
 const LEAVE_DELAY_MS = 1400;
@@ -58,6 +62,8 @@ export function WorkoutLogger({
   gym = null,
   initialVenue = "home",
   initialVerified = false,
+  routines: initialRoutines,
+  initialRoutineId,
 }: {
   checkinId: string;
   date: LocalDate;
@@ -68,6 +74,8 @@ export function WorkoutLogger({
   gym?: SavedGym | null;
   initialVenue?: Venue;
   initialVerified?: boolean;
+  routines: Routine[];
+  initialRoutineId: string | null;
 }) {
   const router = useRouter();
   const [fields, setFields] = useState<WorkoutFields>(() =>
@@ -78,6 +86,10 @@ export function WorkoutLogger({
   const [here, setHere] = useState<LatLng | null>(null);
   const [verified, setVerified] = useState(initialVerified);
   const [options, setOptions] = useState(initialOptions);
+  const [routines, setRoutines] = useState(initialRoutines);
+  const [routineId, setRoutineId] = useState(initialRoutineId);
+  const [routinePickerOpen, setRoutinePickerOpen] = useState(false);
+  const [saveRoutineOpen, setSaveRoutineOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,6 +113,22 @@ export function WorkoutLogger({
     [history, fields.dayTypes, date],
   );
   const atMaxExercises = fields.exercises.length >= MAX_EXERCISES;
+
+  function pickRoutine(r: Routine) {
+    const activeIds = new Set(options.filter((o) => !o.archived).map((o) => o.id));
+    const started = startFromRoutine(r.exerciseIds, history, activeIds);
+    setRoutinePickerOpen(false);
+    if (!started.ok) return setError(started.error);
+    setError(null);
+    setFields((f) => ({ ...f, exercises: started.exercises }));
+    setRoutineId(r.id);
+  }
+
+  function removeExercise(index: number) {
+    const remaining = fields.exercises.filter((_, j) => j !== index);
+    setFields((f) => ({ ...f, exercises: remaining }));
+    if (remaining.length === 0) setRoutineId(null);
+  }
 
   function patchExercise(index: number, sets: SetFields[]) {
     setErrorAt(null);
@@ -144,7 +172,7 @@ export function WorkoutLogger({
     });
     if (!place.ok) return setError(place.error);
     start(async () => {
-      const r = await saveWorkout(checkinId, parsed.draft, { venue: place.venue, here: place.here });
+      const r = await saveWorkout(checkinId, parsed.draft, { venue: place.venue, here: place.here }, routineId);
       if (!r.ok) return setError(r.error);
       setSaved(true);
       showToast("Entrenamiento guardado");
@@ -188,6 +216,12 @@ export function WorkoutLogger({
       <section className="flex flex-col gap-3">
         <SectionHeader label="Tipo de día" />
         <DayTypeChips value={fields.dayTypes} onChange={(dayTypes) => setFields((f) => ({ ...f, dayTypes }))} />
+        {fields.exercises.length === 0 ? (
+          <Button variant="secondary" onClick={() => setRoutinePickerOpen(true)}>
+            <ListChecks size={20} weight="light" aria-hidden />
+            Elegir rutina
+          </Button>
+        ) : null}
         {prefill && fields.exercises.length === 0 ? (
           <Button
             variant="secondary"
@@ -218,7 +252,7 @@ export function WorkoutLogger({
                 <IconButton
                   label={`Quitar ${name}`}
                   className="-my-2 -mr-2"
-                  onClick={() => setFields((f) => ({ ...f, exercises: f.exercises.filter((_, j) => j !== i) }))}
+                  onClick={() => removeExercise(i)}
                 >
                   <Trash size={20} weight="light" aria-hidden />
                 </IconButton>
@@ -266,6 +300,12 @@ export function WorkoutLogger({
         ) : null}
       </section>
 
+      {fields.exercises.length > 0 ? (
+        <Button variant="ghost" onClick={() => setSaveRoutineOpen(true)} disabled={pending || saved}>
+          Guardar como rutina
+        </Button>
+      ) : null}
+
       {error ? <ErrorLine id={errorId} message={error} /> : null}
 
       <div className="flex flex-col gap-2">
@@ -296,6 +336,26 @@ export function WorkoutLogger({
         onCreated={(ex) => setOptions((o) => [...o, ex])}
         onRenamed={(id, name) => setOptions((o) => o.map((x) => (x.id === id ? { ...x, name } : x)))}
         onArchived={(id) => setOptions((o) => o.map((x) => (x.id === id ? { ...x, archived: true } : x)))}
+      />
+
+      <RoutinePicker
+        open={routinePickerOpen}
+        routines={routines}
+        exerciseCount={(r) => r.exerciseIds.length}
+        onClose={() => setRoutinePickerOpen(false)}
+        onPick={pickRoutine}
+      />
+
+      <SaveRoutineSheet
+        open={saveRoutineOpen}
+        exerciseIds={fields.exercises.map((e) => e.exerciseId)}
+        onClose={() => setSaveRoutineOpen(false)}
+        onSaved={(r) => {
+          setRoutines((rs) => [...rs, r]);
+          setRoutineId(r.id);
+          setSaveRoutineOpen(false);
+          showToast("Rutina guardada");
+        }}
       />
 
       <Sheet open={confirmDelete} title="¿Borrar este registro?" onClose={() => setConfirmDelete(false)}>

@@ -91,3 +91,14 @@ export function prefillFromRoutine(
       return { exerciseId, sets }
     })
 }
+
+/** prefillFromRoutine plus the empty case: a routine whose exercises are all archived cannot start a workout. */
+export function startFromRoutine(
+  exerciseIds: string[],
+  history: ({ date: LocalDate } & WorkoutDraft)[],
+  activeIds: ReadonlySet<string>,
+): { ok: true; exercises: ExerciseFields[] } | { ok: false; error: string } {
+  const exercises = prefillFromRoutine(exerciseIds, history, activeIds)
+  if (exercises.length === 0) return { ok: false, error: 'Esa rutina no tiene ejercicios activos.' }
+  return { ok: true, exercises }
+}
