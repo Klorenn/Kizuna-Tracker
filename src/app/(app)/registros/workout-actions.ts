@@ -29,7 +29,12 @@ function refresh() {
 
 export type WorkoutPlace = { venue: "home" | "gym"; here: { lat: number; lng: number } | null };
 
-export async function saveWorkout(checkinId: string, draft: WorkoutDraft, place?: WorkoutPlace): Promise<Result> {
+export async function saveWorkout(
+  checkinId: string,
+  draft: WorkoutDraft,
+  place?: WorkoutPlace,
+  routineId?: string | null,
+): Promise<Result> {
   const auth = await requireUser();
   if (!auth.ok) return { ok: false, error: auth.error };
   const { supabase } = auth;
@@ -45,6 +50,7 @@ export async function saveWorkout(checkinId: string, draft: WorkoutDraft, place?
           ...(place.here ? { p_lat: place.here.lat, p_lng: place.here.lng } : {}),
         }
       : {}),
+    ...(typeof routineId === "string" ? { p_routine_id: routineId } : {}),
   });
   if (error) return { ok: false, error: messageFor(error) };
   refresh();

@@ -6,6 +6,7 @@ const CHUNK = 500;
 export const OWN_ROWS: ReadonlySet<DeletableTable> = new Set([
   "workout_sets",
   "workout_sessions",
+  "workout_routines",
   "reading_entries",
   "books",
   "exercises",
@@ -96,7 +97,7 @@ export function supabaseDeleteDeps(
       }
     },
     async deleteRows(table, userId) {
-      // exercises: only the user's own rows (the shared catalog has user_id null and is never matched)
+      // workout_routines: routine exercise rows cascade; exercises: only the user's own rows (the shared catalog has user_id null and is never matched)
       if (OWN_ROWS.has(table)) {
         const { error } = await admin.from(table).delete().eq("user_id", userId);
         return must(error);

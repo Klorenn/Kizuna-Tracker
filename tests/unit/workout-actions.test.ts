@@ -89,6 +89,21 @@ describe('saveWorkout', () => {
     })
   })
 
+  it('sends the routine id only when it is a string', async () => {
+    const draft = { dayTypes: ['legs' as const], exercises: [{ exerciseId: 'sq', sets: [{ reps: 5, kg: 80 }] }] }
+    await saveWorkout('c1', draft, undefined, 'r1')
+    expect(rpc).toHaveBeenLastCalledWith('save_workout', {
+      p_checkin_id: 'c1',
+      p_day_types: ['legs'],
+      p_sets: [{ exercise_id: 'sq', reps: 5, kg: 80 }],
+      p_routine_id: 'r1',
+    })
+    await saveWorkout('c1', draft, undefined, null)
+    expect(rpc.mock.calls.at(-1)![1]).not.toHaveProperty('p_routine_id')
+    await saveWorkout('c1', draft)
+    expect(rpc.mock.calls.at(-1)![1]).not.toHaveProperty('p_routine_id')
+  })
+
   it('saves a cardio day without exercises', async () => {
     const r = await saveWorkout('c1', { dayTypes: ['cardio'], exercises: [] })
     expect(r).toEqual({ ok: true })

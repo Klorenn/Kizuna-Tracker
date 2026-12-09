@@ -60,6 +60,7 @@ describe('deleteAccountWith', () => {
     expect(deleted).toEqual([
       'workout_sets',
       'workout_sessions',
+      'workout_routines',
       'reading_entries',
       'books',
       'exercises',

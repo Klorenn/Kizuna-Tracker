@@ -113,13 +113,14 @@ describe('supabaseDeleteDeps', () => {
     const { client, calls } = fakeAdmin()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const deps = supabaseDeleteDeps(client as any)
-    for (const t of ['workout_sets', 'workout_sessions', 'reading_entries', 'books', 'exercises', 'body_weights'] as const) {
+    for (const t of ['workout_sets', 'workout_sessions', 'workout_routines', 'reading_entries', 'books', 'exercises', 'body_weights'] as const) {
       await deps.deleteRows(t, UID)
     }
     const dels = calls.filter((c) => c.op === 'delete')
     expect(dels.map((c) => c.table)).toEqual([
       'workout_sets',
       'workout_sessions',
+      'workout_routines',
       'reading_entries',
       'books',
       'exercises',

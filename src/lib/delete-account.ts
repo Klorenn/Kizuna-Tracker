@@ -1,6 +1,7 @@
 export type DeletableTable =
   | 'workout_sets'
   | 'workout_sessions'
+  | 'workout_routines'
   | 'reading_entries'
   | 'books'
   | 'exercises'
@@ -17,10 +18,11 @@ export type DeletableTable =
   | 'habit_items'
   | 'habits'
 
-/** Children first: sets before sessions, entries before books, sets before exercises; then the older tables. */
+/** Children first: sets before sessions, entries before books, sets and routines (their exercise rows cascade) before exercises; then the older tables. */
 export const DELETE_ORDER: readonly DeletableTable[] = [
   'workout_sets',
   'workout_sessions',
+  'workout_routines',
   'reading_entries',
   'books',
   'exercises',
