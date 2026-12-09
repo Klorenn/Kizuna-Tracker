@@ -1,5 +1,6 @@
+import { Gift, Tray } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
-import { AdminNav } from "@/components/admin/AdminNav";
+import { AdminShell, Alert, Badge, CapNote, Empty, FilterChips, Initial, Panel } from "@/components/admin/ui";
 import { formatUtc } from "@/lib/admin/format";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import {
@@ -10,6 +11,7 @@ import {
   parseStatusFilter,
   withUsernames,
 } from "@/lib/admin/subscriptions";
+import { entitlementTone, formatDay, initialOf } from "@/lib/admin/view";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -56,56 +58,84 @@ export default async function SuscripcionesPage({
   const entitlements = withUsernames(entRows, profiles);
   const giftRows = withUsernames(grantRows, profiles);
 
-  const chip = (active: boolean) =>
-    `rounded-full border px-3 py-1 text-caption ${active ? "border-ink text-ink font-semibold" : "border-line text-ink"}`;
-  const who = (r: { user_id: string; username: string | null }) => (
-    <Link href={`/admin/usuarios/${r.user_id}`} className="font-semibold underline">
-      {r.username ? `@${r.username}` : "desconocido"}
-    </Link>
+  const row = "flex items-center gap-3 rounded-md border border-line bg-surface p-3 transition-colors duration-[120ms] hover:border-outline-strong";
+  const who = (username: string | null) => (
+    <span className="truncate text-body font-semibold text-ink">{username ? `@${username}` : "desconocido"}</span>
   );
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-5 py-8">
-      <AdminNav current="suscripciones" />
-      <h1 className="text-title text-ink">Suscripciones</h1>
-      <nav className="mt-4 flex flex-wrap gap-2" aria-label="Filtros">
-        <Link href="/admin/suscripciones" className={chip(!status)}>Todas</Link>
-        {ENTITLEMENT_STATUSES.map((s) => (
-          <Link key={s} href={`/admin/suscripciones?status=${s}`} className={chip(status === s)}>
-            {ENTITLEMENT_STATUS_LABEL[s]}
-          </Link>
-        ))}
-      </nav>
-      {profilesFailed ? <p className="mt-4 text-body text-ink">No se pudieron leer los nombres de usuario.</p> : null}
+    <AdminShell current="suscripciones" title="Suscripciones" description="Suscripciones de Google Play y regalos de Plus vigentes.">
+      <FilterChips
+        label="Filtros"
+        items={[
+          { key: "all", href: "/admin/suscripciones", label: "Todas", active: !status },
+          ...ENTITLEMENT_STATUSES.map((s) => ({
+            key: s,
+            href: `/admin/suscripciones?status=${s}`,
+            label: ENTITLEMENT_STATUS_LABEL[s],
+            active: status === s,
+          })),
+        ]}
+      />
+      {profilesFailed ? <Alert tone="error">No se pudieron leer los nombres de usuario.</Alert> : null}
 
-      <h2 className="mt-6 text-body font-semibold text-ink">Suscripciones</h2>
-      {ents.error ? <p className="mt-2 text-body text-ink">No se pudieron leer las suscripciones.</p> : null}
-      {!ents.error && entitlements.length === 0 ? <p className="mt-2 text-body text-ink">Sin suscripciones.</p> : null}
-      <ul className="mt-2 flex flex-col gap-2">
-        {entitlements.map((r) => (
-          <li key={r.user_id} className="rounded-xl border border-line p-3 text-caption text-ink">
-            {who(r)}
-            {" · "}{r.plan}
-            {" · "}{ENTITLEMENT_STATUS_LABEL[r.status as keyof typeof ENTITLEMENT_STATUS_LABEL] ?? r.status}
-            {" · vence "}{formatUtc(r.expires_at)}
-          </li>
-        ))}
-      </ul>
-      {hitCap(entRows) ? <p className="mt-2 text-caption text-ink">Mostrando las primeras {LIST_CAP}.</p> : null}
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+        <Panel title="Suscripciones" id="subs" description={status ? `Filtrando: ${ENTITLEMENT_STATUS_LABEL[status]}` : "Todas las de Google Play."}>
+          {ents.error ? <Alert tone="error">No se pudieron leer las suscripciones.</Alert> : null}
+          {!ents.error && entitlements.length === 0 ? (
+            <Empty icon={<Tray size={22} />} title="Sin suscripciones." hint={status ? "Prueba con otro estado." : undefined} />
+          ) : null}
+          {entitlements.length > 0 ? (
+            <ul className="flex flex-col gap-2">
+              {entitlements.map((r) => (
+                <li key={r.user_id}>
+                  <Link href={`/admin/usuarios/${r.user_id}`} className={row}>
+                    <Initial letter={initialOf(r.username, null)} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        {who(r.username)}
+                        <Badge tone={entitlementTone(r.status)}>
+                          {ENTITLEMENT_STATUS_LABEL[r.status as keyof typeof ENTITLEMENT_STATUS_LABEL] ?? r.status}
+                        </Badge>
+                      </div>
+                      <p className="truncate text-small text-muted">
+                        {r.plan}, vence <span title={formatUtc(r.expires_at)}>{formatDay(r.expires_at)}</span>
+                      </p>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {hitCap(entRows) ? <div className="mt-3"><CapNote>Mostrando las primeras {LIST_CAP}.</CapNote></div> : null}
+        </Panel>
 
-      <h2 className="mt-6 text-body font-semibold text-ink">Regalos activos</h2>
-      {grants.error ? <p className="mt-2 text-body text-ink">No se pudieron leer los regalos.</p> : null}
-      {!grants.error && giftRows.length === 0 ? <p className="mt-2 text-body text-ink">Sin regalos activos.</p> : null}
-      <ul className="mt-2 flex flex-col gap-2">
-        {giftRows.map((r) => (
-          <li key={r.id} className="rounded-xl border border-line p-3 text-caption text-ink">
-            {who(r)}
-            {" · vence "}{formatUtc(r.expires_at)}
-            {r.reason ? ` · ${r.reason}` : ""}
-          </li>
-        ))}
-      </ul>
-      {hitCap(grantRows) ? <p className="mt-2 text-caption text-ink">Mostrando las primeras {LIST_CAP}.</p> : null}
-    </main>
+        <Panel title="Regalos activos" id="gifts" description="Plus regalado que sigue vigente.">
+          {grants.error ? <Alert tone="error">No se pudieron leer los regalos.</Alert> : null}
+          {!grants.error && giftRows.length === 0 ? <Empty icon={<Gift size={22} />} title="Sin regalos activos." /> : null}
+          {giftRows.length > 0 ? (
+            <ul className="flex flex-col gap-2">
+              {giftRows.map((r) => (
+                <li key={r.id}>
+                  <Link href={`/admin/usuarios/${r.user_id}`} className={row}>
+                    <Initial letter={initialOf(r.username, null)} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        {who(r.username)}
+                        <span className="ml-auto shrink-0 text-small text-muted">
+                          vence <span title={formatUtc(r.expires_at)}>{formatDay(r.expires_at)}</span>
+                        </span>
+                      </div>
+                      {r.reason ? <p className="truncate text-small text-muted">{r.reason}</p> : null}
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {hitCap(grantRows) ? <div className="mt-3"><CapNote>Mostrando las primeras {LIST_CAP}.</CapNote></div> : null}
+        </Panel>
+      </div>
+    </AdminShell>
   );
 }

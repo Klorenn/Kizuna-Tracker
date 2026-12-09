@@ -1,9 +1,10 @@
-import Link from "next/link";
-import { AdminNav } from "@/components/admin/AdminNav";
-import { formatUtc } from "@/lib/admin/format";
+import { Bug, ChatCircleText, ClockCounterClockwise, Gift, Pulse, Tray, UserMinus, UserPlus, UsersThree } from "@phosphor-icons/react/dist/ssr";
+import { ActionTimeline, CheckinChart, StatTile } from "@/components/admin/summary";
+import { AdminShell, Alert, Badge, Empty, Panel } from "@/components/admin/ui";
 import { requireAdmin } from "@/lib/admin/require-admin";
-import { ACTION_LABEL, barPercent, parseAdminStats, type AdminAction } from "@/lib/admin/stats";
+import { parseAdminStats } from "@/lib/admin/stats";
 import { ENTITLEMENT_STATUS_LABEL, type EntitlementStatus } from "@/lib/admin/subscriptions";
+import { entitlementTone, formatDay, percentOf } from "@/lib/admin/view";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -32,95 +33,110 @@ export default async function AdminPage() {
     for (const p of profiles ?? []) if (p.username) names.set(p.id, p.username);
   }
 
-  const cards: { label: string; value: number; href?: string }[] = !stats ? [] : [
-    { label: "Usuarios", value: stats.usersTotal },
-    { label: "Nuevos 7 días", value: stats.usersNew7d },
-    { label: "Nuevos 30 días", value: stats.usersNew30d },
-    { label: "Activos 7 días", value: stats.active7d },
-    { label: "Plus regalado", value: stats.plusGifted },
-    { label: "Cuentas eliminadas", value: stats.usersDeleted },
-    { label: "Reportes nuevos", value: stats.feedbackNew, href: "/admin/reportes?status=nuevo" },
-    { label: "Errores 24 h", value: stats.errors24h, href: "/admin/errores" },
-  ];
-  const max = Math.max(0, ...(stats?.checkinsDaily ?? []).map((d) => d.count));
+  const now = Date.now();
+  const icon = { size: 18, weight: "fill" as const };
+  const days = stats?.checkinsDaily ?? [];
+  const checkinTotal = days.reduce((s, d) => s + d.count, 0);
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-5 py-8">
-      <AdminNav current="resumen" />
-      <h1 className="text-title text-ink">Resumen</h1>
-      {!stats ? <p className="mt-4 text-body text-ink">No se pudieron leer las métricas.</p> : null}
+    <AdminShell current="resumen" title="Resumen" description="Cómo va Kizuna hoy: usuarios, actividad y lo que hay que revisar.">
+      {!stats ? <Alert tone="error">No se pudieron leer las métricas.</Alert> : null}
 
       {stats ? (
         <>
-      <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {cards.map((c) => {
-          const inner = (
-            <>
-              <p className="text-caption text-ink">{c.label}</p>
-              <p className="text-title text-ink">{c.value}</p>
-            </>
-          );
-          return (
-            <li key={c.label}>
-              {c.href ? (
-                <Link href={c.href} className="block rounded-xl border border-line p-3">{inner}</Link>
-              ) : (
-                <div className="rounded-xl border border-line p-3">{inner}</div>
-              )}
+          <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Métricas">
+            <li>
+              <StatTile icon={<UsersThree {...icon} />} label="Usuarios" value={stats.usersTotal} hint={`+${stats.usersNew7d} esta semana`} />
             </li>
-          );
-        })}
-      </ul>
-
-      <h2 className="mt-8 text-body font-semibold text-ink">Check-ins por día</h2>
-      <ul className="mt-3 flex flex-col gap-1">
-        {stats.checkinsDaily.map((d) => (
-          <li key={d.date} className="flex items-center gap-3 text-caption text-ink">
-            <span className="w-24 shrink-0">{d.date}</span>
-            <div className="h-3 flex-1 rounded bg-line/40">
-              <div className="h-3 rounded bg-ink" style={{ width: `${barPercent(d.count, max)}%` }} />
-            </div>
-            <span className="w-8 shrink-0 text-right">{d.count}</span>
-          </li>
-        ))}
-      </ul>
-
-      <h2 className="mt-8 text-body font-semibold text-ink">Suscripciones Play</h2>
-      {stats.subscriptions.length === 0 ? (
-        <p className="mt-3 text-body text-ink">Sin suscripciones.</p>
-      ) : (
-        <ul className="mt-3 flex flex-col gap-1">
-          {stats.subscriptions.map((s) => (
-            <li key={`${s.plan}-${s.status}`} className="text-caption text-ink">
-              {s.plan} · {ENTITLEMENT_STATUS_LABEL[s.status as EntitlementStatus] ?? s.status}: {s.count}
+            <li>
+              <StatTile icon={<UserPlus {...icon} />} label="Nuevos 7 días" value={stats.usersNew7d} hint={`${stats.usersNew30d} en 30 días`} />
             </li>
-          ))}
-        </ul>
-      )}
+            <li>
+              <StatTile icon={<UserPlus {...icon} />} label="Nuevos 30 días" value={stats.usersNew30d} hint={`${percentOf(stats.usersNew30d, stats.usersTotal)}% del total`} />
+            </li>
+            <li>
+              <StatTile icon={<Pulse {...icon} />} label="Activos 7 días" value={stats.active7d} hint={`${percentOf(stats.active7d, stats.usersTotal)}% de los usuarios`} />
+            </li>
+            <li>
+              <StatTile icon={<Gift {...icon} />} label="Plus regalado" value={stats.plusGifted} hint="Ver suscripciones" href="/admin/suscripciones" />
+            </li>
+            <li>
+              <StatTile icon={<UserMinus {...icon} />} label="Cuentas eliminadas" value={stats.usersDeleted} />
+            </li>
+            <li>
+              <StatTile
+                icon={<ChatCircleText {...icon} />}
+                label="Reportes nuevos"
+                value={stats.feedbackNew}
+                hint={stats.feedbackNew > 0 ? "Por revisar" : "Todo revisado"}
+                href="/admin/reportes?status=nuevo"
+                attention={stats.feedbackNew > 0}
+              />
+            </li>
+            <li>
+              <StatTile
+                icon={<Bug {...icon} />}
+                label="Errores 24 h"
+                value={stats.errors24h}
+                hint={stats.errors24h > 0 ? "Revisar errores" : "Sin errores"}
+                href="/admin/errores"
+                attention={stats.errors24h > 0}
+              />
+            </li>
+          </ul>
+
+          <Panel
+            title="Check-ins por día"
+            id="checkins"
+            description={
+              days.length > 0
+                ? `${checkinTotal.toLocaleString("es")} en ${days.length} días, del ${formatDay(days[0].date)} al ${formatDay(days[days.length - 1].date)}`
+                : undefined
+            }
+          >
+            <CheckinChart days={days} />
+          </Panel>
         </>
       ) : null}
 
-      <h2 className="mt-8 text-body font-semibold text-ink">Acciones recientes</h2>
-      {actionsRes.error ? <p className="mt-3 text-body text-ink">No se pudieron leer las acciones.</p> : null}
-      {!actionsRes.error && actions.length === 0 ? <p className="mt-3 text-body text-ink">Sin acciones.</p> : null}
-      <ul className="mt-3 flex flex-col gap-2">
-        {actions.map((a) => (
-          <li key={a.id} className="rounded-xl border border-line p-3 text-caption text-ink">
-            <span>{formatUtc(a.created_at)}</span>
-            {" · "}
-            <span className="font-semibold">{ACTION_LABEL[a.action as AdminAction] ?? a.action}</span>
-            {a.target_user_id ? (
-              <>
-                {" · "}
-                <Link href={`/admin/usuarios/${a.target_user_id}`} className="underline">
-                  @{names.get(a.target_user_id) ?? "desconocido"}
-                </Link>
-              </>
-            ) : null}
-            {a.detail ? <span>{" · "}{typeof a.detail === "string" ? a.detail : JSON.stringify(a.detail)}</span> : null}
-          </li>
-        ))}
-      </ul>
-    </main>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
+        {stats ? (
+          <Panel title="Suscripciones Play" id="play" description="Cuentas por plan y estado.">
+            {stats.subscriptions.length === 0 ? (
+              <Empty icon={<Tray size={22} />} title="Sin suscripciones." hint="Aparecerán aquí cuando alguien pague Plus en Google Play." />
+            ) : (
+              <ul className="flex flex-col">
+                {stats.subscriptions.map((s) => (
+                  <li key={`${s.plan}-${s.status}`} className="flex items-center gap-3 border-b border-line py-2.5 first:pt-0 last:border-b-0 last:pb-0">
+                    <span className="min-w-0 flex-1 truncate text-body text-ink">{s.plan}</span>
+                    <Badge tone={entitlementTone(s.status)}>{ENTITLEMENT_STATUS_LABEL[s.status as EntitlementStatus] ?? s.status}</Badge>
+                    <span className="w-10 shrink-0 text-right font-mono text-[15px] font-semibold text-ink">{s.count}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        ) : null}
+
+        <Panel title="Acciones recientes" id="acciones" description="Lo último que hizo un admin.">
+          {actionsRes.error ? <Alert tone="error">No se pudieron leer las acciones.</Alert> : null}
+          {!actionsRes.error && actions.length === 0 ? (
+            <Empty icon={<ClockCounterClockwise size={22} />} title="Sin acciones." hint="Los regalos y suspensiones quedarán registrados aquí." />
+          ) : null}
+          {actions.length > 0 ? (
+            <ActionTimeline
+              now={now}
+              items={actions.map((a) => ({
+                id: a.id,
+                action: a.action,
+                created_at: a.created_at,
+                detail: a.detail,
+                target: a.target_user_id ? { id: a.target_user_id, username: names.get(a.target_user_id) ?? null } : null,
+              }))}
+            />
+          ) : null}
+        </Panel>
+      </div>
+    </AdminShell>
   );
 }

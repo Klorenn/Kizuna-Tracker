@@ -1,17 +1,42 @@
+import { ChatCircleText, ClockCounterClockwise, Gift, Prohibit } from "@phosphor-icons/react/dist/ssr";
 import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 import { revokePlusGrant, grantPlus, suspendUser, unsuspendUser } from "@/app/(app)/admin/usuarios/actions";
-import { AdminNav } from "@/components/admin/AdminNav";
+import { ActionTimeline } from "@/components/admin/summary";
+import { AdminShell, Alert, Badge, Empty, Initial, Panel, When } from "@/components/admin/ui";
+import { Checkbox } from "@/components/ui/Checkbox";
+import { Input } from "@/components/ui/Input";
 import { adminMessage, canSuspend } from "@/lib/admin/actions";
 import { formatUtc } from "@/lib/admin/format";
 import { requireAdmin } from "@/lib/admin/require-admin";
-import { ACTION_LABEL, type AdminAction } from "@/lib/admin/stats";
 import { ACCOUNT_STATE_LABEL, accountState, detailOutcome, isUuid } from "@/lib/admin/users";
+import { accountStateTone, entitlementTone, feedbackStatusTone, formatDay, initialOf } from "@/lib/admin/view";
+import { ENTITLEMENT_STATUS_LABEL, type EntitlementStatus } from "@/lib/admin/subscriptions";
 import { FEEDBACK_KIND_LABEL, FEEDBACK_STATUS_LABEL, type FeedbackKind, type FeedbackStatus } from "@/lib/feedback/feedback";
 import { plusAccess } from "@/lib/subscription-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Usuario", robots: { index: false, follow: false } };
+
+const btn =
+  "inline-flex h-11 w-full items-center justify-center gap-2 rounded-md px-4 text-body font-medium transition-colors duration-[120ms] sm:w-auto";
+const btnPrimary = `${btn} bg-accent text-on-accent hover:bg-accent-hover`;
+const btnSecondary = `${btn} border border-outline-strong bg-surface text-ink hover:bg-field`;
+const btnDanger = `${btn} border border-alert bg-surface text-alert-text hover:bg-alert-soft`;
+
+function Facts({ items }: { items: { label: string; value: ReactNode }[] }) {
+  return (
+    <dl className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
+      {items.map((i) => (
+        <div key={i.label} className="flex items-baseline justify-between gap-3 border-b border-line py-2.5 last:border-b-0 sm:flex-col sm:items-start sm:gap-0.5">
+          <dt className="shrink-0 text-small text-muted">{i.label}</dt>
+          <dd className="min-w-0 break-words text-right text-body text-ink sm:text-left">{i.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export default async function UsuarioPage({
   params,
@@ -56,171 +81,229 @@ export default async function UsuarioPage({
   const okMsg = adminMessage(sp.ok);
   const errMsg = okMsg ? null : adminMessage(sp.error);
   const canSuspendTarget = canSuspend(actorId, id, process.env.ADMIN_USER_IDS) === null;
-  const err = (msg: string) => <p className="text-body text-ink">{msg}</p>;
+  const canGrant = !lookupFailed && state !== "eliminada";
+  const canSuspendNow = !lookupFailed && state === "activa" && canSuspendTarget;
+  const canUnsuspend = !lookupFailed && state === "suspendida";
+  const handle = `@${prof?.username ?? "sin usuario"}`;
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-5 py-8">
-      <AdminNav current="usuarios" />
-      <h1 className="text-title text-ink">@{prof?.username ?? "sin usuario"}</h1>
-      {okMsg ? <p role="status" className="mt-3 rounded-xl border border-line p-3 text-body text-ink">{okMsg}</p> : null}
-      {errMsg ? <p role="alert" className="mt-3 rounded-xl border border-line p-3 text-body font-semibold text-ink">{errMsg}</p> : null}
+    <AdminShell current="usuarios" back={{ href: "/admin/usuarios", label: "Usuarios" }} title={handle}>
+      {okMsg ? <Alert tone="success">{okMsg}</Alert> : null}
+      {errMsg ? <Alert tone="error">{errMsg}</Alert> : null}
 
-      <section className="mt-6" aria-labelledby="cuenta">
-        <h2 id="cuenta" className="text-body font-semibold text-ink">Cuenta</h2>
-        {lookupFailed ? err("No se pudo leer la cuenta.") : (
-        <dl className="mt-2 text-body text-ink">
-          <div>Nombre: {fullName || "—"}</div>
-          <div>Email: {user?.email ?? "—"}</div>
-          <div>Alta: {formatUtc(user?.created_at)}</div>
-          <div>Último acceso: {formatUtc(user?.last_sign_in_at)}</div>
-          <div>Estado: {ACCOUNT_STATE_LABEL[state]}{state === "suspendida" ? ` hasta ${formatUtc(user?.banned_until)}` : ""}</div>
-        </dl>
-        )}
-      </section>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+        <div className="flex min-w-0 flex-col gap-6">
+          <Panel title="Cuenta" id="cuenta">
+            {lookupFailed ? (
+              <Alert tone="error">No se pudo leer la cuenta.</Alert>
+            ) : (
+              <>
+                <div className="flex items-center gap-4">
+                  <Initial size="lg" letter={initialOf(prof?.username, fullName)} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[17px] font-semibold text-ink">{fullName || "—"}</p>
+                    <p className="truncate text-small text-muted">{handle}</p>
+                    <p className="truncate text-small text-muted">{user?.email ?? "—"}</p>
+                  </div>
+                  <Badge tone={accountStateTone(state)}>{ACCOUNT_STATE_LABEL[state]}</Badge>
+                </div>
+                <div className="mt-4">
+                  <Facts
+                    items={[
+                      { label: "Nombre", value: fullName || "—" },
+                      { label: "Email", value: user?.email ?? "—" },
+                      { label: "Alta", value: <span title={formatUtc(user?.created_at)}>{formatDay(user?.created_at)}</span> },
+                      { label: "Último acceso", value: <When iso={user?.last_sign_in_at} now={now} /> },
+                      {
+                        label: "Estado",
+                        value: `${ACCOUNT_STATE_LABEL[state]}${state === "suspendida" ? ` hasta ${formatUtc(user?.banned_until)}` : ""}`,
+                      },
+                    ]}
+                  />
+                </div>
+              </>
+            )}
+          </Panel>
 
-      <section className="mt-6" aria-labelledby="actividad">
-        <h2 id="actividad" className="text-body font-semibold text-ink">Actividad</h2>
-        {habits.error || checkins.error || lastCheckin.error ? (
-          err("No se pudo leer la actividad.")
-        ) : (
-          <dl className="mt-2 text-body text-ink">
-            <div>Hábitos: {habits.count ?? 0}</div>
-            <div>Check-ins: {checkins.count ?? 0}</div>
-            <div>Último check-in: {lastCheckin.data?.[0]?.local_date ?? "—"}</div>
-          </dl>
-        )}
-      </section>
+          <Panel title="Actividad" id="actividad">
+            {habits.error || checkins.error || lastCheckin.error ? (
+              <Alert tone="error">No se pudo leer la actividad.</Alert>
+            ) : (
+              <dl className="grid grid-cols-3 gap-3">
+                {[
+                  { label: "Hábitos", value: String(habits.count ?? 0), mono: true },
+                  { label: "Check-ins", value: String(checkins.count ?? 0), mono: true },
+                  { label: "Último check-in", value: lastCheckin.data?.[0]?.local_date ? formatDay(lastCheckin.data[0].local_date) : "—", mono: false },
+                ].map((s) => (
+                  <div key={s.label} className="flex min-w-0 flex-col gap-1 rounded-md bg-field p-3">
+                    <dt className="text-small text-muted">{s.label}</dt>
+                    <dd className={s.mono ? "font-mono text-[24px] font-semibold leading-tight text-ink" : "text-body font-semibold leading-tight text-ink"}>
+                      {s.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </Panel>
 
-      <section className="mt-6" aria-labelledby="suscripcion">
-        <h2 id="suscripcion" className="text-body font-semibold text-ink">Suscripción</h2>
-        {entitlement.error || grants.error ? (
-          err("No se pudo leer la suscripción.")
-        ) : (
-          <dl className="mt-2 text-body text-ink">
-            <div>
-              Google Play:{" "}
-              {entitlement.data
-                ? `${entitlement.data.plan} · ${entitlement.data.status} · vence ${formatUtc(entitlement.data.expires_at)}`
-                : "Sin suscripción"}
-            </div>
-            <div>
-              Acceso Plus: {access.hasPlus ? "Sí" : "No"}
-              {access.giftedUntil ? ` · Plus hasta ${formatUtc(access.giftedUntil)}` : ""}
-            </div>
-          </dl>
-        )}
-      </section>
+          <Panel title="Plus y suscripción" id="suscripcion">
+            {entitlement.error || grants.error ? (
+              <Alert tone="error">No se pudo leer la suscripción.</Alert>
+            ) : (
+              <Facts
+                items={[
+                  {
+                    label: "Google Play",
+                    value: entitlement.data ? (
+                      <span className="inline-flex flex-wrap items-center justify-end gap-2 sm:justify-start">
+                        {entitlement.data.plan}
+                        <Badge tone={entitlementTone(entitlement.data.status)}>
+                          {ENTITLEMENT_STATUS_LABEL[entitlement.data.status as EntitlementStatus] ?? entitlement.data.status}
+                        </Badge>
+                        <span className="text-small text-muted">vence {formatUtc(entitlement.data.expires_at)}</span>
+                      </span>
+                    ) : (
+                      "Sin suscripción"
+                    ),
+                  },
+                  {
+                    label: "Acceso Plus",
+                    value: (
+                      <span className="inline-flex flex-wrap items-center justify-end gap-2 sm:justify-start">
+                        <Badge tone={access.hasPlus ? "accent" : "neutral"}>{access.hasPlus ? "Sí" : "No"}</Badge>
+                        {access.giftedUntil ? <span className="text-small text-muted">Plus hasta {formatUtc(access.giftedUntil)}</span> : null}
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+            )}
 
-      <section className="mt-6" aria-labelledby="regalos">
-        <h2 id="regalos" className="text-body font-semibold text-ink">Regalos</h2>
-        {grants.error ? (
-          err("No se pudieron leer los regalos.")
-        ) : grantRows.length === 0 ? (
-          <p className="mt-2 text-body text-ink">Sin regalos.</p>
-        ) : (
-          <>
-            <ul className="mt-2 flex flex-col gap-2">
-              {activeGrants.map((g) => (
-                <li key={g.id} className="rounded-xl border border-line p-3 text-caption text-ink">
-                  Activo · hasta {formatUtc(g.expires_at)} · {g.reason}
-                  <form action={revokePlusGrant} className="mt-2 flex items-center gap-2">
-                    <input type="hidden" name="userId" value={id} />
-                    <input type="hidden" name="grantId" value={g.id} />
-                    <label className="flex items-center gap-1">
-                      <input type="checkbox" required /> Confirmo
-                    </label>
-                    <button type="submit" className="rounded-lg border border-line px-3 py-1">Revocar</button>
-                  </form>
-                </li>
-              ))}
-            </ul>
-            {pastGrants.length > 0 ? (
-              <ul className="mt-2 flex flex-col gap-2">
-                {pastGrants.map((g) => (
-                  <li key={g.id} className="rounded-xl border border-line p-3 text-caption text-ink">
-                    {g.revoked_at ? `Revocado ${formatUtc(g.revoked_at)}` : `Vencido ${formatUtc(g.expires_at)}`} · {g.reason}
+            <section aria-labelledby="regalos" className="mt-5">
+              <h3 id="regalos" className="section-label text-muted">Regalos</h3>
+              <div className="mt-2">
+                {grants.error ? (
+                  <Alert tone="error">No se pudieron leer los regalos.</Alert>
+                ) : grantRows.length === 0 ? (
+                  <p className="text-body text-muted">Sin regalos.</p>
+                ) : (
+                  <ul className="flex flex-col gap-2">
+                    {activeGrants.map((g) => (
+                      <li key={g.id} className="rounded-md border border-line p-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge tone="accent">Activo</Badge>
+                          <span className="text-small text-ink">hasta {formatUtc(g.expires_at)}</span>
+                        </div>
+                        <p className="mt-1.5 break-words text-body text-ink">{g.reason}</p>
+                        <form action={revokePlusGrant} className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                          <input type="hidden" name="userId" value={id} />
+                          <input type="hidden" name="grantId" value={g.id} />
+                          <Checkbox required label="Confirmo" className="sm:w-auto" />
+                          <button type="submit" className={btnSecondary}>
+                            Revocar
+                          </button>
+                        </form>
+                      </li>
+                    ))}
+                    {pastGrants.map((g) => (
+                      <li key={g.id} className="flex flex-wrap items-center gap-2 rounded-md bg-field px-3 py-2.5">
+                        <Badge tone="neutral">{g.revoked_at ? "Revocado" : "Vencido"}</Badge>
+                        <span className="text-small text-muted">{formatUtc(g.revoked_at ?? g.expires_at)}</span>
+                        <span className="min-w-0 basis-full break-words text-small text-ink sm:basis-auto">{g.reason}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </section>
+          </Panel>
+
+          <Panel title="Reportes" id="reportes">
+            {feedback.error ? (
+              <Alert tone="error">No se pudieron leer los reportes.</Alert>
+            ) : (feedback.data ?? []).length === 0 ? (
+              <Empty icon={<ChatCircleText size={22} />} title="Sin reportes." />
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {(feedback.data ?? []).map((f) => (
+                  <li key={f.id} className="rounded-md border border-line p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-small font-semibold text-ink">{FEEDBACK_KIND_LABEL[f.kind as FeedbackKind] ?? f.kind}</span>
+                      <Badge tone={feedbackStatusTone(f.status)}>{FEEDBACK_STATUS_LABEL[f.status as FeedbackStatus] ?? f.status}</Badge>
+                      <When iso={f.created_at} now={now} className="ml-auto text-small text-muted" />
+                    </div>
+                    <p className="mt-1.5 whitespace-pre-wrap break-words text-body text-ink">{f.body}</p>
                   </li>
                 ))}
               </ul>
-            ) : null}
-          </>
-        )}
-      </section>
+            )}
+          </Panel>
 
-      <section className="mt-6" aria-label="Acciones" data-slot="admin-actions">
-        <h2 className="text-body font-semibold text-ink">Acciones</h2>
-        {!lookupFailed && state !== "eliminada" ? (
-          <form action={grantPlus} className="mt-2 flex flex-wrap items-end gap-2 text-caption text-ink">
-            <input type="hidden" name="userId" value={id} />
-            <label className="flex flex-col gap-1">
-              Meses
-              <input type="number" name="months" min={1} max={36} step={1} defaultValue={1} required className="w-20 rounded-lg border border-line px-2 py-1" />
-            </label>
-            <label className="flex flex-col gap-1">
-              Motivo
-              <input type="text" name="reason" maxLength={120} required className="rounded-lg border border-line px-2 py-1" />
-            </label>
-            <button type="submit" className="rounded-lg border border-line px-3 py-1">Regalar Plus</button>
-          </form>
-        ) : null}
-        {!lookupFailed && state === "activa" && canSuspendTarget ? (
-          <form action={suspendUser} className="mt-3 flex flex-wrap items-end gap-2 text-caption text-ink">
-            <input type="hidden" name="userId" value={id} />
-            <label className="flex flex-col gap-1">
-              Motivo
-              <input type="text" name="reason" maxLength={200} required className="rounded-lg border border-line px-2 py-1" />
-            </label>
-            <label className="flex items-center gap-1">
-              <input type="checkbox" required /> Confirmo
-            </label>
-            <button type="submit" className="rounded-lg border border-line px-3 py-1">Suspender</button>
-          </form>
-        ) : null}
-        {!lookupFailed && state === "suspendida" ? (
-          <form action={unsuspendUser} className="mt-3">
-            <input type="hidden" name="userId" value={id} />
-            <button type="submit" className="rounded-lg border border-line px-3 py-1 text-caption text-ink">Reactivar</button>
-          </form>
-        ) : null}
-      </section>
+          <Panel title="Historial de acciones" id="historial">
+            {actions.error ? (
+              <Alert tone="error">No se pudo leer el historial.</Alert>
+            ) : (actions.data ?? []).length === 0 ? (
+              <Empty icon={<ClockCounterClockwise size={22} />} title="Sin acciones." />
+            ) : (
+              <ActionTimeline now={now} items={(actions.data ?? []).map((a) => ({ ...a, target: null }))} />
+            )}
+          </Panel>
+        </div>
 
-      <section className="mt-6" aria-labelledby="reportes">
-        <h2 id="reportes" className="text-body font-semibold text-ink">Reportes</h2>
-        {feedback.error ? (
-          err("No se pudieron leer los reportes.")
-        ) : (feedback.data ?? []).length === 0 ? (
-          <p className="mt-2 text-body text-ink">Sin reportes.</p>
-        ) : (
-          <ul className="mt-2 flex flex-col gap-2">
-            {(feedback.data ?? []).map((f) => (
-              <li key={f.id} className="rounded-xl border border-line p-3">
-                <p className="text-caption text-ink">
-                  {FEEDBACK_KIND_LABEL[f.kind as FeedbackKind] ?? f.kind} · {FEEDBACK_STATUS_LABEL[f.status as FeedbackStatus] ?? f.status} · {formatUtc(f.created_at)}
-                </p>
-                <p className="mt-1 whitespace-pre-wrap break-words text-body text-ink">{f.body}</p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        <section
+          aria-label="Acciones"
+          data-slot="admin-actions"
+          className="flex flex-col gap-5 rounded-lg border border-line bg-surface p-4 shadow-card sm:p-5 lg:sticky lg:top-6"
+        >
+          <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-ink">Acciones</h2>
+          {!canGrant && !canSuspendNow && !canUnsuspend ? (
+            <p className="text-body text-muted">No hay acciones disponibles para esta cuenta.</p>
+          ) : null}
 
-      <section className="mt-6" aria-labelledby="historial">
-        <h2 id="historial" className="text-body font-semibold text-ink">Historial de acciones</h2>
-        {actions.error ? (
-          err("No se pudo leer el historial.")
-        ) : (actions.data ?? []).length === 0 ? (
-          <p className="mt-2 text-body text-ink">Sin acciones.</p>
-        ) : (
-          <ul className="mt-2 flex flex-col gap-2">
-            {(actions.data ?? []).map((a) => (
-              <li key={a.id} className="text-caption text-ink">
-                {formatUtc(a.created_at)} · {ACTION_LABEL[a.action as AdminAction] ?? a.action}
-                {a.detail ? ` · ${a.detail}` : ""}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </main>
+          {canGrant ? (
+            <form action={grantPlus} className="flex flex-col gap-3">
+              <h3 className="flex items-center gap-2 text-body font-semibold text-ink">
+                <Gift size={18} weight="fill" aria-hidden className="text-accent" />
+                Regalar Plus
+              </h3>
+              <input type="hidden" name="userId" value={id} />
+              <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3">
+                <Input id="grant-months" label="Meses" type="number" name="months" min={1} max={36} step={1} defaultValue={1} required />
+                <Input id="grant-reason" label="Motivo" type="text" name="reason" maxLength={120} required />
+              </div>
+              <button type="submit" className={btnPrimary}>
+                Regalar Plus
+              </button>
+            </form>
+          ) : null}
+
+          {canUnsuspend ? (
+            <form action={unsuspendUser} className="flex flex-col gap-3 border-t border-line pt-5">
+              <input type="hidden" name="userId" value={id} />
+              <p className="text-small text-muted">La cuenta está suspendida. Al reactivarla, la persona puede volver a entrar.</p>
+              <button type="submit" className={btnSecondary}>
+                Reactivar
+              </button>
+            </form>
+          ) : null}
+
+          {canSuspendNow ? (
+            <form action={suspendUser} className="flex flex-col gap-3 rounded-md border border-alert/40 bg-alert-soft/50 p-4">
+              <h3 className="flex items-center gap-2 text-body font-semibold text-alert-text">
+                <Prohibit size={18} weight="bold" aria-hidden />
+                Suspender cuenta
+              </h3>
+              <p className="text-small text-ink">Bloquea el acceso y cierra sus sesiones. Puedes reactivarla después.</p>
+              <input type="hidden" name="userId" value={id} />
+              <Input id="suspend-reason" label="Motivo" type="text" name="reason" maxLength={200} required />
+              <Checkbox required label="Confirmo" />
+              <button type="submit" className={btnDanger}>
+                Suspender
+              </button>
+            </form>
+          ) : null}
+        </section>
+      </div>
+    </AdminShell>
   );
 }

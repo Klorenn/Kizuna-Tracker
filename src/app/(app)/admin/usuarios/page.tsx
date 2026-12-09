@@ -1,8 +1,9 @@
+import { CaretRight, MagnifyingGlass, UserCircleDashed, UsersThree } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
-import { AdminNav } from "@/components/admin/AdminNav";
-import { formatUtc } from "@/lib/admin/format";
+import { AdminShell, Alert, Badge, CapNote, Empty, Initial, When } from "@/components/admin/ui";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { ACCOUNT_STATE_LABEL, accountState, normalizeSearchQuery } from "@/lib/admin/users";
+import { accountStateTone, formatDay, initialOf } from "@/lib/admin/view";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -37,45 +38,68 @@ export default async function UsuariosPage({
     if (error) failed = true;
     else rows = data ?? [];
   }
+  const now = Date.now();
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-5 py-8">
-      <AdminNav current="usuarios" />
-      <h1 className="text-title text-ink">Usuarios</h1>
-      <form method="get" className="mt-4 flex gap-2">
-        <input
-          type="search"
-          name="q"
-          minLength={2}
-          maxLength={100}
-          defaultValue={q ?? rawQ ?? ""}
-          placeholder="Usuario, nombre o email"
-          aria-label="Buscar usuario"
-          className="min-w-0 flex-1 rounded-lg border border-line bg-transparent px-3 py-2 text-body text-ink"
-        />
-        <button type="submit" className="rounded-lg border border-line px-4 py-2 text-caption text-ink">Buscar</button>
+    <AdminShell current="usuarios" title="Usuarios" description="Busca una cuenta para ver su actividad, regalarle Plus o suspenderla.">
+      <form method="get" role="search" className="flex gap-2">
+        <div className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-md border border-outline-strong bg-surface px-3 transition-[border-color,box-shadow] duration-[120ms] focus-within:border-accent focus-within:shadow-[inset_0_0_0_1px_var(--color-accent)]">
+          <MagnifyingGlass size={20} aria-hidden className="shrink-0 text-muted" />
+          <input
+            type="search"
+            name="q"
+            minLength={2}
+            maxLength={100}
+            defaultValue={q ?? rawQ ?? ""}
+            placeholder="Usuario, nombre o email"
+            aria-label="Buscar usuario"
+            className="h-full min-w-0 flex-1 bg-transparent text-body text-ink caret-accent outline-none placeholder:text-muted"
+          />
+        </div>
+        <button
+          type="submit"
+          className="inline-flex h-12 shrink-0 items-center rounded-md bg-accent px-5 text-body font-medium text-on-accent transition-colors duration-[120ms] hover:bg-accent-hover"
+        >
+          Buscar
+        </button>
       </form>
-      {!q ? <p className="mt-4 text-body text-ink">Escribe al menos 2 caracteres.</p> : null}
-      {failed ? <p className="mt-4 text-body text-ink">No se pudo buscar usuarios.</p> : null}
-      {q && !failed && rows.length === 0 ? <p className="mt-4 text-body text-ink">Sin resultados.</p> : null}
-      <ul className="mt-4 flex flex-col gap-3">
-        {rows.map((u) => (
-          <li key={u.id}>
-            <Link href={`/admin/usuarios/${u.id}`} className="block rounded-xl border border-line p-3">
-              <p className="text-body text-ink">
-                <span className="font-semibold">@{u.username ?? "sin usuario"}</span>
-                {u.display_name ? ` · ${u.display_name}` : ""}
-              </p>
-              <p className="text-caption text-ink">{u.email ?? "—"}</p>
-              <p className="text-caption text-ink">
-                Alta {formatUtc(u.created_at)} · Último acceso {formatUtc(u.last_sign_in_at)} ·{" "}
-                {ACCOUNT_STATE_LABEL[accountState({ bannedUntil: u.banned_until, deletedAt: u.deleted_at })]}
-              </p>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {rows.length >= LIMIT ? <p className="mt-4 text-caption text-ink">Mostrando los primeros 50.</p> : null}
-    </main>
+
+      {!q ? <Empty icon={<UsersThree size={22} />} title="Escribe al menos 2 caracteres." hint="Busca por @usuario, nombre o email." /> : null}
+      {failed ? <Alert tone="error">No se pudo buscar usuarios.</Alert> : null}
+      {q && !failed && rows.length === 0 ? (
+        <Empty icon={<UserCircleDashed size={22} />} title="Sin resultados." hint="Prueba con otra parte del nombre o del email." />
+      ) : null}
+
+      {rows.length > 0 ? (
+        <ul className="grid gap-3 md:grid-cols-2" aria-label="Resultados">
+          {rows.map((u) => {
+            const state = accountState({ bannedUntil: u.banned_until, deletedAt: u.deleted_at });
+            return (
+              <li key={u.id}>
+                <Link
+                  href={`/admin/usuarios/${u.id}`}
+                  className="flex h-full items-center gap-3 rounded-lg border border-line bg-surface p-4 shadow-card transition-colors duration-[120ms] hover:border-outline-strong"
+                >
+                  <Initial letter={initialOf(u.username, u.display_name)} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="min-w-0 truncate text-body font-semibold text-ink">@{u.username ?? "sin usuario"}</p>
+                      <Badge tone={accountStateTone(state)}>{ACCOUNT_STATE_LABEL[state]}</Badge>
+                    </div>
+                    {u.display_name ? <p className="truncate text-small text-ink">{u.display_name}</p> : null}
+                    <p className="truncate text-small text-muted">{u.email ?? "—"}</p>
+                    <p className="mt-1 text-label text-muted">
+                      Alta {formatDay(u.created_at)}, último acceso <When iso={u.last_sign_in_at} now={now} />
+                    </p>
+                  </div>
+                  <CaretRight size={18} weight="light" aria-hidden className="shrink-0 text-muted" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      {rows.length >= LIMIT ? <CapNote>Mostrando los primeros 50.</CapNote> : null}
+    </AdminShell>
   );
 }
