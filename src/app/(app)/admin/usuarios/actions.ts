@@ -95,8 +95,9 @@ export async function suspendUser(fd: FormData): Promise<never> {
   // The ban stands even if closing sessions fails; log it either way and report the gap.
   const { error: sessionsError } = await admin.rpc('admin_revoke_sessions', { p_user: p.userId })
   const logged = await audit(admin, adminId, p.userId, 'suspend', p.reason)
-  if (!logged) done(p.userId, 'audit_failed', false)
+  // Open sessions are the more actionable gap, so they win over a failed audit.
   if (sessionsError) done(p.userId, 'sessions_failed', false)
+  if (!logged) done(p.userId, 'audit_failed', false)
   done(p.userId, 'suspended', true)
 }
 

@@ -3,6 +3,7 @@ import { AdminNav } from "@/components/admin/AdminNav";
 import { formatUtc } from "@/lib/admin/format";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { ACTION_LABEL, barPercent, parseAdminStats, type AdminAction } from "@/lib/admin/stats";
+import { ENTITLEMENT_STATUS_LABEL, type EntitlementStatus } from "@/lib/admin/subscriptions";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -91,7 +92,7 @@ export default async function AdminPage() {
         <ul className="mt-3 flex flex-col gap-1">
           {stats.subscriptions.map((s) => (
             <li key={`${s.plan}-${s.status}`} className="text-caption text-ink">
-              {s.plan} · {s.status}: {s.count}
+              {s.plan} · {ENTITLEMENT_STATUS_LABEL[s.status as EntitlementStatus] ?? s.status}: {s.count}
             </li>
           ))}
         </ul>
@@ -100,7 +101,7 @@ export default async function AdminPage() {
       ) : null}
 
       <h2 className="mt-8 text-body font-semibold text-ink">Acciones recientes</h2>
-      {actionsRes.error ? <p className="mt-3 text-body text-ink">No pudimos cargar las acciones.</p> : null}
+      {actionsRes.error ? <p className="mt-3 text-body text-ink">No se pudieron leer las acciones.</p> : null}
       {!actionsRes.error && actions.length === 0 ? <p className="mt-3 text-body text-ink">Sin acciones.</p> : null}
       <ul className="mt-3 flex flex-col gap-2">
         {actions.map((a) => (

@@ -5,6 +5,8 @@ import { requireAdmin } from "@/lib/admin/require-admin";
 import {
   ENTITLEMENT_STATUSES,
   ENTITLEMENT_STATUS_LABEL,
+  LIST_CAP,
+  hitCap,
   parseStatusFilter,
   withUsernames,
 } from "@/lib/admin/subscriptions";
@@ -12,8 +14,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Suscripciones", robots: { index: false, follow: false } };
-
-const MAX_ROWS = 500;
 
 export default async function SuscripcionesPage({
   searchParams,
@@ -28,8 +28,8 @@ export default async function SuscripcionesPage({
   let entQuery = admin
     .from("subscription_entitlements")
     .select("user_id, plan, status, expires_at, updated_at")
-    .order("expires_at")
-    .limit(MAX_ROWS);
+    .order("expires_at", { ascending: false })
+    .limit(LIST_CAP);
   if (status) entQuery = entQuery.eq("status", status);
 
   const [ents, grants] = await Promise.all([
@@ -39,8 +39,8 @@ export default async function SuscripcionesPage({
       .select("id, user_id, expires_at, reason")
       .is("revoked_at", null)
       .gt("expires_at", new Date().toISOString())
-      .order("expires_at")
-      .limit(MAX_ROWS),
+      .order("expires_at", { ascending: false })
+      .limit(LIST_CAP),
   ]);
 
   const entRows = ents.data ?? [];
@@ -91,6 +91,7 @@ export default async function SuscripcionesPage({
           </li>
         ))}
       </ul>
+      {hitCap(entRows) ? <p className="mt-2 text-caption text-ink">Mostrando las primeras {LIST_CAP}.</p> : null}
 
       <h2 className="mt-6 text-body font-semibold text-ink">Regalos activos</h2>
       {grants.error ? <p className="mt-2 text-body text-ink">No se pudieron leer los regalos.</p> : null}
@@ -104,6 +105,7 @@ export default async function SuscripcionesPage({
           </li>
         ))}
       </ul>
+      {hitCap(grantRows) ? <p className="mt-2 text-caption text-ink">Mostrando las primeras {LIST_CAP}.</p> : null}
     </main>
   );
 }

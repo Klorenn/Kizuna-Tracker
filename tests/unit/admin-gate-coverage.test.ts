@@ -11,7 +11,9 @@ function walk(dir: string): string[] {
   });
 }
 
-const files = walk(ROOT).filter((f) => /(^|\/)(page\.tsx|actions\.ts)$/.test(f));
+const all = walk(ROOT).filter((f) => /\.tsx?$/.test(f));
+const files = all.filter((f) => /(^|\/)(page\.tsx|actions\.ts|route\.ts)$/.test(f));
+const usingClient = all.filter((f) => readFileSync(f, "utf8").includes("createAdminClient("));
 
 const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
@@ -22,7 +24,7 @@ describe("admin gate coverage", () => {
   it.each(files)("%s calls await requireAdmin()", (file) => {
     expect(strip(readFileSync(file, "utf8"))).toContain("await requireAdmin()");
   });
-  it.each(files)("%s gates before creating the admin client", (file) => {
+  it.each(usingClient)("%s gates before creating the admin client", (file) => {
     const src = strip(readFileSync(file, "utf8"));
     const client = src.indexOf("createAdminClient(");
     if (client === -1) return;

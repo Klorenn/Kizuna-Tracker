@@ -203,6 +203,11 @@ describe('suspendUser', () => {
     await expect(suspendUser(suspendForm())).rejects.toThrow(to('error=sessions_failed'))
     expect(m.insert).toHaveBeenCalledTimes(1)
   })
+  it('sessions and audit both failing prefers sessions_failed', async () => {
+    m.rpc.mockResolvedValue({ error: { message: 'x' } })
+    m.insert.mockResolvedValue({ error: { message: 'y' } })
+    await expect(suspendUser(suspendForm())).rejects.toThrow(to('error=sessions_failed'))
+  })
 })
 
 describe('unsuspendUser', () => {

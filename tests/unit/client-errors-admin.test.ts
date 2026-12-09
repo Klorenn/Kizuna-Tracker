@@ -6,6 +6,11 @@ describe('isAdminUser', () => {
   it('matches an id in the comma list, trimming spaces', () => {
     expect(isAdminUser(id, ` x , ${id} `)).toBe(true)
   })
+  it('compares case-insensitively', () => {
+    expect(isAdminUser(id, ` X , ${id.toUpperCase()} `)).toBe(true)
+    expect(isAdminUser(id.toUpperCase(), id)).toBe(true)
+    expect(isAdminUser(id, ' , ')).toBe(false)
+  })
   it('is false for missing env, empty, missing user or a partial match', () => {
     expect(isAdminUser(id, undefined)).toBe(false)
     expect(isAdminUser(id, '')).toBe(false)

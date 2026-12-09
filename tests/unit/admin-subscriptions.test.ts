@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   ENTITLEMENT_STATUSES,
   ENTITLEMENT_STATUS_LABEL,
+  LIST_CAP,
+  hitCap,
   parseStatusFilter,
   withUsernames,
 } from "@/lib/admin/subscriptions";
@@ -31,5 +33,13 @@ describe("labels", () => {
   it("covers every status", () => {
     for (const s of ENTITLEMENT_STATUSES) expect(ENTITLEMENT_STATUS_LABEL[s]).toBeTruthy();
     expect(ENTITLEMENT_STATUS_LABEL.grace_period).toBe("Periodo de gracia");
+  });
+});
+
+describe("hitCap", () => {
+  it("caps lists at 200 and flags only full lists", () => {
+    expect(LIST_CAP).toBe(200);
+    expect(hitCap(new Array(200).fill(0))).toBe(true);
+    expect(hitCap(new Array(199).fill(0))).toBe(false);
   });
 });

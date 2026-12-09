@@ -1,11 +1,12 @@
 /** Owner-only gate: ADMIN_USER_IDS is a comma list of auth user ids, read from the environment of the server only. */
 export function isAdminUser(userId: string | null | undefined, allowlist: string | undefined): boolean {
   if (!userId || !allowlist) return false
+  const id = userId.toLowerCase()
   return allowlist
     .split(',')
-    .map((s) => s.trim())
+    .map((s) => s.trim().toLowerCase())
     .filter((s) => s !== '')
-    .includes(userId)
+    .includes(id)
 }
 
 export type ErrorRowView = {
