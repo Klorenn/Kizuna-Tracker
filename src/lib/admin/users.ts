@@ -49,3 +49,19 @@ export function detailOutcome(r: {
   }
   return !r.authUser && !r.profile ? "not_found" : "ok";
 }
+
+export const USERS_PAGE_SIZE = 25;
+const MAX_PAGE = 10_000;
+
+/** `?page=N` → integer 1..10000. Anything that is not plain digits falls back to 1. */
+export function parsePage(v: unknown): number {
+  const raw = Array.isArray(v) ? v[0] : v;
+  if (typeof raw !== "string" || !/^\d+$/.test(raw.trim())) return 1;
+  const n = Number(raw.trim());
+  if (!Number.isSafeInteger(n)) return MAX_PAGE;
+  return Math.min(Math.max(n, 1), MAX_PAGE);
+}
+
+export function pageCount(total: number, size: number): number {
+  return Math.max(1, Math.ceil(total / size));
+}

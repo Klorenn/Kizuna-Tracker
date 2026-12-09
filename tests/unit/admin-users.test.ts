@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNT_STATE_LABEL, accountState, detailOutcome, isUuid, normalizeSearchQuery } from "@/lib/admin/users";
+import { ACCOUNT_STATE_LABEL, accountState, detailOutcome, isUuid, normalizeSearchQuery, pageCount, parsePage } from "@/lib/admin/users";
 
 describe("isUuid", () => {
   it("accepts a uuid", () => expect(isUuid("33333333-3333-4333-8333-333333333333")).toBe(true));
@@ -50,4 +50,34 @@ describe("detailOutcome", () => {
     expect(detailOutcome({ authError: null, authUser: user, profileError: null, profile: null })).toBe("ok"));
   it("nothing anywhere, no errors -> not_found", () =>
     expect(detailOutcome({ authError: null, authUser: null, profileError: null, profile: null })).toBe("not_found"));
+});
+
+describe("parsePage", () => {
+  it("defaults to 1", () => {
+    expect(parsePage(undefined)).toBe(1);
+    expect(parsePage("")).toBe(1);
+    expect(parsePage(null)).toBe(1);
+  });
+  it("reads a positive integer", () => expect(parsePage("3")).toBe(3));
+  it("takes the first of repeated params", () => expect(parsePage(["4", "9"])).toBe(4));
+  it("rejects zero, negatives, decimals and junk", () => {
+    expect(parsePage("0")).toBe(1);
+    expect(parsePage("-2")).toBe(1);
+    expect(parsePage("2.5")).toBe(1);
+    expect(parsePage("2abc")).toBe(1);
+    expect(parsePage("1e3")).toBe(1);
+  });
+  it("caps absurd pages", () => {
+    expect(parsePage("10000")).toBe(10000);
+    expect(parsePage("10001")).toBe(10000);
+    expect(parsePage("99999999999999999999")).toBe(10000);
+  });
+});
+
+describe("pageCount", () => {
+  it("is at least 1", () => expect(pageCount(0, 25)).toBe(1));
+  it("rounds up", () => {
+    expect(pageCount(25, 25)).toBe(1);
+    expect(pageCount(26, 25)).toBe(2);
+  });
 });

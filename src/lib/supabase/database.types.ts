@@ -3291,6 +3291,20 @@ export type Database = {
         }
         Returns: string
       }
+      admin_list_users: {
+        Args: { p_limit: number; p_offset: number }
+        Returns: {
+          banned_until: string
+          created_at: string
+          deleted_at: string
+          display_name: string
+          email: string
+          id: string
+          last_sign_in_at: string
+          total: number
+          username: string
+        }[]
+      }
       admin_revoke_sessions: { Args: { p_user: string }; Returns: undefined }
       admin_search_users: {
         Args: { p_query: string }
