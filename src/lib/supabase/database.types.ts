@@ -849,6 +849,42 @@ export type Database = {
         }
         Relationships: []
       }
+      feedback: {
+        Row: {
+          body: string
+          client: string | null
+          created_at: string
+          id: string
+          kind: string
+          release: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          body: string
+          client?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          release?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          client?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          release?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       friend_labels: {
         Row: {
           friend_id: string
@@ -3693,8 +3729,8 @@ export type Database = {
         Args: { p_accept: boolean; p_invite_id: string }
         Returns: Json
       }
-      revoke_plus_grant: { Args: { p_id: string }; Returns: undefined }
       revoke_group_invites: { Args: { p_group_id: string }; Returns: number }
+      revoke_plus_grant: { Args: { p_id: string }; Returns: undefined }
       revoke_widget_token: { Args: { p_token_id: string }; Returns: boolean }
       save_reading_entry: {
         Args: {
@@ -3762,6 +3798,15 @@ export type Database = {
       set_trip_link: {
         Args: { p_id: string; p_link: string }
         Returns: undefined
+      }
+      submit_feedback: {
+        Args: {
+          p_body: string
+          p_client: string
+          p_kind: string
+          p_release: string
+        }
+        Returns: string
       }
       uncheck_item: { Args: { p_item_id: string }; Returns: undefined }
       undo_group_checkin_rejection: {

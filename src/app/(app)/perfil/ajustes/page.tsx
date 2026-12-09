@@ -1,4 +1,4 @@
-import { Archive, CaretLeft, FileText, GlobeSimple, LockSimple, Scales, ShieldCheck } from "@phosphor-icons/react/dist/ssr";
+import { Archive, CaretLeft, ChatCircleText, FileText, GlobeSimple, LockSimple, Scales, ShieldCheck } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -152,6 +152,15 @@ export default async function AjustesPage() {
 
       <ListSection id="ajustes-habitos" label="Hábitos">
         <ListRow href="/habitos/archivados" icon={<Archive size={20} weight="light" />} label="Hábitos archivados" chevron />
+      </ListSection>
+
+      <ListSection id="ajustes-ayuda" label="Ayuda">
+        <ListRow
+          href="/perfil/comentarios"
+          icon={<ChatCircleText size={20} weight="light" />}
+          label="Reportar un problema o sugerir algo"
+          chevron
+        />
       </ListSection>
 
       <ListSection id="ajustes-legal" label="Legal">
