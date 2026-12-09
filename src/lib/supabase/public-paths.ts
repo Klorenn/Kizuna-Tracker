@@ -5,7 +5,8 @@
 // /api/play/* authenticate themselves: subscription/verify with a Supabase bearer JWT, rtdn with the Pub/Sub OIDC token
 // (Pub/Sub push does not follow redirects, so a /login redirect would drop every notification).
 // /eliminar-cuenta is static; Google Play requires an account-deletion URL that works without a session.
-const PUBLIC_PREFIXES = ["/bienvenida", "/login", "/registro", "/recuperar", "/legal", "/invite", "/u", "/eliminar-cuenta", "/api/cron", "/api/health", "/api/client-errors", "/api/widget", "/api/m", "/api/play", "/auth/native-handoff", "/auth/recover", "/serwist"];
+// /beta is static: the shareable link to join the Play closed test, opened by people who have no account yet.
+const PUBLIC_PREFIXES = ["/bienvenida", "/login", "/registro", "/recuperar", "/legal", "/invite", "/u", "/eliminar-cuenta", "/beta", "/api/cron", "/api/health", "/api/client-errors", "/api/widget", "/api/m", "/api/play", "/auth/native-handoff", "/auth/recover", "/serwist"];
 
 /**
  * The one public page under a new prefix: a group invitation, "/g/" and 8 characters of the code
