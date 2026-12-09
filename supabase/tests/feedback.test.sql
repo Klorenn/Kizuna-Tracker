@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(14);
 
 insert into auth.users (id) values
   ('fb000000-0000-0000-0000-000000000001'),
@@ -29,6 +29,11 @@ select throws_ok($$ select public.submit_feedback('bug', '   short   ', null, nu
 select throws_ok($$ select public.submit_feedback('spam', 'a perfectly long body', null, null) $$,
   '23514', null, 'an unknown kind is rejected');
 
+select throws_ok($$ select public.submit_feedback('bug', 'a perfectly long body', 'ios', null) $$,
+  '23514', null, 'an unknown client is rejected');
+select throws_ok($$ select public.submit_feedback('bug', 'a perfectly long body', null, repeat('x', 41)) $$,
+  '23514', null, 'a release longer than 40 chars is rejected');
+
 select lives_ok($$ select public.submit_feedback('idea', 'feedback number ' || g, 'browser', null) from generate_series(2, 10) g $$,
   'a user can submit up to 10 feedback items per day');
 select throws_ok($$ select public.submit_feedback('idea', 'one feedback too many', null, null) $$,
@@ -38,5 +43,10 @@ select set_config('request.jwt.claims', '{"sub":"fb000000-0000-0000-0000-0000000
 select is((select count(*)::int from public.feedback), 0, 'a user cannot see anyone else''s feedback');
 
 reset role;
+select set_config('request.jwt.claims', '', true);
+select set_config('request.jwt.claim.sub', '', true);
+select throws_ok($$ select public.submit_feedback('bug', 'a perfectly long body', null, null) $$,
+  null, 'not_authenticated', 'submitting without a signed-in user is rejected');
+
 select * from finish();
 rollback;

@@ -33,6 +33,7 @@ begin
   if v_user is null then
     raise exception 'not_authenticated';
   end if;
+  perform pg_advisory_xact_lock(hashtext(v_user::text));
   if (select count(*) from public.feedback f
         where f.user_id = v_user and f.created_at > now() - interval '24 hours') >= 10 then
     raise exception 'feedback_rate_limited';
