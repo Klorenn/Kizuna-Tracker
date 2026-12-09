@@ -5,10 +5,10 @@ const expo = config({ config: {} } as never);
 describe("app.config", () => {
   it("keeps the TWA identity so the APK installs as an update over it", () => {
     expect(expo.android?.package).toBe("com.kizunatracker.app");
-    // 1.1.0 / versionCode 4 is already published: bump by patch only
-    // native-release.sh bumps these on every release; only the invariants are pinned here
+    // 1.1.0 / versionCode 4 is already published; Play releases must increase the version code.
     expect(expo.android?.versionCode).toBeGreaterThanOrEqual(5);
-    expect(expo.version).toMatch(/^1\.1\.\d+$/);
+    expect(expo.android?.versionCode).toBe(10);
+    expect(expo.version).toBe("1.1.4");
   });
   it("registers the kizuna:// scheme and a VIEW intent filter for it, with no https filter", () => {
     expect(expo.scheme).toBe("kizuna");
@@ -19,6 +19,12 @@ describe("app.config", () => {
     expect(filters[0].data).toEqual([{ scheme: "kizuna", host: "app" }]);
     expect(JSON.stringify(filters)).not.toContain("https");
     expect(JSON.stringify(filters)).not.toContain("autoVerify");
+  });
+  it("declares location permissions for the gym check-in", () => {
+    expect(expo.android?.permissions).toEqual([
+      "android.permission.ACCESS_COARSE_LOCATION",
+      "android.permission.ACCESS_FINE_LOCATION",
+    ]);
   });
   it("registers the expo-notifications plugin with the monochrome small icon", () => {
     const entry = (expo.plugins as unknown[]).find((p) => Array.isArray(p) && p[0] === "expo-notifications") as [string, Record<string, unknown>] | undefined;

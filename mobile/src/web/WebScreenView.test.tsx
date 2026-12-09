@@ -23,6 +23,7 @@ describe("WebScreenView", () => {
     expect(props().originWhitelist).toEqual(["*"]);
     expect(props().applicationNameForUserAgent).toBe("KizunaNative/1");
     expect(props().setSupportMultipleWindows).toBe(false);
+    expect(props().geolocationEnabled).toBe(true);
     expect(props().allowFileAccess).toBe(false);
     expect(props().mixedContentMode).toBe("never");
     // nothing is injected up front; without a back handler there is no message channel at all

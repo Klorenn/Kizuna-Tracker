@@ -13,7 +13,7 @@ let mockView: Record<string, any> = {};
 let mockHandoff: unknown = { ok: true, url: "https://kizuna.example/auth/native-handoff?token_hash=a&next=%2F" };
 
 jest.mock("expo-router", () => ({ useRouter: () => ({ replace: mockReplace, back: mockRouterBack, canGoBack: () => mockCanRouterBack }) }));
-jest.mock("expo-constants", () => ({ __esModule: true, default: { expoConfig: { version: "1.2.0" } } }));
+jest.mock("expo-constants", () => ({ __esModule: true, default: { expoConfig: { version: "1.1.4" } } }));
 jest.mock("../auth/use-logout", () => ({ useLogout: () => mockLogout }));
 jest.mock("../auth/session", () => ({ useSession: () => ({ session: { user: { id: "u1" } } }) }));
 jest.mock("../lib/env", () => ({ env: () => ({ apiUrl: "https://kizuna.example" }) }));

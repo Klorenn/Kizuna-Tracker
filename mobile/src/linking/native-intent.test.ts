@@ -13,6 +13,9 @@ describe("redirectSystemPath", () => {
     expect(r("kizuna://app/")).toBe("/");
     expect(r("kizuna://app")).toBe("/");
   });
+  it("opens the native Google Play paywall directly", () => {
+    expect(r("kizuna://app/premium")).toBe("/premium");
+  });
   it("an unsafe path after the host goes home", () => {
     expect(r("kizuna://app/a/../b")).toBe("/");
   });

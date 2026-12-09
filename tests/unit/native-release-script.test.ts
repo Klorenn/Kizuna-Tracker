@@ -13,7 +13,7 @@ describe("native-release.sh guards (all abort before any side effect)", () => {
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(/semver/);
   });
-  it("rejects a minor jump (patch bumps only)", () => expect(run("1.2.0").stderr).toMatch(/patch bumps only/));
+  it("rejects a minor jump (patch bumps only)", () => expect(run("1.3.0").stderr).toMatch(/patch bumps only/));
   it("rejects a version below 1.1.1", () => expect(run("1.0.9").stderr).toMatch(/>= 1\.1\.1/));
   it("rejects unknown options and two versions", () => {
     expect(run("--nope", "1.1.2").stderr).toMatch(/unknown option/);

@@ -92,6 +92,7 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
         applicationNameForUserAgent={userAgentName}
         javaScriptEnabled
         domStorageEnabled
+        geolocationEnabled
         setSupportMultipleWindows={false}
         allowFileAccess={false}
         allowFileAccessFromFileURLs={false}

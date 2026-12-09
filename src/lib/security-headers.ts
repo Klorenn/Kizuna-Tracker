@@ -4,6 +4,6 @@ export const SECURITY_HEADERS: { key: string; value: string }[] = [
   { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  // camera stays on for the live photo check-in (getUserMedia); the rest is unused by the app
-  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=(), usb=()" },
+  // Camera is used for proof photos; location is requested only when a user verifies a gym visit.
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(self), payment=(), usb=()" },
 ];

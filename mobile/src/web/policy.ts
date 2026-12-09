@@ -61,7 +61,9 @@ export function decideNavigation(url: string, origin: string): NavDecision {
     case "kizuna": {
       if (p.host === "widget") return pairingLink(p);
       if (p.scheme === "kizuna" && p.host === "app") {
-        const href = mapWebPath(safeInternalPath(`${p.path || "/"}${p.query ? `?${p.query}` : ""}`));
+        const path = safeInternalPath(`${p.path || "/"}${p.query ? `?${p.query}` : ""}`);
+        if (path === "/premium") return { action: "native", href: "/premium" };
+        const href = mapWebPath(path);
         return href ? { action: "native", href } : { action: "block" };
       }
       return { action: "block" };

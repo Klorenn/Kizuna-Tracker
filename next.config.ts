@@ -7,6 +7,9 @@ import { SECURITY_HEADERS } from "./src/lib/security-headers";
 const PUBLIC_ART_CACHE = "public, max-age=604800, stale-while-revalidate=2592000";
 
 const nextConfig: NextConfig = {
+  // Keep Turbopack scoped to this app; a parent package-lock.json otherwise makes it
+  // treat the monorepo path as part of the project and can corrupt concurrent builds.
+  turbopack: { root: process.cwd() },
   experimental: {
     optimizePackageImports: ["@phosphor-icons/react"],
     // Client Router Cache: revisiting a tab within 30 s reuses the loaded RSC payload (instant, no ~150-200 ms round trip to

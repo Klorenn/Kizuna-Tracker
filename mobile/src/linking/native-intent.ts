@@ -12,5 +12,6 @@ export function redirectSystemPath({ path }: { path: string; initial: boolean })
   const match = APP_HOST.exec(path);
   if (!match) return path;
   const rest = match[1] ?? "/";
+  if (rest.split("?")[0] === "/premium") return "/premium";
   return rest === "/" ? "/" : (mapWebPath(rest) ?? "/");
 }

@@ -36,6 +36,9 @@ describe("decideNavigation", () => {
     expect(decideNavigation("kizuna://app/retos/9", O)).toEqual({ action: "native", href: "/?path=%2Fretos%2F9&n=3" });
     expect(decideNavigation("kizuna://app/a/../b", O)).toEqual({ action: "block" });
   });
+  it("routes the Plus link to the native Google Play paywall", () => {
+    expect(decideNavigation("kizuna://app/premium", O)).toEqual({ action: "native", href: "/premium" });
+  });
 });
 
 describe("web session signals", () => {

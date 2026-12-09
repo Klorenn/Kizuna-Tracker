@@ -28,7 +28,7 @@ describe("Android feel and freeze resistance", () => {
     await render(<WebScreenView {...base} state={ready} />);
     expect(props()).toMatchObject({
       androidLayerType: "hardware", cacheEnabled: true, cacheMode: "LOAD_DEFAULT", overScrollMode: "never", nestedScrollEnabled: true,
-      textZoom: 100, setBuiltInZoomControls: false, setDisplayZoomControls: false,
+      textZoom: 100, setBuiltInZoomControls: false, setDisplayZoomControls: false, geolocationEnabled: true,
     });
     // its own spinner overlay would sit over the page and swallow touches
     expect(props().startInLoadingState).toBeFalsy();

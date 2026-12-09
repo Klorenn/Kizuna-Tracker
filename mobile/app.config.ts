@@ -19,7 +19,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: IS_DEV ? "Kizuna Dev" : "Kizuna",
   slug: "kizuna",
-  version: "1.1.3",
+  version: "1.1.4",
   scheme: SCHEME,
   orientation: "portrait",
   icon: "./assets/icon.png",
@@ -29,7 +29,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   updates: { url: process.env.EAS_UPDATES_URL ?? `https://u.expo.dev/${EAS_PROJECT_ID}` },
   android: {
     package: IS_DEV ? "com.kizunatracker.app.dev" : "com.kizunatracker.app",
-    versionCode: 9,
+    versionCode: 10,
+    permissions: ["android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"],
     adaptiveIcon: {
       backgroundColor: "#FAFAFA",
       foregroundImage: "./assets/android-icon-foreground.png",
@@ -49,6 +50,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "./plugins/with-kizuna-widget",
     // the camera only (proof photos): no gallery, no microphone
     ["expo-image-picker", { cameraPermission: "Kizuna usa la cámara para tus fotos de prueba.", photosPermission: false, microphonePermission: false }],
+    "expo-iap",
+    "expo-sharing",
   ],
   extra: { eas: { projectId: process.env.EAS_PROJECT_ID ?? EAS_PROJECT_ID } },
 });

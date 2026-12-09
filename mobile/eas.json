@@ -28,6 +28,12 @@
       "channel": "production",
       "credentialsSource": "local",
       "android": { "buildType": "apk" }
+    },
+    "play-store": {
+      "extends": "base",
+      "channel": "production",
+      "credentialsSource": "local",
+      "android": { "buildType": "app-bundle" }
     }
   }
 }
