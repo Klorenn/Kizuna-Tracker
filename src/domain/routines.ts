@@ -1,0 +1,48 @@
+import { MAX_EXERCISES } from './logs'
+
+// Workout routines: named, ordered lists of exercises. Pure, no I/O.
+
+export const MAX_ROUTINES = 10
+export const ROUTINE_NAME_MAX = 40
+
+export type Routine = { id: string; name: string; exerciseIds: string[] }
+
+export function validateRoutine(
+  name: string,
+  exerciseIds: string[],
+): { ok: true; name: string } | { ok: false; error: string } {
+  const trimmed = name.trim()
+  if (trimmed.length === 0) return { ok: false, error: 'Ponle un nombre a la rutina.' }
+  if (trimmed.length > ROUTINE_NAME_MAX) {
+    return { ok: false, error: `El nombre puede tener hasta ${ROUTINE_NAME_MAX} caracteres.` }
+  }
+  if (exerciseIds.length === 0) return { ok: false, error: 'Agrega al menos un ejercicio.' }
+  if (exerciseIds.length > MAX_EXERCISES) {
+    return { ok: false, error: `Una rutina puede tener hasta ${MAX_EXERCISES} ejercicios.` }
+  }
+  if (new Set(exerciseIds).size !== exerciseIds.length) {
+    return { ok: false, error: 'Ese ejercicio ya está en la rutina.' }
+  }
+  return { ok: true, name: trimmed }
+}
+
+export function routinesFromRows(
+  rows: { id: string; name: string; workout_routine_exercises: { exercise_id: string; position: number }[] }[],
+): Routine[] {
+  return rows
+    .map((r) => ({
+      id: r.id,
+      name: r.name,
+      exerciseIds: [...r.workout_routine_exercises].sort((a, b) => a.position - b.position).map((e) => e.exercise_id),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'es'))
+}
+
+/** Moves the item one slot up (-1) or down (1). Returns a copy; a no-op at the edges. */
+export function moveItem<T>(list: readonly T[], index: number, dir: -1 | 1): T[] {
+  const out = [...list]
+  const to = index + dir
+  if (index < 0 || index >= out.length || to < 0 || to >= out.length) return out
+  ;[out[index], out[to]] = [out[to], out[index]]
+  return out
+}

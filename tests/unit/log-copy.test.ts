@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { READING_ERRORS, READING_GENERIC, READING_LOST, checkReadingPages, readingMessageFor } from "@/lib/reading-copy";
 import { CARDIO_ERRORS, CARDIO_GENERIC, CARDIO_INVALID, CARDIO_OUTING_LOST, checkCardio, cardioMessageFor } from "@/lib/cardio-copy";
 import { MOVIE_NEEDS, WATCH_ERRORS, WATCH_GENERIC, WATCH_LOST, checkWatchShape, watchMessageFor } from "@/lib/watch-copy";
-import { WORKOUT_DUPLICATE, WORKOUT_ERRORS, WORKOUT_GENERIC, validateExerciseName, workoutMessageFor } from "@/lib/workout-copy";
+import { WORKOUT_DUPLICATE, WORKOUT_ERRORS, WORKOUT_GENERIC, validateExerciseName, workoutMessageFor, routineMessageFor, ROUTINE_ERRORS } from "@/lib/workout-copy";
 
 describe("reading copy", () => {
   it("maps codes, with a fallback", () => {
@@ -69,5 +69,21 @@ describe("workout copy", () => {
     expect(validateExerciseName("  Sentadilla ")).toEqual({ ok: true, name: "Sentadilla" });
     expect(validateExerciseName("  ")).toEqual({ ok: false, error: "Ponle un nombre al ejercicio." });
     expect(validateExerciseName("x".repeat(61))).toEqual({ ok: false, error: "El nombre puede tener hasta 60 caracteres." });
+  });
+});
+
+describe("routine copy", () => {
+  it("maps routine codes, with a generic fallback", () => {
+    expect(routineMessageFor({ message: "ERROR: routine_limit" })).toBe("Puedes tener hasta 10 rutinas. Borra alguna para crear otra.");
+    expect(routineMessageFor({ message: "routine_name_taken" })).toBe("Ya tienes una rutina con ese nombre.");
+    expect(routineMessageFor({ code: "23505" })).toBe("Ya tienes una rutina con ese nombre.");
+    expect(routineMessageFor({ message: "routine_not_found" })).toBe("No encontramos esa rutina.");
+    expect(routineMessageFor({ message: "exercise_not_found" })).toBe("No encontramos ese ejercicio.");
+    expect(routineMessageFor({ code: "23514", message: "check constraint" })).toBe("No pudimos guardar la rutina. Inténtalo de nuevo.");
+    expect(routineMessageFor(null)).toBe("No pudimos guardar la rutina. Inténtalo de nuevo.");
+    for (const k of Object.keys(ROUTINE_ERRORS)) expect(ROUTINE_ERRORS[k]).toBeTruthy();
+  });
+  it("lets save_workout report a missing routine", () => {
+    expect(workoutMessageFor({ message: "routine_not_found" })).toBe("No encontramos esa rutina.");
   });
 });

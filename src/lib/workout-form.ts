@@ -1,4 +1,5 @@
-import { parseKg, type DayType, type WorkoutDraft } from '@/domain/logs'
+import { MAX_SETS_PER_EXERCISE, parseKg, type DayType, type WorkoutDraft } from '@/domain/logs'
+import type { LocalDate } from '@/domain/types'
 
 // Form-side state of the workout logger: inputs are strings (so "42," is a valid half-typed
 // value); they become numbers only when saving. No I/O.
@@ -67,4 +68,26 @@ export function exercisesFromRows(
     group.sets.push({ reps: r.reps, kg: Number(r.weight_kg) })
   }
   return out
+}
+
+/**
+ * Starts a workout from a routine: each active exercise, in routine order, gets the sets of its
+ * latest session (newest date first), or one empty set when it has no history. Inactive (archived)
+ * exercises are skipped.
+ */
+export function prefillFromRoutine(
+  exerciseIds: string[],
+  history: ({ date: LocalDate } & WorkoutDraft)[],
+  activeIds: ReadonlySet<string>,
+): ExerciseFields[] {
+  const newestFirst = [...history].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+  return exerciseIds
+    .filter((id) => activeIds.has(id))
+    .map((exerciseId) => {
+      const last = newestFirst.flatMap((s) => s.exercises).find((e) => e.exerciseId === exerciseId)
+      const sets = last
+        ? last.sets.slice(0, MAX_SETS_PER_EXERCISE).map((s) => ({ reps: String(s.reps), kg: kgField(s.kg) }))
+        : [nextSet([])]
+      return { exerciseId, sets }
+    })
 }

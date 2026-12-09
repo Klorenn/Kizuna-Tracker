@@ -5,6 +5,7 @@ import {
   fieldsFromDraft,
   kgField,
   nextSet,
+  prefillFromRoutine,
 } from '@/lib/workout-form'
 
 describe('nextSet', () => {
@@ -88,5 +89,34 @@ describe('exercisesFromRows', () => {
       { exerciseId: 'a', sets: [{ reps: 5, kg: 80 }, { reps: 5, kg: 82.5 }] },
       { exerciseId: 'b', sets: [{ reps: 10, kg: 120 }] },
     ])
+  })
+})
+
+describe('prefillFromRoutine', () => {
+  const history = [
+    { date: '2026-12-01', dayTypes: [], exercises: [{ exerciseId: 'sq', sets: [{ reps: 5, kg: 80 }] }] },
+    {
+      date: '2026-12-05',
+      dayTypes: [],
+      exercises: [{ exerciseId: 'sq', sets: [{ reps: 5, kg: 85 }, { reps: 3, kg: 90 }] }],
+    },
+    { date: '2026-12-03', dayTypes: [], exercises: [{ exerciseId: 'bp', sets: [{ reps: 8, kg: 42.5 }] }] },
+  ] as Parameters<typeof prefillFromRoutine>[1]
+
+  it('uses the latest session per exercise and an empty set for new ones', () => {
+    expect(prefillFromRoutine(['sq', 'bp', 'new'], history, new Set(['sq', 'bp', 'new']))).toEqual([
+      { exerciseId: 'sq', sets: [{ reps: '5', kg: '85' }, { reps: '3', kg: '90' }] },
+      { exerciseId: 'bp', sets: [{ reps: '8', kg: '42,5' }] },
+      { exerciseId: 'new', sets: [{ reps: '', kg: '' }] },
+    ])
+  })
+  it('skips inactive exercises keeping the order', () => {
+    const out = prefillFromRoutine(['sq', 'bp', 'new'], history, new Set(['sq', 'new']))
+    expect(out.map((e) => e.exerciseId)).toEqual(['sq', 'new'])
+  })
+  it('caps the sets per exercise', () => {
+    const sets = Array.from({ length: 12 }, () => ({ reps: 5, kg: 50 }))
+    const h = [{ date: '2026-12-05', dayTypes: [], exercises: [{ exerciseId: 'sq', sets }] }] as typeof history
+    expect(prefillFromRoutine(['sq'], h, new Set(['sq']))[0].sets).toHaveLength(10)
   })
 })

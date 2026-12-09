@@ -20,6 +20,7 @@ export const WORKOUT_ERRORS: Record<string, string> = {
   invalid_venue: "Elige Casa o Gym.",
   exercise_name_catalog: "Ese ejercicio ya está en el catálogo.",
   exercise_limit: "Puedes tener hasta 100 ejercicios propios. Archiva alguno para crear otro.",
+  routine_not_found: "No encontramos esa rutina.",
   not_authenticated: WORKOUT_NOT_AUTHENTICATED,
 };
 
@@ -40,4 +41,26 @@ export function validateExerciseName(raw: string): { ok: true; name: string } | 
     return { ok: false, error: `El nombre puede tener hasta ${MAX_EXERCISE_NAME} caracteres.` };
   }
   return { ok: true, name };
+}
+
+export const ROUTINE_GENERIC = "No pudimos guardar la rutina. Inténtalo de nuevo.";
+const ROUTINE_NAME_TAKEN = "Ya tienes una rutina con ese nombre.";
+
+export const ROUTINE_ERRORS: Record<string, string> = {
+  routine_limit: "Puedes tener hasta 10 rutinas. Borra alguna para crear otra.",
+  routine_name_taken: ROUTINE_NAME_TAKEN,
+  routine_empty: "Agrega al menos un ejercicio.",
+  routine_duplicate_exercise: "Ese ejercicio ya está en la rutina.",
+  routine_not_found: "No encontramos esa rutina.",
+  exercise_not_found: EXERCISE_NOT_FOUND,
+  too_many_exercises: "Una rutina puede tener hasta 20 ejercicios.",
+  not_authenticated: WORKOUT_NOT_AUTHENTICATED,
+};
+
+export function routineMessageFor(error: DbError): string {
+  if (error?.code === "23505") return ROUTINE_NAME_TAKEN;
+  const raw = error?.message;
+  if (!raw) return ROUTINE_GENERIC;
+  const key = Object.keys(ROUTINE_ERRORS).find((k) => raw.includes(k));
+  return key ? ROUTINE_ERRORS[key] : ROUTINE_GENERIC;
 }
