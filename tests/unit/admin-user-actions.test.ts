@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const ADMIN = '11111111-1111-4111-8111-111111111111'
+const ADMIN = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const OTHER = '22222222-2222-4222-8222-222222222222'
-const ID = '33333333-3333-4333-8333-333333333333'
+const ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 const GRANT = '55555555-5555-4555-8555-555555555555'
 
 const m = vi.hoisted(() => ({
@@ -133,6 +133,11 @@ describe('grantPlus', () => {
 })
 
 describe('revokePlusGrant', () => {
+  it('canonicalizes uppercase ids', async () => {
+    const fd = form({ userId: ID.toUpperCase(), grantId: GRANT.toUpperCase() })
+    await expect(revokePlusGrant(fd)).rejects.toThrow(to('ok=revoked'))
+    expect(m.rpc).toHaveBeenCalledWith('revoke_plus_grant', { p_id: GRANT })
+  })
   it('revokes and audits', async () => {
     await expect(revokePlusGrant(revokeForm())).rejects.toThrow(to('ok=revoked'))
     expect(m.rpc).toHaveBeenCalledWith('revoke_plus_grant', { p_id: GRANT })
@@ -158,6 +163,15 @@ describe('revokePlusGrant', () => {
 describe('suspendUser', () => {
   it('blocks self', async () => {
     await expect(suspendUser(suspendForm(ADMIN))).rejects.toThrow(`NEXT_REDIRECT:/admin/usuarios/${ADMIN}?error=self`)
+    expect(m.updateUserById).not.toHaveBeenCalled()
+  })
+  it('blocks self given an uppercased id', async () => {
+    await expect(suspendUser(suspendForm(ADMIN.toUpperCase()))).rejects.toThrow(`NEXT_REDIRECT:/admin/usuarios/${ADMIN}?error=self`)
+    expect(m.updateUserById).not.toHaveBeenCalled()
+  })
+  it('blocks an admin listed in uppercase in the allowlist', async () => {
+    process.env.ADMIN_USER_IDS = `${ADMIN},${ID.toUpperCase()}`
+    await expect(suspendUser(suspendForm(ID.toUpperCase()))).rejects.toThrow(to('error=target_admin'))
     expect(m.updateUserById).not.toHaveBeenCalled()
   })
   it('blocks other admins', async () => {
@@ -186,7 +200,7 @@ describe('suspendUser', () => {
   })
   it('session revoke failure still audits and reports failed', async () => {
     m.rpc.mockResolvedValue({ error: { message: 'x' } })
-    await expect(suspendUser(suspendForm())).rejects.toThrow(to('error=failed'))
+    await expect(suspendUser(suspendForm())).rejects.toThrow(to('error=sessions_failed'))
     expect(m.insert).toHaveBeenCalledTimes(1)
   })
 })
@@ -195,6 +209,11 @@ describe('unsuspendUser', () => {
   it('blocks deleted without a GoTrue call', async () => {
     m.profile.mockResolvedValue({ data: { username: 'pau', deleted_at: 'x' }, error: null })
     await expect(unsuspendUser(unsuspendForm())).rejects.toThrow(to('error=deleted'))
+    expect(m.updateUserById).not.toHaveBeenCalled()
+  })
+  it('profile read error fails closed with no GoTrue call', async () => {
+    m.profile.mockResolvedValue({ data: null, error: { message: 'x' } })
+    await expect(unsuspendUser(unsuspendForm())).rejects.toThrow(to('error=failed'))
     expect(m.updateUserById).not.toHaveBeenCalled()
   })
   it('unbans and audits', async () => {

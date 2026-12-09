@@ -2,9 +2,8 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { canSuspend, parseGrant, parseSuspend, type AdminCode } from '@/lib/admin/actions'
+import { canSuspend, parseGrant, parseId, parseSuspend, type AdminCode } from '@/lib/admin/actions'
 import { requireAdmin } from '@/lib/admin/require-admin'
-import { isUuid } from '@/lib/admin/users'
 import { createAdminClient } from '@/lib/supabase/admin'
 
 type Admin = ReturnType<typeof createAdminClient>
@@ -33,8 +32,8 @@ export async function grantPlus(fd: FormData): Promise<never> {
   const { userId: adminId } = await requireAdmin()
   const p = parseGrant(fd)
   if (!p.ok) {
-    const id = fd.get('userId')
-    if (isUuid(id)) done(id, 'invalid', false)
+    const id = parseId(fd, 'userId')
+    if (id) done(id, 'invalid', false)
     bad()
   }
 
@@ -52,10 +51,10 @@ export async function grantPlus(fd: FormData): Promise<never> {
 
 export async function revokePlusGrant(fd: FormData): Promise<never> {
   const { userId: adminId } = await requireAdmin()
-  const userId = fd.get('userId')
-  const grantId = fd.get('grantId')
-  if (!isUuid(userId)) bad()
-  if (!isUuid(grantId)) done(userId, 'invalid', false)
+  const userId = parseId(fd, 'userId')
+  const grantId = parseId(fd, 'grantId')
+  if (!userId) bad()
+  if (!grantId) done(userId, 'invalid', false)
 
   const admin = createAdminClient()
   const { data: grant, error } = await admin
@@ -78,8 +77,8 @@ export async function suspendUser(fd: FormData): Promise<never> {
   const { userId: adminId } = await requireAdmin()
   const p = parseSuspend(fd)
   if (!p.ok) {
-    const id = fd.get('userId')
-    if (isUuid(id)) done(id, 'invalid', false)
+    const id = parseId(fd, 'userId')
+    if (id) done(id, 'invalid', false)
     bad()
   }
   const guard = canSuspend(adminId, p.userId, process.env.ADMIN_USER_IDS)
@@ -96,15 +95,15 @@ export async function suspendUser(fd: FormData): Promise<never> {
   // The ban stands even if closing sessions fails; log it either way and report the gap.
   const { error: sessionsError } = await admin.rpc('admin_revoke_sessions', { p_user: p.userId })
   const logged = await audit(admin, adminId, p.userId, 'suspend', p.reason)
-  if (sessionsError) done(p.userId, 'failed', false)
   if (!logged) done(p.userId, 'audit_failed', false)
+  if (sessionsError) done(p.userId, 'sessions_failed', false)
   done(p.userId, 'suspended', true)
 }
 
 export async function unsuspendUser(fd: FormData): Promise<never> {
   const { userId: adminId } = await requireAdmin()
-  const userId = fd.get('userId')
-  if (!isUuid(userId)) bad()
+  const userId = parseId(fd, 'userId')
+  if (!userId) bad()
 
   const admin = createAdminClient()
   const { profile, error } = await readProfile(admin, userId)

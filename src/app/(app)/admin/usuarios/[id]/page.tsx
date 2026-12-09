@@ -149,7 +149,7 @@ export default async function UsuarioPage({
 
       <section className="mt-6" aria-label="Acciones" data-slot="admin-actions">
         <h2 className="text-body font-semibold text-ink">Acciones</h2>
-        {state !== "eliminada" ? (
+        {!lookupFailed && state !== "eliminada" ? (
           <form action={grantPlus} className="mt-2 flex flex-wrap items-end gap-2 text-caption text-ink">
             <input type="hidden" name="userId" value={id} />
             <label className="flex flex-col gap-1">
@@ -163,7 +163,7 @@ export default async function UsuarioPage({
             <button type="submit" className="rounded-lg border border-line px-3 py-1">Regalar Plus</button>
           </form>
         ) : null}
-        {state === "activa" && canSuspendTarget ? (
+        {!lookupFailed && state === "activa" && canSuspendTarget ? (
           <form action={suspendUser} className="mt-3 flex flex-wrap items-end gap-2 text-caption text-ink">
             <input type="hidden" name="userId" value={id} />
             <label className="flex flex-col gap-1">
@@ -176,7 +176,7 @@ export default async function UsuarioPage({
             <button type="submit" className="rounded-lg border border-line px-3 py-1">Suspender</button>
           </form>
         ) : null}
-        {state === "suspendida" ? (
+        {!lookupFailed && state === "suspendida" ? (
           <form action={unsuspendUser} className="mt-3">
             <input type="hidden" name="userId" value={id} />
             <button type="submit" className="rounded-lg border border-line px-3 py-1 text-caption text-ink">Reactivar</button>

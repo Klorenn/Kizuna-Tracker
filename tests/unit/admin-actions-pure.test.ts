@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { ADMIN_MESSAGES, adminMessage, canSuspend, parseGrant, parseSuspend } from '@/lib/admin/actions'
 
-const ID = '33333333-3333-4333-8333-333333333333'
-const A = '11111111-1111-4111-8111-111111111111'
-const B = '22222222-2222-4222-8222-222222222222'
+const ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+const B = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
 const C = '44444444-4444-4444-8444-444444444444'
 
 function fd(o: Record<string, string>) {
@@ -26,6 +26,13 @@ describe('parseGrant', () => {
   })
 })
 
+describe('id canonicalization', () => {
+  it('lowercases ids at parse time', () => {
+    expect(parseGrant(fd({ userId: ID.toUpperCase(), months: '1', reason: 'a' }))).toMatchObject({ userId: ID })
+    expect(parseSuspend(fd({ userId: ID.toUpperCase(), reason: 'a' }))).toMatchObject({ userId: ID })
+  })
+})
+
 describe('parseSuspend', () => {
   it('bounds reason', () => {
     expect(parseSuspend(fd({ userId: ID, reason: 'a'.repeat(200) })).ok).toBe(true)
@@ -40,6 +47,9 @@ describe('canSuspend', () => {
     expect(canSuspend(A, A, A)).toBe('self')
     expect(canSuspend(A, B, `${A},${B}`)).toBe('target_admin')
     expect(canSuspend(A, C, A)).toBeNull()
+    expect(canSuspend(A, A.toUpperCase(), A)).toBe('self')
+    expect(canSuspend(A, B.toUpperCase(), `${A},${B}`)).toBe('target_admin')
+    expect(canSuspend(A, B, `${A},${B.toUpperCase()}`)).toBe('target_admin')
   })
 })
 
