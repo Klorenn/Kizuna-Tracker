@@ -59,7 +59,7 @@ export default async function UsuariosPage({
   const now = Date.now();
 
   return (
-    <AdminShell current="usuarios" title="Usuarios" description="Todas las cuentas, de la más nueva a la más antigua. Busca para ir directo a una.">
+    <AdminShell title="Usuarios" description="Todas las cuentas, de la más nueva a la más antigua. Busca para ir directo a una.">
       <form method="get" role="search" className="flex gap-2">
         <div className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-md border border-outline-strong bg-surface px-3 transition-[border-color,box-shadow] duration-[120ms] focus-within:border-accent focus-within:shadow-[inset_0_0_0_1px_var(--color-accent)]">
           <MagnifyingGlass size={20} aria-hidden className="shrink-0 text-muted" />

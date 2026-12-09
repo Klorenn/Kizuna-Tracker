@@ -26,7 +26,7 @@ export default async function ErroresPage() {
   const now = Date.now();
 
   return (
-    <AdminShell current="errores" title="Errores" description={`Errores de la app agrupados, últimos ${DAYS} días. Toca uno para ver el detalle.`}>
+    <AdminShell title="Errores" description={`Errores de la app agrupados, últimos ${DAYS} días. Toca uno para ver el detalle.`}>
       {error ? <Alert tone="error">No se pudieron leer los errores.</Alert> : null}
       {!error && groups.length === 0 ? (
         <Empty icon={<SealCheck size={22} />} title="Sin errores." hint={`Nada registrado en los últimos ${DAYS} días.`} />

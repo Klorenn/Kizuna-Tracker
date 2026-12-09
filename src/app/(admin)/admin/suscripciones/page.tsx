@@ -64,7 +64,7 @@ export default async function SuscripcionesPage({
   );
 
   return (
-    <AdminShell current="suscripciones" title="Suscripciones" description="Suscripciones de Google Play y regalos de Plus vigentes.">
+    <AdminShell title="Suscripciones" description="Suscripciones de Google Play y regalos de Plus vigentes.">
       <FilterChips
         label="Filtros"
         items={[

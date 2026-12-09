@@ -25,7 +25,7 @@ vi.mock('next/navigation', () => ({
   },
 }))
 
-import { setFeedbackStatus } from '@/app/(app)/admin/reportes/actions'
+import { setFeedbackStatus } from '@/app/(admin)/admin/reportes/actions'
 
 function form(id: string, status: string) {
   const fd = new FormData()

@@ -48,7 +48,7 @@ vi.mock('@/lib/supabase/admin', () => ({
   }),
 }))
 
-import { grantPlus, revokePlusGrant, suspendUser, unsuspendUser } from '@/app/(app)/admin/usuarios/actions'
+import { grantPlus, revokePlusGrant, suspendUser, unsuspendUser } from '@/app/(admin)/admin/usuarios/actions'
 
 function form(o: Record<string, string>) {
   const fd = new FormData()

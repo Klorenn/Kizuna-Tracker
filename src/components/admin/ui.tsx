@@ -1,20 +1,17 @@
 import { CaretLeft, CheckCircle, WarningCircle } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { AdminNav, type AdminSection } from "@/components/admin/AdminNav";
 import { formatUtc } from "@/lib/admin/format";
 import { relativeTime, type Tone } from "@/lib/admin/view";
 
-/** Page frame shared by every admin screen: tabs, then title + one-line description. */
+/** Page frame shared by every admin screen: title + one-line description. The nav lives in the admin layout. */
 export function AdminShell({
-  current,
   title,
   description,
   back,
   aside,
   children,
 }: {
-  current: AdminSection;
   title: ReactNode;
   description?: ReactNode;
   back?: { href: string; label: string };
@@ -22,8 +19,7 @@ export function AdminShell({
   children: ReactNode;
 }) {
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-5 pb-10 pt-6">
-      <AdminNav current={current} />
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-5 pb-10 pt-6 lg:px-10 lg:pt-10">
       <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-col gap-1">
           {back ? (

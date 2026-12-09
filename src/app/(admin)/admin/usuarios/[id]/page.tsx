@@ -1,7 +1,7 @@
 import { ChatCircleText, ClockCounterClockwise, Gift, Prohibit } from "@phosphor-icons/react/dist/ssr";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { revokePlusGrant, grantPlus, suspendUser, unsuspendUser } from "@/app/(app)/admin/usuarios/actions";
+import { revokePlusGrant, grantPlus, suspendUser, unsuspendUser } from "@/app/(admin)/admin/usuarios/actions";
 import { ActionTimeline } from "@/components/admin/summary";
 import { AdminShell, Alert, Badge, Empty, Initial, Panel, When } from "@/components/admin/ui";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -87,7 +87,7 @@ export default async function UsuarioPage({
   const handle = `@${prof?.username ?? "sin usuario"}`;
 
   return (
-    <AdminShell current="usuarios" back={{ href: "/admin/usuarios", label: "Usuarios" }} title={handle}>
+    <AdminShell back={{ href: "/admin/usuarios", label: "Usuarios" }} title={handle}>
       {okMsg ? <Alert tone="success">{okMsg}</Alert> : null}
       {errMsg ? <Alert tone="error">{errMsg}</Alert> : null}
 

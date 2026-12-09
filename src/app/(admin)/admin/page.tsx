@@ -39,7 +39,7 @@ export default async function AdminPage() {
   const checkinTotal = days.reduce((s, d) => s + d.count, 0);
 
   return (
-    <AdminShell current="resumen" title="Resumen" description="Cómo va Kizuna hoy: usuarios, actividad y lo que hay que revisar.">
+    <AdminShell title="Resumen" description="Cómo va Kizuna hoy: usuarios, actividad y lo que hay que revisar.">
       {!stats ? <Alert tone="error">No se pudieron leer las métricas.</Alert> : null}
 
       {stats ? (

@@ -1,8 +1,8 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const ROOT = join(process.cwd(), "src/app/(app)/admin");
+const ROOT = join(process.cwd(), "src/app/(admin)/admin");
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -19,7 +19,15 @@ const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|
 
 describe("admin gate coverage", () => {
   it("finds admin pages and actions", () => {
-    expect(files.length).toBeGreaterThan(0);
+    // 6 pages + 2 action files today; a wrong ROOT must not pass with an empty list
+    expect(files.length).toBeGreaterThanOrEqual(8);
+    expect(files.some((f) => f.endsWith("/usuarios/actions.ts"))).toBe(true);
+  });
+  it("admin no longer lives inside the app shell group", () => {
+    expect(existsSync(join(process.cwd(), "src/app/(app)/admin"))).toBe(false);
+  });
+  it("the admin layout gates too", () => {
+    expect(strip(readFileSync(join(ROOT, "layout.tsx"), "utf8"))).toContain("await requireAdmin()");
   });
   it.each(files)("%s calls await requireAdmin()", (file) => {
     expect(strip(readFileSync(file, "utf8"))).toContain("await requireAdmin()");

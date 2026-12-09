@@ -58,7 +58,7 @@ export default async function ReportesPage({
   const now = Date.now();
 
   return (
-    <AdminShell current="reportes" title="Reportes" description="Problemas e ideas que mandan los usuarios desde la app.">
+    <AdminShell title="Reportes" description="Problemas e ideas que mandan los usuarios desde la app.">
       <div className="flex flex-col gap-2">
         <FilterChips
           label="Filtrar por tipo"
