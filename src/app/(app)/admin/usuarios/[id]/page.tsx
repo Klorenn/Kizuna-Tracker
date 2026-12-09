@@ -3,7 +3,7 @@ import { AdminNav } from "@/components/admin/AdminNav";
 import { formatUtc } from "@/lib/admin/format";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { ACTION_LABEL, type AdminAction } from "@/lib/admin/stats";
-import { ACCOUNT_STATE_LABEL, accountState, isUuid } from "@/lib/admin/users";
+import { ACCOUNT_STATE_LABEL, accountState, detailOutcome, isUuid } from "@/lib/admin/users";
 import { FEEDBACK_KIND_LABEL, FEEDBACK_STATUS_LABEL, type FeedbackKind, type FeedbackStatus } from "@/lib/feedback/feedback";
 import { plusAccess } from "@/lib/subscription-access";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -32,9 +32,10 @@ export default async function UsuarioPage({ params }: { params: Promise<{ id: st
 
   const user = auth.data?.user ?? null;
   const prof = profile.data ?? null;
-  // A failed read must not look like "not found": only 404 when both reads succeeded and found nothing.
-  const lookupFailed = (auth.error && !user) || profile.error;
-  if (!lookupFailed && !user && !prof) notFound();
+  // A missing auth user is a 404 from Supabase (not a failure); any other failed read is shown as an error.
+  const outcome = detailOutcome({ authError: auth.error, authUser: user, profileError: profile.error, profile: prof });
+  if (outcome === "not_found") notFound();
+  const lookupFailed = outcome === "failed";
 
   const state = accountState({ bannedUntil: user?.banned_until ?? null, deletedAt: prof?.deleted_at ?? null });
   const access = plusAccess({ entitlement: entitlement.data, grants: grants.data });
@@ -49,10 +50,10 @@ export default async function UsuarioPage({ params }: { params: Promise<{ id: st
     <main className="mx-auto w-full max-w-3xl px-5 py-8">
       <AdminNav current="usuarios" />
       <h1 className="text-title text-ink">@{prof?.username ?? "sin usuario"}</h1>
-      {lookupFailed ? err("No se pudo leer la cuenta completa.") : null}
 
       <section className="mt-6" aria-labelledby="cuenta">
         <h2 id="cuenta" className="text-body font-semibold text-ink">Cuenta</h2>
+        {lookupFailed ? err("No se pudo leer la cuenta.") : (
         <dl className="mt-2 text-body text-ink">
           <div>Nombre: {fullName || "—"}</div>
           <div>Email: {user?.email ?? "—"}</div>
@@ -60,6 +61,7 @@ export default async function UsuarioPage({ params }: { params: Promise<{ id: st
           <div>Último acceso: {formatUtc(user?.last_sign_in_at)}</div>
           <div>Estado: {ACCOUNT_STATE_LABEL[state]}{state === "suspendida" ? ` hasta ${formatUtc(user?.banned_until)}` : ""}</div>
         </dl>
+        )}
       </section>
 
       <section className="mt-6" aria-labelledby="actividad">

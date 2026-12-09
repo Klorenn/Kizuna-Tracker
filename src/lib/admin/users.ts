@@ -31,3 +31,21 @@ export const ACCOUNT_STATE_LABEL: Record<AccountState, string> = {
   suspendida: "Suspendida",
   eliminada: "Eliminada",
 };
+
+export type DetailOutcome = "not_found" | "failed" | "ok";
+
+/** Decides what the user detail page renders from the auth + profile reads. A missing auth user is a 404 from Supabase, not a failure. */
+export function detailOutcome(r: {
+  authError: { status?: number; code?: string } | null | undefined;
+  authUser: unknown;
+  profileError: unknown;
+  profile: unknown;
+}): DetailOutcome {
+  if (r.profileError) return "failed";
+  if (r.authError) {
+    const missing = r.authError.status === 404 || r.authError.code === "user_not_found";
+    if (!missing) return "failed";
+    return r.profile ? "failed" : "not_found";
+  }
+  return !r.authUser && !r.profile ? "not_found" : "ok";
+}

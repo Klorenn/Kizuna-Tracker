@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNT_STATE_LABEL, accountState, isUuid, normalizeSearchQuery } from "@/lib/admin/users";
+import { ACCOUNT_STATE_LABEL, accountState, detailOutcome, isUuid, normalizeSearchQuery } from "@/lib/admin/users";
 
 describe("isUuid", () => {
   it("accepts a uuid", () => expect(isUuid("33333333-3333-4333-8333-333333333333")).toBe(true));
@@ -28,4 +28,26 @@ describe("accountState", () => {
     expect(accountState({ bannedUntil: "2026-01-01T00:00:00Z", deletedAt: null }, now)).toBe("activa"));
   it("activa with no ban", () => expect(accountState({ bannedUntil: null, deletedAt: null }, now)).toBe("activa"));
   it("labels", () => expect(ACCOUNT_STATE_LABEL).toEqual({ activa: "Activa", suspendida: "Suspendida", eliminada: "Eliminada" }));
+});
+
+describe("detailOutcome", () => {
+  const nf = { status: 404, code: "user_not_found" };
+  const user = { id: "u" };
+  const prof = { username: "a" };
+  it("missing auth user (404) and no profile -> not_found", () =>
+    expect(detailOutcome({ authError: nf, authUser: null, profileError: null, profile: null })).toBe("not_found"));
+  it("user_not_found code alone -> not_found", () =>
+    expect(detailOutcome({ authError: { code: "user_not_found" }, authUser: null, profileError: null, profile: null })).toBe("not_found"));
+  it("auth 500 -> failed", () =>
+    expect(detailOutcome({ authError: { status: 500 }, authUser: null, profileError: null, profile: null })).toBe("failed"));
+  it("profile error -> failed", () =>
+    expect(detailOutcome({ authError: null, authUser: user, profileError: { message: "x" }, profile: null })).toBe("failed"));
+  it("both present -> ok", () =>
+    expect(detailOutcome({ authError: null, authUser: user, profileError: null, profile: prof })).toBe("ok"));
+  it("auth 404 but profile present -> failed", () =>
+    expect(detailOutcome({ authError: nf, authUser: null, profileError: null, profile: prof })).toBe("failed"));
+  it("auth user without profile -> ok", () =>
+    expect(detailOutcome({ authError: null, authUser: user, profileError: null, profile: null })).toBe("ok"));
+  it("nothing anywhere, no errors -> not_found", () =>
+    expect(detailOutcome({ authError: null, authUser: null, profileError: null, profile: null })).toBe("not_found"));
 });
