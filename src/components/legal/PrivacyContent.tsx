@@ -1,4 +1,5 @@
 import { LegalBody, type LegalSection } from "@/components/LegalPage";
+import Link from "next/link";
 
 export const PRIVACY_TITLE = "Política de privacidad";
 
@@ -55,6 +56,12 @@ const SECTIONS: LegalSection[] = [
       ],
     },
     {
+      title: "Ubicación para confirmar el gimnasio",
+      body: [
+        "Si eliges verificar que estás en un gimnasio, Kizuna pide tu ubicación en ese momento y la usa para comprobar que estás cerca del lugar guardado. Las coordenadas se envían solo para esa comprobación; no guardamos un historial de tu ubicación.",
+      ],
+    },
+    {
       title: "Cookies y almacenamiento del dispositivo",
       body: [
         "Usamos una cookie de sesión para mantenerte con la sesión iniciada y una cookie llamada theme que recuerda el tema que elegiste (claro, oscuro o el del sistema). Ninguna se usa para publicidad ni seguimiento.",
@@ -69,21 +76,28 @@ const SECTIONS: LegalSection[] = [
       ],
     },
     {
+      title: "Suscripción Kizuna Plus",
+      body: [
+        "Las compras y pagos los procesa Google Play; Kizuna no recibe ni guarda los datos de tu tarjeta. Para activar Plus guardamos el plan, su estado y fecha de vencimiento, junto con una huella irreversible del token de compra para verificar renovaciones y restaurar el acceso.",
+        "Puedes revisar o cancelar la suscripción en Google Play. Borrar tu cuenta de Kizuna no cancela los cobros de Google Play.",
+      ],
+    },
+    {
       title: "Cómo borrar tu cuenta",
       body: [
-        "Puedes borrar tu cuenta desde Perfil > Ajustes. Se borran tus fotos y tus datos personales. Tus amigos conservan el historial de deudas de los retos compartidos, que aparece como \"cuenta eliminada\".",
+        <>Puedes solicitar la eliminación desde <Link href="/eliminar-cuenta" className="text-accent underline underline-offset-4">esta página</Link> o desde Perfil &gt; Ajustes. Se borran tus fotos y tus datos personales. Tus amigos conservan el historial de deudas de los retos compartidos, que aparece como &quot;cuenta eliminada&quot;. Borrar la cuenta no cancela una suscripción activa en Google Play.</>,
       ],
     },
     {
       title: "Tus derechos y la Ley 21.719",
       body: [
         "Esta política busca alinearse con la Ley 21.719, sobre protección de datos personales en Chile. Tienes derecho a saber qué datos tenemos sobre ti, a corregirlos y a pedir que los borremos. El texto definitivo está pendiente de revisión legal.",
-        "Contacto para ejercer tus derechos: [correo de contacto por definir].",
+        <>Contacto para ejercer tus derechos: <a href="mailto:paukohc@proton.me" className="text-accent underline underline-offset-4">paukohc@proton.me</a>.</>,
       ],
     },
   ];
 
 /** Legal text without page chrome: shared by /legal/privacidad and the in-app sheet. */
 export function PrivacyContent() {
-  return <LegalBody updated="25 de noviembre de 2026" sections={SECTIONS} />;
+  return <LegalBody updated="8 de diciembre de 2026" sections={SECTIONS} />;
 }

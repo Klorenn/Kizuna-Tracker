@@ -21,10 +21,10 @@ describe('legal pages', () => {
   it.each([
     ['terminos', TerminosPage],
     ['privacidad', PrivacidadPage],
-  ])('%s is the published text, with a contact placeholder and no draft banner', (_name, Page) => {
+  ])('%s is published with a real contact and no draft banner', (_name, Page) => {
     const t = text(Page())
     expect(t).not.toContain('Borrador pendiente')
-    expect(t).toContain('[correo de contacto por definir]')
+    expect(t).toContain('paukohc@proton.me')
   })
 
   it('terms: app is not party to debts, no payments, 18+, no password recovery, delete account', () => {
@@ -36,6 +36,7 @@ describe('legal pages', () => {
     expect(t).toContain('enlace de restablecimiento')
     expect(t).toContain('borrar tu cuenta')
     expect(t).toContain('desde Perfil > Ajustes')
+    expect(t).toContain('prueba gratis de un mes')
   })
 
   it('privacy: data, visibility levels, photos never public, deletion, Ley 21.719', () => {

@@ -1,4 +1,5 @@
 import { LegalBody, type LegalSection } from "@/components/LegalPage";
+import Link from "next/link";
 
 export const TERMS_TITLE = "Términos de uso";
 
@@ -43,7 +44,7 @@ const SECTIONS: LegalSection[] = [
       title: "Tu cuenta",
       body: [
         "Eres responsable de tu contraseña y de lo que ocurra con tu cuenta. Si la olvidas, pide un enlace de restablecimiento en Iniciar sesión.",
-        "Puedes borrar tu cuenta cuando quieras desde Perfil > Ajustes. Puedes cerrar tu sesión en el mismo lugar.",
+        <>Puedes borrar tu cuenta cuando quieras desde Perfil &gt; Ajustes o en <Link href="/eliminar-cuenta" className="text-accent underline underline-offset-4">esta página</Link>. Puedes cerrar tu sesión en el mismo lugar.</>,
       ],
     },
     {
@@ -53,15 +54,22 @@ const SECTIONS: LegalSection[] = [
       ],
     },
     {
+      title: "Kizuna Plus",
+      body: [
+        "Kizuna Plus ofrece estadísticas avanzadas, opciones adicionales de personalización y exportación de registros mediante una suscripción mensual o anual. Google Play muestra el precio final y el período antes de confirmar la compra.",
+        "La prueba gratis de un mes está disponible para cuentas que cumplan los requisitos de Google Play. Al terminar la prueba, la suscripción se renueva automáticamente al precio mostrado en Google Play, salvo que la canceles antes. Puedes gestionar o cancelar la suscripción desde Google Play. Eliminar tu cuenta de Kizuna no cancela la suscripción.",
+      ],
+    },
+    {
       title: "Cambios y contacto",
       body: [
         "Podemos actualizar estos términos. Si el cambio es importante, te avisaremos en la app.",
-        "Contacto: [correo de contacto por definir].",
+        <>Contacto: <a href="mailto:paukohc@proton.me" className="text-accent underline underline-offset-4">paukohc@proton.me</a>.</>,
       ],
     },
   ];
 
 /** Legal text without page chrome: shared by /legal/terminos and the in-app sheet. */
 export function TermsContent() {
-  return <LegalBody updated="25 de noviembre de 2026" sections={SECTIONS} />;
+  return <LegalBody updated="8 de diciembre de 2026" sections={SECTIONS} />;
 }
