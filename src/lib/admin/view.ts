@@ -74,3 +74,10 @@ export function feedbackStatusTone(status: string): Tone {
   if (status === "visto") return "outline";
   return "neutral";
 }
+
+const PLAN_LABEL: Record<string, string> = { monthly: "Mensual", annual: "Anual" };
+
+/** Spanish name of a Play plan; unknown values are shown as stored. */
+export function planLabel(plan: string): string {
+  return PLAN_LABEL[plan] ?? plan;
+}

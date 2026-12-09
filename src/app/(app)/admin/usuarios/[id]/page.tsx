@@ -10,7 +10,7 @@ import { adminMessage, canSuspend } from "@/lib/admin/actions";
 import { formatUtc } from "@/lib/admin/format";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { ACCOUNT_STATE_LABEL, accountState, detailOutcome, isUuid } from "@/lib/admin/users";
-import { accountStateTone, entitlementTone, feedbackStatusTone, formatDay, initialOf } from "@/lib/admin/view";
+import { accountStateTone, entitlementTone, feedbackStatusTone, formatDay, initialOf, planLabel } from "@/lib/admin/view";
 import { ENTITLEMENT_STATUS_LABEL, type EntitlementStatus } from "@/lib/admin/subscriptions";
 import { FEEDBACK_KIND_LABEL, FEEDBACK_STATUS_LABEL, type FeedbackKind, type FeedbackStatus } from "@/lib/feedback/feedback";
 import { plusAccess } from "@/lib/subscription-access";
@@ -156,7 +156,7 @@ export default async function UsuarioPage({
                     label: "Google Play",
                     value: entitlement.data ? (
                       <span className="inline-flex flex-wrap items-center justify-end gap-2 sm:justify-start">
-                        {entitlement.data.plan}
+                        {planLabel(entitlement.data.plan)}
                         <Badge tone={entitlementTone(entitlement.data.status)}>
                           {ENTITLEMENT_STATUS_LABEL[entitlement.data.status as EntitlementStatus] ?? entitlement.data.status}
                         </Badge>

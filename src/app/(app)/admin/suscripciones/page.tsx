@@ -11,7 +11,7 @@ import {
   parseStatusFilter,
   withUsernames,
 } from "@/lib/admin/subscriptions";
-import { entitlementTone, formatDay, initialOf } from "@/lib/admin/view";
+import { entitlementTone, formatDay, initialOf, planLabel } from "@/lib/admin/view";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -99,7 +99,7 @@ export default async function SuscripcionesPage({
                         </Badge>
                       </div>
                       <p className="truncate text-small text-muted">
-                        {r.plan}, vence <span title={formatUtc(r.expires_at)}>{formatDay(r.expires_at)}</span>
+                        {planLabel(r.plan)}, vence <span title={formatUtc(r.expires_at)}>{formatDay(r.expires_at)}</span>
                       </p>
                     </div>
                   </Link>

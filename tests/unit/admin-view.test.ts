@@ -7,6 +7,7 @@ import {
   formatDay,
   initialOf,
   percentOf,
+  planLabel,
   relativeTime,
 } from "@/lib/admin/view";
 
@@ -72,5 +73,15 @@ describe("tones", () => {
     expect(feedbackStatusTone("nuevo")).toBe("accent");
     expect(feedbackStatusTone("visto")).toBe("outline");
     expect(feedbackStatusTone("hecho")).toBe("neutral");
+  });
+});
+
+describe("planLabel", () => {
+  it("translates known Play plans", () => {
+    expect(planLabel("monthly")).toBe("Mensual");
+    expect(planLabel("annual")).toBe("Anual");
+  });
+  it("keeps unknown values as they are", () => {
+    expect(planLabel("weekly")).toBe("weekly");
   });
 });

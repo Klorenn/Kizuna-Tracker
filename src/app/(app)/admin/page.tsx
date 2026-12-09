@@ -4,7 +4,7 @@ import { AdminShell, Alert, Badge, Empty, Panel } from "@/components/admin/ui";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { parseAdminStats } from "@/lib/admin/stats";
 import { ENTITLEMENT_STATUS_LABEL, type EntitlementStatus } from "@/lib/admin/subscriptions";
-import { entitlementTone, formatDay, percentOf } from "@/lib/admin/view";
+import { entitlementTone, formatDay, percentOf, planLabel } from "@/lib/admin/view";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -108,7 +108,7 @@ export default async function AdminPage() {
               <ul className="flex flex-col">
                 {stats.subscriptions.map((s) => (
                   <li key={`${s.plan}-${s.status}`} className="flex items-center gap-3 border-b border-line py-2.5 first:pt-0 last:border-b-0 last:pb-0">
-                    <span className="min-w-0 flex-1 truncate text-body text-ink">{s.plan}</span>
+                    <span className="min-w-0 flex-1 truncate text-body text-ink">{planLabel(s.plan)}</span>
                     <Badge tone={entitlementTone(s.status)}>{ENTITLEMENT_STATUS_LABEL[s.status as EntitlementStatus] ?? s.status}</Badge>
                     <span className="w-10 shrink-0 text-right font-mono text-[15px] font-semibold text-ink">{s.count}</span>
                   </li>
