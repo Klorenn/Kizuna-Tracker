@@ -1,16 +1,13 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { isAdminUser } from "@/lib/client-errors/admin";
+import { AdminNav } from "@/components/admin/AdminNav";
+import { requireAdmin } from "@/lib/admin/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Admin", robots: { index: false, follow: false } };
 
 export default async function AdminPage() {
-  const supabase = await createServerClient();
-  const { data } = await supabase.auth.getUser();
-  if (!isAdminUser(data?.user?.id, process.env.ADMIN_USER_IDS)) notFound();
+  await requireAdmin();
 
   const { count } = await createAdminClient()
     .from("feedback")
@@ -19,6 +16,7 @@ export default async function AdminPage() {
 
   return (
     <main className="mx-auto w-full max-w-3xl px-5 py-8">
+      <AdminNav current="resumen" />
       <h1 className="text-title text-ink">Admin</h1>
       <ul className="mt-4 flex flex-col gap-3">
         <li>

@@ -1,7 +1,8 @@
-import { notFound } from "next/navigation";
-import { groupErrors, isAdminUser, type ErrorRowView } from "@/lib/client-errors/admin";
+import { AdminNav } from "@/components/admin/AdminNav";
+import { formatUtc } from "@/lib/admin/format";
+import { requireAdmin } from "@/lib/admin/require-admin";
+import { groupErrors, type ErrorRowView } from "@/lib/client-errors/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Errores", robots: { index: false, follow: false } };
@@ -11,9 +12,7 @@ const MAX_ROWS = 2000;
 
 /** Owner-only: ADMIN_USER_IDS (server env, set in Vercel). Anyone else, signed in or not, gets the 404. */
 export default async function ErroresPage() {
-  const supabase = await createServerClient();
-  const { data } = await supabase.auth.getUser();
-  if (!isAdminUser(data?.user?.id, process.env.ADMIN_USER_IDS)) notFound();
+  await requireAdmin();
 
   const since = new Date(Date.now() - DAYS * 86_400_000).toISOString();
   const { data: rows, error } = await createAdminClient()
@@ -26,6 +25,7 @@ export default async function ErroresPage() {
 
   return (
     <main className="mx-auto w-full max-w-3xl px-5 py-8">
+      <AdminNav current="errores" />
       <h1 className="text-title text-ink">Errores, últimos {DAYS} días</h1>
       {error ? <p className="mt-4 text-body text-ink">No se pudieron leer los errores.</p> : null}
       {!error && groups.length === 0 ? <p className="mt-4 text-body text-ink">Sin errores.</p> : null}
@@ -38,7 +38,7 @@ export default async function ErroresPage() {
               </summary>
               <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-caption text-ink">
                 <dt>Tipo</dt><dd>{g.kind === "server" ? "server (reportado por el cliente, no verificado)" : g.kind}</dd>
-                <dt>Última vez</dt><dd>{new Date(g.lastSeen).toISOString().replace("T", " ").slice(0, 16)} UTC</dd>
+                <dt>Última vez</dt><dd>{formatUtc(g.lastSeen)}</dd>
                 <dt>Ruta</dt><dd className="break-all">{g.path}</dd>
                 <dt>Cliente</dt><dd>{g.uaKind}</dd>
                 <dt>Release</dt><dd>{g.release ?? "-"}</dd>

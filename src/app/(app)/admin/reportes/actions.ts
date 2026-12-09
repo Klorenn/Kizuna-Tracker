@@ -1,19 +1,15 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { notFound } from 'next/navigation'
-import { isAdminUser } from '@/lib/client-errors/admin'
+import { requireAdmin } from '@/lib/admin/require-admin'
 import { isFeedbackStatus } from '@/lib/feedback/feedback'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { createServerClient } from '@/lib/supabase/server'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Server actions are public POST endpoints: re-check the admin gate here, never trust the page. */
 export async function setFeedbackStatus(formData: FormData): Promise<void> {
-  const supabase = await createServerClient()
-  const { data } = await supabase.auth.getUser()
-  if (!isAdminUser(data?.user?.id, process.env.ADMIN_USER_IDS)) notFound()
+  await requireAdmin()
 
   const id = formData.get('id')
   const status = formData.get('status')

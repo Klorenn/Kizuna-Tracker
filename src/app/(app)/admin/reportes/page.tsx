@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { isAdminUser } from "@/lib/client-errors/admin";
+import { AdminNav } from "@/components/admin/AdminNav";
+import { formatUtc } from "@/lib/admin/format";
+import { requireAdmin } from "@/lib/admin/require-admin";
 import {
   FEEDBACK_KIND_LABEL,
   FEEDBACK_STATUS_LABEL,
@@ -9,7 +10,6 @@ import {
   type FeedbackStatus,
 } from "@/lib/feedback/feedback";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createServerClient } from "@/lib/supabase/server";
 import { setFeedbackStatus } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -30,9 +30,7 @@ export default async function ReportesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const supabase = await createServerClient();
-  const { data } = await supabase.auth.getUser();
-  if (!isAdminUser(data?.user?.id, process.env.ADMIN_USER_IDS)) notFound();
+  await requireAdmin();
 
   const { kind, status } = parseReportFilters(await searchParams);
   const admin = createAdminClient();
@@ -61,6 +59,7 @@ export default async function ReportesPage({
 
   return (
     <main className="mx-auto w-full max-w-3xl px-5 py-8">
+      <AdminNav current="reportes" />
       <h1 className="text-title text-ink">Reportes</h1>
       <nav className="mt-4 flex flex-wrap gap-2" aria-label="Filtros">
         <Link href={href(null, status)} className={chip(!kind)}>Todos</Link>
@@ -81,7 +80,7 @@ export default async function ReportesPage({
             <p className="text-caption text-ink">
               <span className="font-semibold">{FEEDBACK_KIND_LABEL[r.kind as FeedbackKind] ?? r.kind}</span>
               {" · "}@{names.get(r.user_id) ?? "desconocido"}
-              {" · "}{new Date(r.created_at).toISOString().replace("T", " ").slice(0, 16)} UTC
+              {" · "}{formatUtc(r.created_at)}
               {" · "}{r.client}{r.release ? ` · build ${r.release}` : ""}
             </p>
             <p className="mt-2 whitespace-pre-wrap break-words text-body text-ink">{r.body}</p>
