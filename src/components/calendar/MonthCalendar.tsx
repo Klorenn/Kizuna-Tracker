@@ -20,7 +20,7 @@ import { WEEKDAY_LETTERS, WEEKDAY_NAMES, monthBounds, monthGrid, monthTitle, typ
 import { addDays, weekStart } from "@/domain/dates";
 import type { LocalDate } from "@/domain/types";
 import { dayAriaLabel, onlyRejected, type HabitDay } from "@/lib/calendar-days";
-import { navDir, swipeDirection, swipeStarted, type NavDir } from "@/lib/calendar-nav";
+import { navDir, swallowsDayClick, swipeDirection, swipeStarted, type NavDir } from "@/lib/calendar-nav";
 
 export type { CalendarHabitView } from "./DaySheet";
 
@@ -228,8 +228,8 @@ export function MonthCalendar({
     if (!d) return;
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
-    if (d.active) swallowClickUntil.current = performance.now() + 400;
     const dir = swipeDirection({ dx, dy, cancelled });
+    if (swallowsDayClick(d.active, dir)) swallowClickUntil.current = performance.now() + 400;
     const href = dir === "next" ? nextHref : dir === "prev" ? prevHref : null;
     if (dir && href) {
       go(href, dir);

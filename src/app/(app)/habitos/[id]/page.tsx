@@ -48,6 +48,7 @@ import {
   loadVisitDates,
   loadWatchData,
   loadWorkoutData,
+  unloggedWorkoutDate,
   logWindowStart,
   quantityConfigOf,
 } from "@/lib/logs-data";
@@ -174,10 +175,11 @@ export default async function HabitoPage({
         );
       }
       case "workout": {
-        const [{ exercises, sets, sessions }, visits, entry] = await Promise.all([
+        const [{ exercises, sets, sessions }, visits, entry, pendingDate] = await Promise.all([
           loadWorkoutData(supabase, user.id, windowStart),
           loadVisitDates(supabase, user.id, windowStart),
           todayEntry(),
+          unloggedWorkoutDate(supabase, user.id, habit.id),
         ]);
         return (
           <WorkoutProgress
@@ -189,6 +191,7 @@ export default async function HabitoPage({
             sessions={sessions}
             visits={visits}
             todayEntry={entry}
+            pendingDate={pendingDate}
           />
         );
       }
@@ -320,7 +323,7 @@ export default async function HabitoPage({
           <MonthCalendar
             month={month}
             today={today}
-            habits={[{ id: habit.id, name: habit.name, color, icon: habit.icon, logType }]}
+            habits={[{ id: habit.id, name: habit.name, color, icon: habit.icon, logType, requiresPhoto: habit.requires_photo }]}
             days={days}
             mode="single"
             prevHref={nav.prev ? monthHref(nav.prev) : null}

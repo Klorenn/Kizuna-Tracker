@@ -44,6 +44,7 @@ export function WorkoutProgress({
   sessions,
   visits,
   todayEntry,
+  pendingDate = null,
 }: {
   habitId: string;
   month: MonthKey;
@@ -53,6 +54,8 @@ export function WorkoutProgress({
   sessions: ({ date: LocalDate } & WorkoutDraft)[];
   visits: LocalDate[];
   todayEntry: { logged: boolean } | null;
+  /** Latest check-in of this habit that still has no workout. Null when every visit is logged. */
+  pendingDate?: LocalDate | null;
 }) {
   const prevMonth = shiftMonth(month, -1);
   const prevName = monthTitle(prevMonth).name;
@@ -65,7 +68,11 @@ export function WorkoutProgress({
         <ProgressStat label="Visitas este mes" value={gymVisits(visits, month)} caption={`${prevName}: ${gymVisits(visits, prevMonth)}`} />
       </div>
       {last ? (
-        <div className="flex items-center gap-3 border-t border-line px-4 py-3">
+        <Link
+          href={logEntryHref(habitId, "workout", last.date)}
+          aria-label={`Editar el entrenamiento del ${dayLabel(last.date)}`}
+          className="flex items-center gap-3 border-t border-line px-4 py-3 transition-colors duration-[120ms] hover:bg-field"
+        >
           <Barbell size={20} weight="light" aria-hidden className="shrink-0 text-ink" />
           <div className="min-w-0 flex-1">
             <p className="text-small text-muted">Último entrenamiento · {dayLabel(last.date)}</p>
@@ -73,7 +80,8 @@ export function WorkoutProgress({
               {logSubtitle({ kind: "workout", dayTypes: last.dayTypes, exerciseCount: last.exercises.length })}
             </p>
           </div>
-        </div>
+          <CaretRight size={18} weight="light" aria-hidden className="shrink-0 text-muted" />
+        </Link>
       ) : null}
       {top.length > 0 ? (
         <ul aria-label="Ejercicios más usados">
@@ -89,7 +97,19 @@ export function WorkoutProgress({
         </ul>
       ) : null}
       {todayEntry ? (
-        <TodayEntryLink href={logEntryHref(habitId, "workout", today)} logged={todayEntry.logged} />
+        <TodayEntryLink
+          href={logEntryHref(habitId, "workout", today)}
+          logged={todayEntry.logged}
+          addLabel="Registrar entrenamiento"
+          editLabel="Editar entrenamiento de hoy"
+        />
+      ) : null}
+      {pendingDate && pendingDate !== today ? (
+        <TodayEntryLink
+          href={logEntryHref(habitId, "workout", pendingDate)}
+          logged={false}
+          addLabel={`Registrar entrenamiento · ${dayLabel(pendingDate)}`}
+        />
       ) : null}
       <Link href="/resumen/gimnasio" className={progressLink}>
         <span className="flex-1">Ver gimnasio por mes</span>

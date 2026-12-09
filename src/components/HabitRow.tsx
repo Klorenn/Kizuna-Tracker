@@ -279,7 +279,7 @@ function HabitRowView({
         </button>
       ) : (
         <Link href={logEntryHref(row.id, row.logType, today)} className={ACTION}>
-          Añadir registro
+          {row.logType === "workout" ? "Registrar entrenamiento" : "Añadir registro"}
         </Link>
       );
   } else if (row.requiresPhoto && !done) {
@@ -332,6 +332,14 @@ function HabitRowView({
       <div className="flex min-h-[60px] items-center gap-4 py-2.5">
         {quantity ? (
           <span className="size-6 shrink-0" aria-hidden />
+        ) : row.requiresPhoto && !done && !hasItems ? (
+          <Link
+            href={`/habitos/${row.id}/foto`}
+            aria-label={`Registrar ${row.name}`}
+            className="-m-2.5 flex size-11 shrink-0 items-center justify-center"
+          >
+            <Box done={done} />
+          </Link>
         ) : !plain ? (
           <Box done={done} />
         ) : (

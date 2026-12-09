@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { navDir, swipeDirection, swipeStarted } from '@/lib/calendar-nav'
+import { navDir, swallowsDayClick, swipeDirection, swipeStarted } from '@/lib/calendar-nav'
 import { mergeSignedUrls } from '@/lib/signed-url-state'
 import { onlyRejected, type HabitDay } from '@/lib/calendar-days'
 
@@ -25,6 +25,12 @@ describe('swipe decision', () => {
     expect(swipeDirection({ dx: -40, dy: 0, cancelled: false })).toBeNull()
     expect(swipeDirection({ dx: -80, dy: 70, cancelled: false })).toBeNull()
     expect(swipeDirection({ dx: -80, dy: 0, cancelled: true })).toBeNull()
+  })
+  it('only a swipe that changes the month swallows the tap on the day', () => {
+    expect(swallowsDayClick(true, 'next')).toBe(true)
+    expect(swallowsDayClick(true, 'prev')).toBe(true)
+    expect(swallowsDayClick(true, null)).toBe(false)
+    expect(swallowsDayClick(false, null)).toBe(false)
   })
 })
 

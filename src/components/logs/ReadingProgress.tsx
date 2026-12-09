@@ -44,11 +44,21 @@ export const progressLink =
   "flex min-h-11 items-center gap-2 border-t border-line px-4 text-body text-ink transition-colors duration-[120ms] hover:bg-field";
 
 /** "Añadir registro de hoy" / "Editar registro de hoy", only when today has a check-in. */
-export function TodayEntryLink({ href, logged }: { href: string; logged: boolean }) {
+export function TodayEntryLink({
+  href,
+  logged,
+  addLabel = "Añadir registro de hoy",
+  editLabel = "Editar registro de hoy",
+}: {
+  href: string;
+  logged: boolean;
+  addLabel?: string;
+  editLabel?: string;
+}) {
   return (
     <Link href={href} className={`${progressLink} font-medium text-accent`}>
       {logged ? <PencilSimple size={20} weight="light" aria-hidden /> : <Plus size={20} weight="light" aria-hidden />}
-      <span className="flex-1 text-accent">{logged ? "Editar registro de hoy" : "Añadir registro de hoy"}</span>
+      <span className="flex-1 text-accent">{logged ? editLabel : addLabel}</span>
     </Link>
   );
 }

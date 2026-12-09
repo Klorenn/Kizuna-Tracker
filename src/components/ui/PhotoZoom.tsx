@@ -113,7 +113,7 @@ export function ZoomablePhoto({
       className={className}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL or a public avatar */}
-      <img src={src} alt="" className={imgClassName} loading={loading} decoding={decoding} onError={onError} />
+      <img src={src} alt={alt} width={640} height={480} className={imgClassName} loading={loading} decoding={decoding} onError={onError} />
     </button>
   );
 }

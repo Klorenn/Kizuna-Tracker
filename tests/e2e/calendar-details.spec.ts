@@ -68,6 +68,7 @@ async function seed(): Promise<Seed> {
       user_id: userId,
       name: "Gimnasio",
       icon: "barbell",
+      log_type: "workout",
       frequency_type: "weekly",
       target_per_week: 3,
       color: "cielo",
@@ -157,6 +158,10 @@ test("calendario: progreso de pasos, foto rechazada, foto propia firmada y modal
   // photo thumbnail: signed with the user's own session, only for the user's own paths
   await dayButton(page, PHOTO_DAY).click();
   await expect(sheet.getByRole("figure").first()).toBeVisible();
+  await expect(sheet.getByRole("link", { name: "Registrar entrenamiento" })).toHaveAttribute(
+    "href",
+    `/habitos/${data.gym}/entrenamiento?fecha=${PHOTO_DAY}`,
+  );
   await expect.poll(() => signCalls.length).toBeGreaterThan(0);
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   for (const call of signCalls) {

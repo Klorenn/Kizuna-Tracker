@@ -22,3 +22,12 @@ export function swipeDirection(g: { dx: number; dy: number; cancelled: boolean }
   if (g.cancelled || Math.abs(g.dx) < SWIPE_MIN || !horizontal(g.dx, g.dy)) return null
   return g.dx < 0 ? 'next' : 'prev'
 }
+
+/**
+ * A tap opens the day. Only a swipe that actually changes the month eats the click that
+ * follows the finger. A short sideways drift (the grid started to follow, but not enough
+ * to turn the page) must still open the day.
+ */
+export function swallowsDayClick(active: boolean, dir: NavDir | null): boolean {
+  return active && dir !== null
+}

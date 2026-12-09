@@ -20,6 +20,7 @@ import type { TimeEntry } from "@/domain/time";
 import type { LocalDate } from "@/domain/types";
 import { entryMinutes, type MediaItem, type MediaKind, type WatchEntry } from "@/domain/watch";
 import { fetchAll } from "@/lib/paginate";
+import { readRows } from "@/lib/read";
 import type { createServerClient } from "@/lib/supabase/server";
 
 // Readers for the detailed logs (reading, workouts, time, series, quantity, distance) and the
@@ -648,6 +649,35 @@ export async function loadVisitDates(supabase: Supabase, userId: string, from: L
       .range(a, b),
   );
   return [...new Set(rows.map((r) => r.local_date))].sort();
+}
+
+/** Latest check-in of this habit that still has no workout. Rejected days don't count. */
+export async function unloggedWorkoutDate(supabase: Supabase, userId: string, habitId: string): Promise<LocalDate | null> {
+  const checkins = readRows(
+    await supabase
+      .from("checkins")
+      .select("id,local_date")
+      .eq("user_id", userId)
+      .eq("habit_id", habitId)
+      .is("rejected_at", null)
+      .order("local_date", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(60),
+  );
+  if (checkins.length === 0) return null;
+  const sessions = readRows(
+    await supabase
+      .from("workout_sessions")
+      .select("checkin_id")
+      .eq("user_id", userId)
+      .eq("habit_id", habitId)
+      .in(
+        "checkin_id",
+        checkins.map((c) => c.id),
+      ),
+  );
+  const logged = new Set(sessions.map((s) => s.checkin_id));
+  return checkins.find((c) => !logged.has(c.id))?.local_date ?? null;
 }
 
 /** Private body weights from `from` (to `to`, if given; owner only, RLS), as numbers. */

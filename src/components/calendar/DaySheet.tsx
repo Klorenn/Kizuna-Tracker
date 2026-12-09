@@ -17,6 +17,7 @@ import type { LogType } from "@/domain/logs";
 import type { IconKey } from "@/domain/presets";
 import type { LocalDate } from "@/domain/types";
 import { hasRecords, type HabitDay } from "@/lib/calendar-days";
+import { dayRegisterTarget } from "@/lib/day-register";
 import { REJECT_LABEL } from "@/lib/challenge-form";
 import { useSignedUrls } from "@/lib/use-signed-urls";
 
@@ -25,8 +26,10 @@ export type CalendarHabitView = {
   name: string;
   color: HabitColor;
   icon: string;
-  /** Habits with a detailed log show it (or "Añadir registro") on days with a check-in. */
+  /** Habits with a detailed log show it (or "Registrar entrenamiento") on days with a check-in. */
   logType?: LogType;
+  /** A photo habit registers from the camera, not from a plain check-in. */
+  requiresPhoto?: boolean;
 };
 
 function Status({ entry }: { entry: HabitDay }) {
@@ -199,24 +202,72 @@ export function DaySheet({
           // only a weigh-in that day: it is a record, so no "Sin registros" message
           <WeightRow kg={weightKg} />
         ) : (
-          <div className="flex flex-col items-center gap-1 pb-4 pt-2 text-center">
-            <p className="text-body font-medium text-ink">Sin registros este día</p>
-            {date === today ? (
-              <Link href="/" className="inline-flex h-11 items-center text-small font-medium text-accent">
-                Ir a Hoy para marcar
-              </Link>
-            ) : (
-              <p className="text-small text-muted">
-                {single && habits[0] ? `No marcaste ${habits[0].name} este día.` : "No marcaste ningún hábito."}
-              </p>
-            )}
-          </div>
+          <EmptyDay date={date} today={today} single={single} habit={single ? habits[0] : undefined} />
         )}
         {yesterdayOpen && date === addDays(today, -1) ? (
           <YesterdayMarks date={date} habits={habits.filter(plainHabit)} entries={entries} />
         ) : null}
       </div>
     </Sheet>
+  );
+}
+
+function EmptyDay({
+  date,
+  today,
+  single,
+  habit,
+}: {
+  date: LocalDate;
+  today: LocalDate;
+  single: boolean;
+  habit: CalendarHabitView | undefined;
+}) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const target = habit && single ? dayRegisterTarget(habit, date, today) : null;
+  return (
+    <div className="flex flex-col items-center gap-1 pb-4 pt-2 text-center">
+      <p className="text-body font-medium text-ink">Sin registros este día</p>
+      {target ? (
+        target.needsCheckin ? (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => {
+              if (!habit) return;
+              const id = habit.id;
+              start(async () => {
+                const r = await checkInOn(id, date);
+                if (!r.ok) return setError(r.error);
+                router.push(target.href);
+              });
+            }}
+            className="inline-flex h-11 items-center text-small font-medium text-accent disabled:text-muted"
+          >
+            {target.label}
+          </button>
+        ) : (
+          <Link href={target.href} className="inline-flex h-11 items-center text-small font-medium text-accent">
+            {target.label}
+          </Link>
+        )
+      ) : date === today ? (
+        <Link href="/" className="inline-flex h-11 items-center text-small font-medium text-accent">
+          Ir a Hoy para marcar
+        </Link>
+      ) : (
+        <p className="text-small text-muted">
+          {single && habit ? `No marcaste ${habit.name} este día.` : "No marcaste ningún hábito."}
+        </p>
+      )}
+      {error ? (
+        <p role="alert" className="text-small text-ink">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
