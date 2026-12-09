@@ -30,7 +30,7 @@ export function FeedbackForm() {
         {KINDS.map((k, i) => (
           <label
             key={k.value}
-            className="flex h-12 flex-1 cursor-pointer items-center justify-center rounded-md border border-outline-strong bg-surface text-body text-ink has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:checked]:text-accent"
+            className="flex h-12 flex-1 cursor-pointer items-center justify-center rounded-md border border-outline-strong bg-surface text-body text-ink has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:checked]:text-accent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
           >
             <input type="radio" name="kind" value={k.value} defaultChecked={i === 0} className="sr-only" />
             {k.label}

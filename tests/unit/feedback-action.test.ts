@@ -45,6 +45,18 @@ describe('submitFeedback', () => {
     expect(revalidatePath).toHaveBeenCalledWith('/perfil/comentarios')
   })
 
+  it('submits browser client with a null release', async () => {
+    ua = 'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Safari/605.1.15'
+    rpc.mockResolvedValue({ data: 'id', error: null })
+    await submitFeedback(idle, form('idea', 'Una idea bastante larga'))
+    expect(rpc).toHaveBeenCalledWith('submit_feedback', {
+      p_kind: 'idea',
+      p_body: 'Una idea bastante larga',
+      p_client: 'browser',
+      p_release: null,
+    })
+  })
+
   it('maps the rate limit error', async () => {
     rpc.mockResolvedValue({ data: null, error: { message: 'feedback_rate_limited' } })
     const r = await submitFeedback(idle, form('idea', 'Una idea bastante larga'))
