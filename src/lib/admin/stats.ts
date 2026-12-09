@@ -45,3 +45,9 @@ export function toAdminStats(raw: unknown): AdminStats {
 export function barPercent(count: number, max: number): number {
   return max <= 0 ? 0 : Math.round((count / max) * 100);
 }
+
+/** Like toAdminStats, but null when the RPC payload is unusable, so callers never show fake zeros. */
+export function parseAdminStats(raw: unknown): AdminStats | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  return toAdminStats(raw);
+}

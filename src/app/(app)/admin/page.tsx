@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { formatUtc } from "@/lib/admin/format";
 import { requireAdmin } from "@/lib/admin/require-admin";
-import { ACTION_LABEL, barPercent, toAdminStats, type AdminAction } from "@/lib/admin/stats";
+import { ACTION_LABEL, barPercent, parseAdminStats, type AdminAction } from "@/lib/admin/stats";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -21,8 +21,8 @@ export default async function AdminPage() {
       .limit(50),
   ]);
 
-  const stats = toAdminStats(statsRes.data);
-  const actions = actionsRes.data ?? [];
+  const stats = statsRes.error ? null : parseAdminStats(statsRes.data);
+  const actions = actionsRes.error ? [] : (actionsRes.data ?? []);
 
   const targetIds = [...new Set(actions.map((a) => a.target_user_id).filter((id): id is string => !!id))];
   const names = new Map<string, string>();
@@ -31,7 +31,7 @@ export default async function AdminPage() {
     for (const p of profiles ?? []) if (p.username) names.set(p.id, p.username);
   }
 
-  const cards: { label: string; value: number; href?: string }[] = [
+  const cards: { label: string; value: number; href?: string }[] = !stats ? [] : [
     { label: "Usuarios", value: stats.usersTotal },
     { label: "Nuevos 7 días", value: stats.usersNew7d },
     { label: "Nuevos 30 días", value: stats.usersNew30d },
@@ -41,14 +41,16 @@ export default async function AdminPage() {
     { label: "Reportes nuevos", value: stats.feedbackNew, href: "/admin/reportes?status=nuevo" },
     { label: "Errores 24 h", value: stats.errors24h, href: "/admin/errores" },
   ];
-  const max = Math.max(0, ...stats.checkinsDaily.map((d) => d.count));
+  const max = Math.max(0, ...(stats?.checkinsDaily ?? []).map((d) => d.count));
 
   return (
     <main className="mx-auto w-full max-w-3xl px-5 py-8">
       <AdminNav current="resumen" />
       <h1 className="text-title text-ink">Resumen</h1>
-      {statsRes.error ? <p className="mt-4 text-body text-ink">No se pudieron leer las métricas.</p> : null}
+      {!stats ? <p className="mt-4 text-body text-ink">No se pudieron leer las métricas.</p> : null}
 
+      {stats ? (
+        <>
       <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {cards.map((c) => {
           const inner = (
@@ -94,9 +96,12 @@ export default async function AdminPage() {
           ))}
         </ul>
       )}
+        </>
+      ) : null}
 
       <h2 className="mt-8 text-body font-semibold text-ink">Acciones recientes</h2>
-      {actions.length === 0 ? <p className="mt-3 text-body text-ink">Sin acciones.</p> : null}
+      {actionsRes.error ? <p className="mt-3 text-body text-ink">No pudimos cargar las acciones.</p> : null}
+      {!actionsRes.error && actions.length === 0 ? <p className="mt-3 text-body text-ink">Sin acciones.</p> : null}
       <ul className="mt-3 flex flex-col gap-2">
         {actions.map((a) => (
           <li key={a.id} className="rounded-xl border border-line p-3 text-caption text-ink">

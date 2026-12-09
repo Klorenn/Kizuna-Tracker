@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTION_LABEL, barPercent, toAdminStats } from "@/lib/admin/stats";
+import { ACTION_LABEL, barPercent, parseAdminStats, toAdminStats } from "@/lib/admin/stats";
 
 const zeros = {
   usersTotal: 0, usersNew7d: 0, usersNew30d: 0, usersDeleted: 0, active7d: 0,
@@ -36,4 +36,16 @@ describe("barPercent", () => {
 
 describe("ACTION_LABEL", () => {
   it("labels suspend", () => expect(ACTION_LABEL.suspend).toBe("Suspendió"));
+});
+
+describe("parseAdminStats", () => {
+  it("returns null for unusable input", () => {
+    expect(parseAdminStats(null)).toBeNull();
+    expect(parseAdminStats(undefined)).toBeNull();
+    expect(parseAdminStats("x")).toBeNull();
+    expect(parseAdminStats([])).toBeNull();
+  });
+  it("maps a valid object", () => {
+    expect(parseAdminStats({ users_total: 4 })?.usersTotal).toBe(4);
+  });
 });
