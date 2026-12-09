@@ -1,0 +1,119 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
+import { canSuspend, parseGrant, parseSuspend, type AdminCode } from '@/lib/admin/actions'
+import { requireAdmin } from '@/lib/admin/require-admin'
+import { isUuid } from '@/lib/admin/users'
+import { createAdminClient } from '@/lib/supabase/admin'
+
+type Admin = ReturnType<typeof createAdminClient>
+
+function done(userId: string, code: AdminCode, ok: boolean): never {
+  if (ok) revalidatePath('/admin')
+  redirect(`/admin/usuarios/${userId}?${ok ? 'ok' : 'error'}=${code}`)
+}
+
+function bad(): never {
+  redirect('/admin/usuarios?error=invalid')
+}
+
+async function audit(admin: Admin, adminId: string, userId: string, action: string, detail: string | null): Promise<boolean> {
+  const { error } = await admin.from('admin_actions').insert({ admin_id: adminId, target_user_id: userId, action, detail })
+  return !error
+}
+
+async function readProfile(admin: Admin, userId: string) {
+  const { data, error } = await admin.from('profiles').select('username, deleted_at').eq('id', userId).maybeSingle()
+  return { profile: data, error }
+}
+
+/** Server actions are public POST endpoints: requireAdmin first, then validate, guard, act, audit. */
+export async function grantPlus(fd: FormData): Promise<never> {
+  const { userId: adminId } = await requireAdmin()
+  const p = parseGrant(fd)
+  if (!p.ok) {
+    const id = fd.get('userId')
+    if (isUuid(id)) done(id, 'invalid', false)
+    bad()
+  }
+
+  const admin = createAdminClient()
+  const { profile, error } = await readProfile(admin, p.userId)
+  if (error) done(p.userId, 'failed', false)
+  if (!profile || !profile.username) done(p.userId, 'not_found', false)
+  if (profile.deleted_at) done(p.userId, 'deleted', false)
+
+  const { error: rpcError } = await admin.rpc('grant_plus', { p_username: profile.username, p_months: p.months, p_reason: p.reason })
+  if (rpcError) done(p.userId, 'failed', false)
+  if (!(await audit(admin, adminId, p.userId, 'grant_plus', `${p.months} meses: ${p.reason}`))) done(p.userId, 'audit_failed', false)
+  done(p.userId, 'granted', true)
+}
+
+export async function revokePlusGrant(fd: FormData): Promise<never> {
+  const { userId: adminId } = await requireAdmin()
+  const userId = fd.get('userId')
+  const grantId = fd.get('grantId')
+  if (!isUuid(userId)) bad()
+  if (!isUuid(grantId)) done(userId, 'invalid', false)
+
+  const admin = createAdminClient()
+  const { data: grant, error } = await admin
+    .from('plus_grants')
+    .select('id, user_id')
+    .eq('id', grantId)
+    .eq('user_id', userId)
+    .is('revoked_at', null)
+    .maybeSingle()
+  if (error) done(userId, 'failed', false)
+  if (!grant || grant.user_id !== userId) done(userId, 'not_found', false)
+
+  const { error: rpcError } = await admin.rpc('revoke_plus_grant', { p_id: grantId })
+  if (rpcError) done(userId, 'failed', false)
+  if (!(await audit(admin, adminId, userId, 'revoke_plus', grantId))) done(userId, 'audit_failed', false)
+  done(userId, 'revoked', true)
+}
+
+export async function suspendUser(fd: FormData): Promise<never> {
+  const { userId: adminId } = await requireAdmin()
+  const p = parseSuspend(fd)
+  if (!p.ok) {
+    const id = fd.get('userId')
+    if (isUuid(id)) done(id, 'invalid', false)
+    bad()
+  }
+  const guard = canSuspend(adminId, p.userId, process.env.ADMIN_USER_IDS)
+  if (guard) done(p.userId, guard, false)
+
+  const admin = createAdminClient()
+  const { profile, error } = await readProfile(admin, p.userId)
+  if (error) done(p.userId, 'failed', false)
+  if (!profile) done(p.userId, 'not_found', false)
+  if (profile.deleted_at) done(p.userId, 'deleted', false)
+
+  const { error: banError } = await admin.auth.admin.updateUserById(p.userId, { ban_duration: '876000h' })
+  if (banError) done(p.userId, 'failed', false)
+  // The ban stands even if closing sessions fails; log it either way and report the gap.
+  const { error: sessionsError } = await admin.rpc('admin_revoke_sessions', { p_user: p.userId })
+  const logged = await audit(admin, adminId, p.userId, 'suspend', p.reason)
+  if (sessionsError) done(p.userId, 'failed', false)
+  if (!logged) done(p.userId, 'audit_failed', false)
+  done(p.userId, 'suspended', true)
+}
+
+export async function unsuspendUser(fd: FormData): Promise<never> {
+  const { userId: adminId } = await requireAdmin()
+  const userId = fd.get('userId')
+  if (!isUuid(userId)) bad()
+
+  const admin = createAdminClient()
+  const { profile, error } = await readProfile(admin, userId)
+  if (error) done(userId, 'failed', false)
+  if (!profile) done(userId, 'not_found', false)
+  if (profile.deleted_at) done(userId, 'deleted', false)
+
+  const { error: unbanError } = await admin.auth.admin.updateUserById(userId, { ban_duration: 'none' })
+  if (unbanError) done(userId, 'failed', false)
+  if (!(await audit(admin, adminId, userId, 'unsuspend', null))) done(userId, 'audit_failed', false)
+  done(userId, 'unsuspended', true)
+}

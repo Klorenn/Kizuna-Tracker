@@ -128,6 +128,7 @@ export function supabaseDeleteDeps(
         .or(`creator_id.eq.${userId},rival_id.eq.${userId}`);
       must(error);
     },
+    // admin_actions, plus_grants and subscription_entitlements are kept on purpose (owner audit and billing).
     async purgeSocial(userId) {
       must((await admin.from("friendships").delete().or(`requester_id.eq.${userId},addressee_id.eq.${userId}`)).error);
       must((await admin.from("invites").delete().eq("inviter_id", userId)).error);

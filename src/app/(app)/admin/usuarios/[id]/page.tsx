@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
+import { revokePlusGrant, grantPlus, suspendUser, unsuspendUser } from "@/app/(app)/admin/usuarios/actions";
 import { AdminNav } from "@/components/admin/AdminNav";
+import { adminMessage, canSuspend } from "@/lib/admin/actions";
 import { formatUtc } from "@/lib/admin/format";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { ACTION_LABEL, type AdminAction } from "@/lib/admin/stats";
@@ -11,10 +13,17 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Usuario", robots: { index: false, follow: false } };
 
-export default async function UsuarioPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdmin();
+export default async function UsuarioPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { userId: actorId } = await requireAdmin();
 
   const { id } = await params;
+  const sp = await searchParams;
   if (!isUuid(id)) notFound();
 
   const admin = createAdminClient();
@@ -44,12 +53,17 @@ export default async function UsuarioPage({ params }: { params: Promise<{ id: st
   const activeGrants = grantRows.filter((g) => !g.revoked_at && Date.parse(g.expires_at) > now);
   const pastGrants = grantRows.filter((g) => !activeGrants.includes(g));
   const fullName = prof ? `${prof.first_name} ${prof.last_name}`.trim() : "";
+  const okMsg = adminMessage(sp.ok);
+  const errMsg = okMsg ? null : adminMessage(sp.error);
+  const canSuspendTarget = canSuspend(actorId, id, process.env.ADMIN_USER_IDS) === null;
   const err = (msg: string) => <p className="text-body text-ink">{msg}</p>;
 
   return (
     <main className="mx-auto w-full max-w-3xl px-5 py-8">
       <AdminNav current="usuarios" />
       <h1 className="text-title text-ink">@{prof?.username ?? "sin usuario"}</h1>
+      {okMsg ? <p role="status" className="mt-3 rounded-xl border border-line p-3 text-body text-ink">{okMsg}</p> : null}
+      {errMsg ? <p role="alert" className="mt-3 rounded-xl border border-line p-3 text-body font-semibold text-ink">{errMsg}</p> : null}
 
       <section className="mt-6" aria-labelledby="cuenta">
         <h2 id="cuenta" className="text-body font-semibold text-ink">Cuenta</h2>
@@ -109,6 +123,14 @@ export default async function UsuarioPage({ params }: { params: Promise<{ id: st
               {activeGrants.map((g) => (
                 <li key={g.id} className="rounded-xl border border-line p-3 text-caption text-ink">
                   Activo · hasta {formatUtc(g.expires_at)} · {g.reason}
+                  <form action={revokePlusGrant} className="mt-2 flex items-center gap-2">
+                    <input type="hidden" name="userId" value={id} />
+                    <input type="hidden" name="grantId" value={g.id} />
+                    <label className="flex items-center gap-1">
+                      <input type="checkbox" required /> Confirmo
+                    </label>
+                    <button type="submit" className="rounded-lg border border-line px-3 py-1">Revocar</button>
+                  </form>
                 </li>
               ))}
             </ul>
@@ -125,8 +147,42 @@ export default async function UsuarioPage({ params }: { params: Promise<{ id: st
         )}
       </section>
 
-      {/* Task 5: action forms (grant / revoke Plus, suspend / unsuspend) go here. */}
-      <section className="mt-6" aria-label="Acciones" data-slot="admin-actions" />
+      <section className="mt-6" aria-label="Acciones" data-slot="admin-actions">
+        <h2 className="text-body font-semibold text-ink">Acciones</h2>
+        {state !== "eliminada" ? (
+          <form action={grantPlus} className="mt-2 flex flex-wrap items-end gap-2 text-caption text-ink">
+            <input type="hidden" name="userId" value={id} />
+            <label className="flex flex-col gap-1">
+              Meses
+              <input type="number" name="months" min={1} max={36} step={1} defaultValue={1} required className="w-20 rounded-lg border border-line px-2 py-1" />
+            </label>
+            <label className="flex flex-col gap-1">
+              Motivo
+              <input type="text" name="reason" maxLength={120} required className="rounded-lg border border-line px-2 py-1" />
+            </label>
+            <button type="submit" className="rounded-lg border border-line px-3 py-1">Regalar Plus</button>
+          </form>
+        ) : null}
+        {state === "activa" && canSuspendTarget ? (
+          <form action={suspendUser} className="mt-3 flex flex-wrap items-end gap-2 text-caption text-ink">
+            <input type="hidden" name="userId" value={id} />
+            <label className="flex flex-col gap-1">
+              Motivo
+              <input type="text" name="reason" maxLength={200} required className="rounded-lg border border-line px-2 py-1" />
+            </label>
+            <label className="flex items-center gap-1">
+              <input type="checkbox" required /> Confirmo
+            </label>
+            <button type="submit" className="rounded-lg border border-line px-3 py-1">Suspender</button>
+          </form>
+        ) : null}
+        {state === "suspendida" ? (
+          <form action={unsuspendUser} className="mt-3">
+            <input type="hidden" name="userId" value={id} />
+            <button type="submit" className="rounded-lg border border-line px-3 py-1 text-caption text-ink">Reactivar</button>
+          </form>
+        ) : null}
+      </section>
 
       <section className="mt-6" aria-labelledby="reportes">
         <h2 id="reportes" className="text-body font-semibold text-ink">Reportes</h2>
