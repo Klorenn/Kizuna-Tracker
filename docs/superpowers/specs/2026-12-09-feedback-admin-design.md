@@ -27,7 +27,7 @@ Screenshots or attachments. Email or push notification to the owner. Replies to 
 ## Data
 Table `public.feedback`:
 - `id uuid pk default gen_random_uuid()`
-- `user_id uuid not null references auth.users on delete cascade`
+- `user_id uuid not null references auth.users on delete cascade` (account deletion is a soft delete, so the cascade never fires; rows are purged by the delete-account flow, `purgeSocial`)
 - `kind text check in ('bug','idea')`
 - `body text check length 10..2000`
 - `status text not null default 'nuevo' check in ('nuevo','visto','hecho','descartado')`

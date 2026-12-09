@@ -139,6 +139,8 @@ export function supabaseDeleteDeps(
       // a soft delete never fires the FK cascade: the widget tokens and pairing codes are purged explicitly
       must((await admin.from("widget_tokens").delete().eq("user_id", userId)).error);
       must((await admin.from("widget_pairing_codes").delete().eq("user_id", userId)).error);
+      // same for feedback: the soft delete leaves auth.users in place, so the cascade never purges it
+      must((await admin.from("feedback").delete().eq("user_id", userId)).error);
     },
     async scrubProfile(userId, patch) {
       must((await admin.from("profiles").update(patch).eq("id", userId)).error);
