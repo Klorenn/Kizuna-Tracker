@@ -6,7 +6,9 @@ import { es } from "date-fns/locale";
 import { redirect } from "next/navigation";
 import { CatAnimation } from "@/components/brand/CatAnimation";
 import { CatPreload } from "@/components/brand/CatPreload";
+import { FirstCheckinCelebration } from "@/components/FirstCheckinCelebration";
 import { FirstRunCard } from "@/components/FirstRunCard";
+import { QuickStart } from "@/components/QuickStart";
 import { DayCompleteWatcher } from "@/components/DayCompleteSheet";
 import { HabitRow, type RowReading } from "@/components/HabitRow";
 import { InstallPrompt } from "@/components/InstallPrompt";
@@ -18,7 +20,6 @@ import { PomodoroBannerLazy } from "@/components/PomodoroBannerLazy";
 import { NotificationBell } from "@/components/NotificationBell";
 import { ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { ProgressRing } from "@/components/ui/ProgressRing";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { checkinDateAllowed } from "@/domain/checkin-window";
@@ -26,6 +27,7 @@ import { addDays } from "@/domain/dates";
 import { buildToday } from "@/domain/today";
 import { hoyCatAssets } from "@/lib/motion/cat-animation";
 import { firstRunSteps } from "@/lib/first-run";
+import { shouldShowFirstRunCard } from "@/lib/first-day";
 import { createServerClient } from "@/lib/supabase/server";
 import { loadTodayData } from "@/lib/today-data";
 import { tripChipForToday } from "@/domain/outing-memory";
@@ -48,7 +50,7 @@ export default async function Home() {
     const { count, error } = await q;
     return error ? true : (count ?? 0) > 0;
   };
-  const [data, month, trips, hasFriend, hasWebPush, hasDevicePush] = await Promise.all([
+  const [data, month, trips, hasFriend, hasWebPush, hasDevicePush, totalCheckins] = await Promise.all([
     loadTodayData(supabase, user.id, getViewerProfile(), now),
     loadMyMonth(rpc),
     loadMyTrips(rpc),
@@ -61,6 +63,12 @@ export default async function Home() {
     ),
     has(supabase.from("push_subscriptions").select("user_id", { count: "exact", head: true }).eq("user_id", user.id)),
     has(supabase.from("device_push_tokens").select("user_id", { count: "exact", head: true }).eq("user_id", user.id)),
+    // the account's all-time check-in count decides "first check-in"; null on a failed read (never celebrates)
+    supabase
+      .from("checkins")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .then(({ count, error }) => (error ? null : (count ?? 0))),
   ]);
   if (!data.ok && data.missingProfile) redirect("/login?error=perfil");
   if (!data.ok) {
@@ -137,21 +145,12 @@ export default async function Home() {
           </Link>
         </p>
       ) : null}
-      {steps.some((step) => !step.done) ? <FirstRunCard steps={steps} /> : null}
+      {shouldShowFirstRunCard({ habitCount: habits.length, stepsLeft: steps.some((step) => !step.done) }) ? (
+        <FirstRunCard steps={steps} />
+      ) : null}
       {view.total === 0 ? (
         <>
-          <Card>
-            <EmptyState
-              title="Todavía no tienes hábitos"
-              body="Crea el primero. Puede ser algo pequeño, como tomar agua."
-              action={
-                <ButtonLink href="/habitos/nuevo" className="w-auto!">
-                  <Plus size={20} weight="light" aria-hidden />
-                  Crear hábito
-                </ButtonLink>
-              }
-            />
-          </Card>
+          <QuickStart />
           <p className="flex items-center gap-3 text-small text-muted">
             <Camera size={20} weight="light" className="shrink-0" aria-hidden />
             Los hábitos de gimnasio piden una foto en vivo como prueba.
@@ -207,6 +206,11 @@ export default async function Home() {
             <Plus size={20} weight="light" aria-hidden />
             Nuevo hábito
           </ButtonLink>
+          <FirstCheckinCelebration
+            totalCheckins={totalCheckins}
+            todayCheckins={todayCheckins.length}
+            hasPush={hasWebPush || hasDevicePush}
+          />
           <DayCompleteWatcher
             today={today}
             done={view.doneCount}
