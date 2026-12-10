@@ -46,6 +46,10 @@ describe("analyzeShared (synthetic graphs)", () => {
   it("flags a whitelisted path that does not exist", () => {
     expect(analyzeShared(mem({}), ["src/lib/gone.ts"], []).violations).toEqual(["whitelisted file src/lib/gone.ts does not exist"]);
   });
+  it("does not mistake a \"from\" string literal in a type (Pick<Client, \"from\">) for an import", () => {
+    const src = 'import type { C } from "@supabase/supabase-js"\nexport async function f(c: Pick<C, "from">,\n  n = 1,\n) { return c.from("t") }';
+    expect(analyzeShared(mem({ "src/lib/x.ts": src }), ["src/lib/x.ts"], ["@supabase/supabase-js"]).violations).toEqual([]);
+  });
   it("resolves relative imports, index files and .tsx", () => {
     const files = { "src/lib/a.ts": "import './sub'\nimport { q } from './q'", "src/lib/sub/index.ts": "export {}", "src/lib/q.tsx": "export const q = 1" };
     expect(analyzeShared(mem(files), ["src/lib/a.ts", "src/lib/sub/index.ts", "src/lib/q.tsx"], []).violations).toEqual([]);

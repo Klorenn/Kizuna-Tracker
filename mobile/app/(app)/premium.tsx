@@ -9,7 +9,7 @@ import { obfuscatedPlayAccountId } from "../../src/lib/play-account-id";
 import { supabase } from "../../src/lib/supabase";
 import { env } from "../../src/lib/env";
 import { useTheme } from "../../src/theme/ThemeProvider";
-import { hasPlusAccess } from "../../../src/lib/subscription-access";
+import { giftCopy, loadPremiumState, premiumState, type PremiumState } from "../../src/lib/plus-status";
 import { leavePremium } from "../../src/lib/premium-back";
 import { offerForPlan, PLUS_PRODUCT_ID, priceCopy, type PlusPlan } from "../../src/lib/plus-offer";
 
@@ -23,7 +23,7 @@ export default function PremiumScreen() {
   const [plan, setPlan] = useState<Plan>("monthly");
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [entitlement, setEntitlement] = useState<{ plan: string; status: string; expires_at: string } | null>(null);
+  const [premium, setPremium] = useState<PremiumState | null>(null);
   const seen = useRef(new Set<string>());
   const verifyRef = useRef<(purchase: Purchase) => Promise<void>>(async () => undefined);
 
@@ -37,7 +37,17 @@ export default function PremiumScreen() {
   const { connected, subscriptions, fetchProducts, requestPurchase, finishTransaction, getAvailablePurchases, availablePurchases } = iap;
   const subscription = useMemo(() => subscriptions.find((item) => item.id === PLUS_PRODUCT_ID), [subscriptions]);
   const offer = offerForPlan(subscription, plan);
-  const plusActive = hasPlusAccess(entitlement);
+  // same rule as the web: Play entitlement OR an active owner gift (timed or forever)
+  const plusActive = premium?.plus ?? false;
+  const gift = premium?.gift ?? null;
+  const canPurchase = premium?.canPurchase ?? false;
+  const refreshPremium = useCallback(async () => {
+    try {
+      setPremium((await loadPremiumState(supabase())).state);
+    } catch {
+      setPremium((current) => current ?? premiumState(null, []));
+    }
+  }, []);
 
   const syncPurchase = useCallback(async (purchase: Purchase) => {
     const token = purchase.purchaseToken;
@@ -53,8 +63,7 @@ export default function PremiumScreen() {
       });
       if (!response.ok) throw new Error("purchase_verification_failed");
       await finishTransaction({ purchase, isConsumable: false });
-      const { data } = await supabase().from("subscription_entitlements").select("plan,status,expires_at").maybeSingle();
-      setEntitlement(data ?? null);
+      await refreshPremium();
       setMessage("Kizuna Plus está activado en tu cuenta.");
     } catch {
       seen.current.delete(token);
@@ -62,7 +71,7 @@ export default function PremiumScreen() {
     } finally {
       setBusy(false);
     }
-  }, [finishTransaction, session]);
+  }, [finishTransaction, refreshPremium, session]);
   verifyRef.current = syncPurchase;
 
   useEffect(() => {
@@ -76,8 +85,8 @@ export default function PremiumScreen() {
   }, [availablePurchases]);
 
   useEffect(() => {
-    void supabase().from("subscription_entitlements").select("plan,status,expires_at").maybeSingle().then(({ data }) => setEntitlement(data ?? null));
-  }, []);
+    void refreshPremium();
+  }, [refreshPremium]);
 
   // the web opened this screen with replace: "‹ Perfil" and Android back reopen the web instead of doing nothing / exiting
   useEffect(() => {
@@ -89,7 +98,7 @@ export default function PremiumScreen() {
   }, [router]);
 
   const buy = async () => {
-    if (!offer?.offerTokenAndroid || !session?.user.id || busy) return;
+    if (!canPurchase || !offer?.offerTokenAndroid || !session?.user.id || busy) return;
     setBusy(true);
     setMessage(null);
     try {
@@ -157,20 +166,32 @@ export default function PremiumScreen() {
         <Text style={[styles.benefit, { color: colors.text }]}>13 colores adicionales para Kizuna</Text>
         <Text style={[styles.benefit, { color: colors.text }]}>Exporta tus check-ins en CSV</Text>
       </View>
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        {(["monthly", "annual"] as const).map((item) => {
-          const selected = plan === item;
-          return (
-            <Pressable key={item} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => setPlan(item)} style={[styles.plan, { borderColor: selected ? colors.accent : colors.line, backgroundColor: selected ? colors.accentSoft : colors.surface, borderRadius: radius.md }]}>
-              <Text style={{ color: colors.text, fontWeight: selected ? "700" : "500" }}>{PLAN_TITLE[item]}</Text>
-              <Text style={{ color: colors.muted, fontSize: 12 }}>{item === "monthly" ? "Cada mes" : "Cada año"}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>{priceCopy(offer, plan)}</Text>
-      {plusActive && entitlement ? (
-        <Text style={{ color: colors.text, fontWeight: "600" }}>Plus activo hasta {new Date(entitlement.expires_at).toLocaleDateString()}.</Text>
+      {gift ? (
+        <View accessibilityRole="summary" style={[styles.exportBox, { borderColor: colors.accent, borderRadius: radius.md, backgroundColor: colors.accentSoft }]}>
+          <Text style={{ color: colors.text, fontSize: 17, fontWeight: "700" }}>{giftCopy(gift).title}</Text>
+          <Text style={{ color: colors.muted, fontSize: 14 }}>{giftCopy(gift).detail}</Text>
+          {premium?.playActive ? (
+            <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>Tu suscripción de Google Play sigue activa. Puedes gestionarla o cancelarla abajo.</Text>
+          ) : null}
+        </View>
+      ) : (
+        <>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            {(["monthly", "annual"] as const).map((item) => {
+              const selected = plan === item;
+              return (
+                <Pressable key={item} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => setPlan(item)} style={[styles.plan, { borderColor: selected ? colors.accent : colors.line, backgroundColor: selected ? colors.accentSoft : colors.surface, borderRadius: radius.md }]}>
+                  <Text style={{ color: colors.text, fontWeight: selected ? "700" : "500" }}>{PLAN_TITLE[item]}</Text>
+                  <Text style={{ color: colors.muted, fontSize: 12 }}>{item === "monthly" ? "Cada mes" : "Cada año"}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>{priceCopy(offer, plan)}</Text>
+        </>
+      )}
+      {premium?.source === "play" && premium.playExpiresAt ? (
+        <Text style={{ color: colors.text, fontWeight: "600" }}>Plus activo hasta {new Date(premium.playExpiresAt).toLocaleDateString()}.</Text>
       ) : null}
       {plusActive ? (
         <View style={[styles.exportBox, { borderColor: colors.line, borderRadius: radius.md, backgroundColor: colors.surface }]}>
@@ -181,9 +202,11 @@ export default function PremiumScreen() {
           </Pressable>
         </View>
       ) : null}
-      <Pressable accessibilityRole="button" disabled={!connected || !offer?.offerTokenAndroid || busy || plusActive} onPress={() => void buy()} style={[styles.primary, { backgroundColor: colors.accent, borderRadius: radius.md, opacity: !connected || !offer?.offerTokenAndroid || busy || plusActive ? 0.55 : 1 }]}>
-        {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={{ color: colors.onAccent, fontSize: 16, fontWeight: "700" }}>{plusActive ? "Kizuna Plus activo" : offer ? "Continuar con Google Play" : "Planes no disponibles"}</Text>}
-      </Pressable>
+      {gift ? null : (
+        <Pressable accessibilityRole="button" disabled={!connected || !offer?.offerTokenAndroid || busy || !canPurchase} onPress={() => void buy()} style={[styles.primary, { backgroundColor: colors.accent, borderRadius: radius.md, opacity: !connected || !offer?.offerTokenAndroid || busy || !canPurchase ? 0.55 : 1 }]}>
+          {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={{ color: colors.onAccent, fontSize: 16, fontWeight: "700" }}>{plusActive ? "Kizuna Plus activo" : offer ? "Continuar con Google Play" : "Planes no disponibles"}</Text>}
+        </Pressable>
+      )}
       {message ? <Text accessibilityRole="alert" style={{ color: colors.muted, textAlign: "center", lineHeight: 19 }}>{message}</Text> : null}
       <Pressable accessibilityRole="button" onPress={() => void restore()} disabled={!connected || busy} style={styles.linkButton}>
         <Text style={{ color: colors.accent, textDecorationLine: "underline" }}>Restaurar compra</Text>
@@ -191,7 +214,9 @@ export default function PremiumScreen() {
       <Pressable accessibilityRole="button" onPress={() => void Linking.openURL("https://play.google.com/store/account/subscriptions")} style={styles.linkButton}>
         <Text style={{ color: colors.muted, textDecorationLine: "underline" }}>Gestionar o cancelar suscripción</Text>
       </Pressable>
-      <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: "center" }}>La prueba gratis de un mes se ofrece a cuentas elegibles. Al terminar, comienza la renovación al precio y período que muestra Google Play antes de confirmar. Cancela antes de que termine la prueba para evitar el primer cobro.</Text>
+      {gift ? null : (
+        <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: "center" }}>La prueba gratis de un mes se ofrece a cuentas elegibles. Al terminar, comienza la renovación al precio y período que muestra Google Play antes de confirmar. Cancela antes de que termine la prueba para evitar el primer cobro.</Text>
+      )}
     </ScrollView>
   );
 }
