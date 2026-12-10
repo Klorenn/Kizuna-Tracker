@@ -14,6 +14,18 @@
   }
 }
 
+/* "Not applicable" calendar cell (a day before the habit existed): thin diagonal stripes in the
+   outline tone, so it reads apart from a missed day (solid line fill) and a future day (outline ring)
+   in both themes; the tokens flip with the theme. */
+.cell-hatch {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--color-outline-strong) 0 1px,
+    transparent 1px 4px
+  );
+  opacity: 0.55;
+}
+
 /* Habit identity color, scoped: <el data-habit-color="salvia"> exposes --habit and --habit-soft
    to its subtree (bg-(--habit), fill-(--habit), border-(--habit)...). */
 [data-habit-color="salvia"] {

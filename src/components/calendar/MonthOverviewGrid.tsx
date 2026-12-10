@@ -12,11 +12,11 @@ const ALL_LEVEL = [
   "bg-accent2",
 ];
 
-function cellClass(c: OverviewCell, mode: "single" | "all") {
+export function overviewCellClass(c: OverviewCell, mode: "single" | "all") {
   if (!c.inMonth) return "";
   if (c.future) return "ring-1 ring-inset ring-line";
-  // before the habit existed: not applicable, so it must not read as a missed (grey) day
-  if (c.beforeStart) return "border border-dashed border-line";
+  // before the habit existed: not applicable, so neither a missed (grey) day nor an outlined future one
+  if (c.beforeStart) return "cell-hatch";
   if (mode === "single") return c.level > 0 ? "bg-(--habit)" : "bg-line";
   return ALL_LEVEL[c.level];
 }
@@ -59,7 +59,7 @@ export function MonthOverviewGrid({
               </span>
               <span aria-hidden className="grid grid-cols-7 gap-[3px]">
                 {o.cells.flat().map((c) => (
-                  <span key={c.date} className={`aspect-square rounded-[3px] ${cellClass(c, mode)}`} />
+                  <span key={c.date} className={`aspect-square rounded-[3px] ${overviewCellClass(c, mode)}`} />
                 ))}
               </span>
               {o.daysDone === 0 ? (

@@ -10,8 +10,9 @@ describe('MonthOverviewGrid', () => {
     const html = renderToStaticMarkup(
       createElement(MonthOverviewGrid, { items: [{ overview, href: '/resumen', selected: false }], mode: 'all' }),
     )
-    // 9 pre-creation days (1..9) dashed, 11 missed days (10..20) solid grey
-    expect(html.match(/border border-dashed border-line/g)).toHaveLength(9)
+    // 9 pre-creation days (1..9) hatched, 11 missed days (10..20) solid grey
+    expect(html.match(/rounded-\[3px\] cell-hatch"/g)).toHaveLength(9)
+    expect(html).not.toContain('border-dashed')
     expect(html.match(/rounded-\[3px\] bg-line"/g)).toHaveLength(11)
   })
 })
