@@ -1,4 +1,5 @@
 import type { AccountState } from "@/lib/admin/users";
+import { avatarUrl } from "@/lib/avatar";
 
 /** Badge palette for admin status pills. Every badge also carries its label, so color is never the only cue. */
 export type Tone = "accent" | "danger" | "outline" | "neutral";
@@ -80,4 +81,30 @@ const PLAN_LABEL: Record<string, string> = { monthly: "Mensual", annual: "Anual"
 /** Spanish name of a Play plan; unknown values are shown as stored. */
 export function planLabel(plan: string): string {
   return PLAN_LABEL[plan] ?? plan;
+}
+
+const MONTH_LONG = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+/** id -> public avatar URL (same builder as the app), only for profiles that have a photo. */
+export function avatarSrcMap(
+  rows: { id: string; avatar_path: string | null; avatar_updated_at: string | null }[] | null | undefined,
+): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const r of rows ?? []) {
+    const url = avatarUrl(r.avatar_path, r.avatar_updated_at);
+    if (url) m.set(r.id, url);
+  }
+  return m;
+}
+
+/** "Hola, Pau": first name, else username, else just "Hola". */
+export function greetingFor(fullName: string | null | undefined, username: string | null | undefined): string {
+  const who = (fullName ?? "").trim().split(/\s+/)[0] || (username ?? "").trim();
+  return who ? `Hola, ${who}` : "Hola";
+}
+
+/** "miércoles 9 de diciembre" (UTC). */
+export function longDay(ms: number): string {
+  const d = new Date(ms);
+  return `${WEEKDAY[d.getUTCDay()]} ${d.getUTCDate()} de ${MONTH_LONG[d.getUTCMonth()]}`;
 }

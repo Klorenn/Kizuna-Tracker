@@ -1,6 +1,7 @@
 import { CaretLeft, CheckCircle, WarningCircle } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Avatar } from "@/components/ui/Avatar";
 import { formatUtc } from "@/lib/admin/format";
 import { relativeTime, type Tone } from "@/lib/admin/view";
 
@@ -147,18 +148,9 @@ export function FilterChips({
   );
 }
 
-/** Round letter avatar (admin lists never load user photos). */
-export function Initial({ letter, size = "md" }: { letter: string; size?: "md" | "lg" }) {
-  return (
-    <span
-      aria-hidden
-      className={`flex shrink-0 items-center justify-center rounded-full bg-accent-soft font-semibold text-accent ${
-        size === "lg" ? "size-16 text-[26px]" : "size-10 text-[16px]"
-      }`}
-    >
-      {letter}
-    </span>
-  );
+/** Profile photo as the app renders it (same Avatar), initials when there is none. */
+export function UserAvatar({ name, src, size = "M", zoom = false }: { name: string; src?: string | null; size?: "S" | "M" | "L"; zoom?: boolean }) {
+  return <Avatar name={name} src={src} size={size} zoom={zoom} />;
 }
 
 /** Relative time ("hace 3 h") with the exact UTC timestamp as tooltip and machine value. */

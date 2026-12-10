@@ -1,6 +1,6 @@
 import { Gift, Tray } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
-import { AdminShell, Alert, Badge, CapNote, Empty, FilterChips, Initial, Panel } from "@/components/admin/ui";
+import { AdminShell, Alert, Badge, CapNote, Empty, FilterChips, Panel, UserAvatar } from "@/components/admin/ui";
 import { formatUtc } from "@/lib/admin/format";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import {
@@ -11,7 +11,7 @@ import {
   parseStatusFilter,
   withUsernames,
 } from "@/lib/admin/subscriptions";
-import { entitlementTone, formatDay, initialOf, planLabel } from "@/lib/admin/view";
+import { entitlementTone, avatarSrcMap, formatDay, planLabel } from "@/lib/admin/view";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -49,11 +49,13 @@ export default async function SuscripcionesPage({
   const grantRows = grants.data ?? [];
   const userIds = [...new Set([...entRows, ...grantRows].map((r) => r.user_id))];
   let profiles: { id: string; username: string }[] = [];
+  let avatars = new Map<string, string>();
   let profilesFailed = false;
   if (userIds.length > 0) {
-    const res = await admin.from("profiles").select("id, username").in("id", userIds);
+    const res = await admin.from("profiles").select("id, username, avatar_path, avatar_updated_at").in("id", userIds);
     if (res.error) profilesFailed = true;
-    profiles = (res.data ?? []).filter((p): p is { id: string; username: string } => !!p.username);
+    avatars = res.error ? avatars : avatarSrcMap(res.data);
+    profiles = (res.data ?? []).flatMap((p) => (p.username ? [{ id: p.id, username: p.username }] : []));
   }
   const entitlements = withUsernames(entRows, profiles);
   const giftRows = withUsernames(grantRows, profiles);
@@ -90,7 +92,7 @@ export default async function SuscripcionesPage({
               {entitlements.map((r) => (
                 <li key={r.user_id}>
                   <Link href={`/admin/usuarios/${r.user_id}`} className={row}>
-                    <Initial letter={initialOf(r.username, null)} />
+                    <UserAvatar name={r.username ?? "?"} src={avatars.get(r.user_id)} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         {who(r.username)}
@@ -118,7 +120,7 @@ export default async function SuscripcionesPage({
               {giftRows.map((r) => (
                 <li key={r.id}>
                   <Link href={`/admin/usuarios/${r.user_id}`} className={row}>
-                    <Initial letter={initialOf(r.username, null)} />
+                    <UserAvatar name={r.username ?? "?"} src={avatars.get(r.user_id)} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         {who(r.username)}

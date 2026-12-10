@@ -4,23 +4,24 @@ import { AdminShell, Alert, Badge, Empty, Panel } from "@/components/admin/ui";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { parseAdminStats } from "@/lib/admin/stats";
 import { ENTITLEMENT_STATUS_LABEL, type EntitlementStatus } from "@/lib/admin/subscriptions";
-import { entitlementTone, formatDay, percentOf, planLabel } from "@/lib/admin/view";
+import { entitlementTone, formatDay, greetingFor, longDay, percentOf, planLabel } from "@/lib/admin/view";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Resumen", robots: { index: false, follow: false } };
 
 export default async function AdminPage() {
-  await requireAdmin();
+  const { userId } = await requireAdmin();
 
   const admin = createAdminClient();
-  const [statsRes, actionsRes] = await Promise.all([
+  const [statsRes, actionsRes, meRes] = await Promise.all([
     admin.rpc("admin_stats"),
     admin
       .from("admin_actions")
       .select("id,admin_id,target_user_id,action,detail,created_at")
       .order("created_at", { ascending: false })
       .limit(50),
+    admin.from("profiles").select("username, first_name, last_name").eq("id", userId).maybeSingle(),
   ]);
 
   const stats = statsRes.error ? null : parseAdminStats(statsRes.data);
@@ -34,12 +35,16 @@ export default async function AdminPage() {
   }
 
   const now = Date.now();
+  const me = meRes.error ? null : meRes.data;
   const icon = { size: 18, weight: "fill" as const };
   const days = stats?.checkinsDaily ?? [];
   const checkinTotal = days.reduce((s, d) => s + d.count, 0);
 
   return (
-    <AdminShell title="Resumen" description="Cómo va Kizuna hoy: usuarios, actividad y lo que hay que revisar.">
+    <AdminShell
+      title={greetingFor(me ? `${me.first_name} ${me.last_name}` : null, me?.username)}
+      description={`${longDay(now)}. Cómo va Kizuna hoy: usuarios, actividad y lo que hay que revisar.`}
+    >
       {!stats ? <Alert tone="error">No se pudieron leer las métricas.</Alert> : null}
 
       {stats ? (

@@ -30,7 +30,7 @@ export function StatTile({
         </p>
         <span
           aria-hidden
-          className={`flex size-8 shrink-0 items-center justify-center rounded-full ${
+          className={`flex size-9 shrink-0 items-center justify-center rounded-[10px] ${
             attention ? "bg-alert-soft text-alert-text" : "bg-accent-soft text-accent"
           }`}
         >
@@ -45,7 +45,7 @@ export function StatTile({
   );
   const box = "block h-full rounded-lg border border-line bg-surface p-4 shadow-card";
   return href ? (
-    <Link href={href} className={`${box} transition-colors duration-[120ms] hover:border-outline-strong`}>
+    <Link href={href} className={`${box} transition-colors duration-[120ms] hover:border-accent/40`}>
       {body}
     </Link>
   ) : (

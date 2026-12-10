@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   accountStateTone,
   dayTick,
@@ -84,4 +84,37 @@ describe("planLabel", () => {
   it("keeps unknown values as they are", () => {
     expect(planLabel("weekly")).toBe("weekly");
   });
+});
+
+import { avatarSrcMap, greetingFor, longDay } from "@/lib/admin/view";
+
+describe("avatarSrcMap", () => {
+  const prev = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  beforeAll(() => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54321";
+  });
+  afterAll(() => {
+    if (prev === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = prev;
+  });
+  it("maps ids with a photo to the public avatar URL", () => {
+    const m = avatarSrcMap([{ id: "a", avatar_path: "a/1.jpg", avatar_updated_at: null }]);
+    expect(m.get("a")).toBe("http://127.0.0.1:54321/storage/v1/object/public/avatars/a/1.jpg");
+  });
+  it("skips rows without a path and tolerates null input", () => {
+    expect(avatarSrcMap([{ id: "b", avatar_path: null, avatar_updated_at: null }]).size).toBe(0);
+    expect(avatarSrcMap(null).size).toBe(0);
+  });
+});
+
+describe("greetingFor", () => {
+  it("uses the first name", () => expect(greetingFor("Pau Koh", "pau")).toBe("Hola, Pau"));
+  it("falls back to the username, then nothing", () => {
+    expect(greetingFor("", "pau")).toBe("Hola, pau");
+    expect(greetingFor(null, null)).toBe("Hola");
+  });
+});
+
+describe("longDay", () => {
+  it("writes weekday, day and month in Spanish (UTC)", () => expect(longDay(Date.UTC(2026, 11, 9, 12))).toBe("miércoles 9 de diciembre"));
 });

@@ -33,7 +33,7 @@ export function AdminNavList({ current, variant }: { current: AdminSection | nul
                 className={
                   sidebar
                     ? `flex h-10 items-center gap-2.5 rounded-md px-3 text-[15px] transition-colors duration-[120ms] focus-visible:outline-offset-[-2px] ${
-                        active ? "bg-accent-soft font-semibold text-accent" : "font-medium text-muted hover:bg-field hover:text-ink"
+                        active ? "bg-surface font-semibold text-accent shadow-card ring-1 ring-accent/25" : "font-medium text-muted hover:bg-surface/70 hover:text-ink"
                       }`
                     : `flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-[14px] transition-colors duration-[120ms] focus-visible:outline-offset-[-2px] ${
                         active ? "bg-raised font-semibold text-ink shadow-card" : "font-medium text-muted hover:text-ink"

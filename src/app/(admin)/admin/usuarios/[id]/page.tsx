@@ -3,14 +3,15 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { revokePlusGrant, grantPlus, suspendUser, unsuspendUser } from "@/app/(admin)/admin/usuarios/actions";
 import { ActionTimeline } from "@/components/admin/summary";
-import { AdminShell, Alert, Badge, Empty, Initial, Panel, When } from "@/components/admin/ui";
+import { AdminShell, Alert, Badge, Empty, Panel, UserAvatar, When } from "@/components/admin/ui";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Input } from "@/components/ui/Input";
 import { adminMessage, canSuspend } from "@/lib/admin/actions";
 import { formatUtc } from "@/lib/admin/format";
+import { fetchAvatarSrcs } from "@/lib/admin/avatars";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { ACCOUNT_STATE_LABEL, accountState, detailOutcome, isUuid } from "@/lib/admin/users";
-import { accountStateTone, entitlementTone, feedbackStatusTone, formatDay, initialOf, planLabel } from "@/lib/admin/view";
+import { accountStateTone, entitlementTone, feedbackStatusTone, formatDay, planLabel } from "@/lib/admin/view";
 import { ENTITLEMENT_STATUS_LABEL, type EntitlementStatus } from "@/lib/admin/subscriptions";
 import { FEEDBACK_KIND_LABEL, FEEDBACK_STATUS_LABEL, type FeedbackKind, type FeedbackStatus } from "@/lib/feedback/feedback";
 import { plusAccess } from "@/lib/subscription-access";
@@ -84,6 +85,7 @@ export default async function UsuarioPage({
   const canGrant = !lookupFailed && state !== "eliminada";
   const canSuspendNow = !lookupFailed && state === "activa" && canSuspendTarget;
   const canUnsuspend = !lookupFailed && state === "suspendida";
+  const avatarSrc = (await fetchAvatarSrcs(admin, [id])).get(id) ?? null;
   const handle = `@${prof?.username ?? "sin usuario"}`;
 
   return (
@@ -99,7 +101,7 @@ export default async function UsuarioPage({
             ) : (
               <>
                 <div className="flex items-center gap-4">
-                  <Initial size="lg" letter={initialOf(prof?.username, fullName)} />
+                  <UserAvatar size="L" zoom name={fullName || prof?.username || "?"} src={avatarSrc} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[17px] font-semibold text-ink">{fullName || "—"}</p>
                     <p className="truncate text-small text-muted">{handle}</p>

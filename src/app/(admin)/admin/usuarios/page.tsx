@@ -1,9 +1,10 @@
 import { CaretLeft, CaretRight, MagnifyingGlass, UserCircleDashed, UsersThree } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
-import { AdminShell, Alert, Badge, CapNote, Empty, Initial, When } from "@/components/admin/ui";
+import { AdminShell, Alert, Badge, CapNote, Empty, UserAvatar, When } from "@/components/admin/ui";
+import { fetchAvatarSrcs } from "@/lib/admin/avatars";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { ACCOUNT_STATE_LABEL, USERS_PAGE_SIZE, accountState, normalizeSearchQuery, pageCount, parsePage } from "@/lib/admin/users";
-import { accountStateTone, formatDay, initialOf } from "@/lib/admin/view";
+import { accountStateTone, formatDay } from "@/lib/admin/view";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -55,6 +56,7 @@ export default async function UsuariosPage({
       total = rows[0]?.total ?? 0;
     }
   }
+  const avatars = await fetchAvatarSrcs(createAdminClient(), rows.map((r) => r.id));
   const pages = pageCount(total, USERS_PAGE_SIZE);
   const now = Date.now();
 
@@ -119,7 +121,7 @@ export default async function UsuariosPage({
                   href={`/admin/usuarios/${u.id}`}
                   className="flex h-full items-center gap-3 rounded-lg border border-line bg-surface p-4 shadow-card transition-colors duration-[120ms] hover:border-outline-strong"
                 >
-                  <Initial letter={initialOf(u.username, u.display_name)} />
+                  <UserAvatar name={u.display_name || u.username || "?"} src={avatars.get(u.id)} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <p className="min-w-0 truncate text-body font-semibold text-ink">@{u.username ?? "sin usuario"}</p>
