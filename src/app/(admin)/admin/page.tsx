@@ -14,7 +14,7 @@ export default async function AdminPage() {
   const { userId } = await requireAdmin();
 
   const admin = createAdminClient();
-  const [statsRes, actionsRes, meRes, pendingNewRes] = await Promise.all([
+  const [statsRes, actionsRes, meRes] = await Promise.all([
     admin.rpc("admin_stats"),
     admin
       .from("admin_actions")
@@ -22,12 +22,9 @@ export default async function AdminPage() {
       .order("created_at", { ascending: false })
       .limit(50),
     admin.from("profiles").select("username, first_name, last_name").eq("id", userId).maybeSingle(),
-    // admin_stats counts every status 'nuevo'; solved reports must not count, so recount here.
-    admin.from("feedback").select("id", { count: "exact", head: true }).eq("status", "nuevo").is("resolved_at", null),
   ]);
 
-  const parsed = statsRes.error ? null : parseAdminStats(statsRes.data);
-  const stats = parsed && !pendingNewRes.error ? { ...parsed, feedbackNew: pendingNewRes.count ?? parsed.feedbackNew } : parsed;
+  const stats = statsRes.error ? null : parseAdminStats(statsRes.data);
   const actions = actionsRes.error ? [] : (actionsRes.data ?? []);
 
   const targetIds = [...new Set(actions.map((a) => a.target_user_id).filter((id): id is string => !!id))];
@@ -77,7 +74,7 @@ export default async function AdminPage() {
                 label="Reportes nuevos"
                 value={stats.feedbackNew}
                 hint={stats.feedbackNew > 0 ? "Por revisar" : "Todo revisado"}
-                href="/admin/reportes?status=nuevo"
+                href="/admin/reportes"
                 attention={stats.feedbackNew > 0}
               />
             </li>

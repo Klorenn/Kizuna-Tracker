@@ -4,8 +4,9 @@ const ADMIN = '11111111-1111-4111-8111-111111111111'
 const OTHER = '22222222-2222-4222-8222-222222222222'
 const ID = '33333333-3333-4333-8333-333333333333'
 
-const { getUser, eq, update, revalidatePath } = vi.hoisted(() => ({
+const { getUser, eq, is, update, revalidatePath } = vi.hoisted(() => ({
   getUser: vi.fn(),
+  is: vi.fn(),
   eq: vi.fn(),
   update: vi.fn(),
   revalidatePath: vi.fn(),
@@ -37,7 +38,8 @@ function form(id: string) {
 beforeEach(() => {
   vi.clearAllMocks()
   process.env.ADMIN_USER_IDS = ADMIN
-  eq.mockResolvedValue({ error: null })
+  is.mockResolvedValue({ error: null })
+  eq.mockImplementation(() => Object.assign(Promise.resolve({ error: null }), { is }))
   update.mockReturnValue({ eq })
   getUser.mockResolvedValue({ data: { user: { id: ADMIN } } })
 })
@@ -67,6 +69,7 @@ describe('resolveFeedback', () => {
     await resolveFeedback(form(ID))
     expect(update).toHaveBeenCalledWith({ resolved_at: expect.any(String), resolved_by: ADMIN })
     expect(eq).toHaveBeenCalledWith('id', ID)
+    expect(is).toHaveBeenCalledWith('resolved_at', null)
     expect(revalidatePath).toHaveBeenCalledWith('/admin/reportes')
     expect(revalidatePath).toHaveBeenCalledWith('/admin')
   })
