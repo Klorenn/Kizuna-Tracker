@@ -7,7 +7,7 @@ import { loadFeedPage } from "@/lib/activity-feed";
 import { parseCursor, parseFilter, type FeedPage } from "@/lib/feed";
 import { PAGE_SIZE, REQUEST_LIMIT_COPY, loadPeople, type Person } from "@/lib/discover-data";
 import { INVITE_ERRORS, INVITE_GENERIC, inviteErrorKey } from "@/lib/invites";
-import { notify } from "@/lib/notify";
+import { notify, pushUnsent } from "@/lib/notify";
 import { requireUser } from "@/lib/require-user";
 import { siteOrigin } from "@/lib/site-url";
 import { createServerClient } from "@/lib/supabase/server";
@@ -91,9 +91,15 @@ async function requestFrom(supabase: Client, uid: string, userId: string, retrie
   if (row) {
     if (row.status === "accepted") return { ok: true, status: "accepted" };
     if (row.requester_id === uid) return { ok: true, status: "pending" };
-    const { error } = await supabase.from("friendships").update({ status: "accepted" }).eq("id", row.id);
+    // only a still-pending row: a double tap (or the other side accepting first) updates nothing
+    const { data: updated, error } = await supabase
+      .from("friendships")
+      .update({ status: "accepted" })
+      .eq("id", row.id)
+      .eq("status", "pending")
+      .select("id");
     if (error) return { ok: false, error: GENERIC };
-    await notifyAccepted(supabase, uid, userId);
+    if (updated && updated.length > 0) await notifyAccepted(supabase, uid, userId);
     refresh();
     return { ok: true, status: "accepted" };
   }
@@ -259,32 +265,20 @@ type AcceptResult =
   | { ok: true; inviterUsername: string }
   | { ok: false; error: string; key: string | null };
 
-async function acceptedFriendCount(supabase: Client, uid: string): Promise<number | null> {
-  const { count, error } = await supabase
-    .from("friendships")
-    .select("id", { count: "exact", head: true })
-    .eq("status", "accepted")
-    .or(`requester_id.eq.${uid},addressee_id.eq.${uid}`);
-  return error ? null : (count ?? 0);
-}
-
 async function acceptInviteCore(code: string): Promise<AcceptResult> {
   if (typeof code !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(code)) {
     return { ok: false, error: INVITE_ERRORS.invite_not_found, key: "invite_not_found" };
   }
   const { supabase, uid } = await currentUserId();
   if (!uid) return { ok: false, error: INVITE_ERRORS.not_authenticated, key: "not_authenticated" };
-  // accept_invite also succeeds when you were already friends: only a new friendship notifies.
-  const before = await acceptedFriendCount(supabase, uid);
   const { data: inviterId, error } = await supabase.rpc("accept_invite", { p_code: code });
   if (error || !inviterId) {
     const key = inviteErrorKey(error?.message);
     return { ok: false, error: key ? INVITE_ERRORS[key] : GENERIC, key };
   }
-  const after = await acceptedFriendCount(supabase, uid);
-  if (before !== null && after !== null && after > before) {
-    await notify(inviterId, "invite_joined", await senderCard(supabase, uid), { defer: true });
-  }
+  // accept_invite wrote the inviter's invite_joined row itself, only when this pair became friends
+  // (exactly once, under the invite lock). Push it now; the reminders cron sweeps it otherwise.
+  await pushUnsent(inviterId, "invite_joined", { defer: true });
   const { data: inviter } = await supabase
     .from("public_profiles")
     .select("username")

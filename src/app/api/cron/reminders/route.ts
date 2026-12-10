@@ -4,6 +4,7 @@ import { notify, pushPendingNotifications } from '@/lib/notify'
 import { checkPushReceipts, supabaseReceiptDeps } from '@/lib/push-receipts'
 import { dueReminderEntries, remindersAfterStreakRisk } from '@/lib/reminders'
 import { claimReminders, loadReminderCandidates } from '@/lib/reminders-repo'
+import { loadSentNotifications } from '@/lib/notification-log-repo'
 import { outingNudgeDeps } from '@/lib/outing-nudge-repo'
 import { runOutingMonthNudge } from '@/lib/outing-nudge'
 import { runScheduledNotifications } from '@/lib/scheduled-notifications'
@@ -21,9 +22,11 @@ export async function POST(request: Request) {
     // 1) push notifications inserted by SQL (photo_rejected) or by the debts cron (new_debt)
     const swept = await pushPendingNotifications()
     // 2) evening pushes: streak at risk (daily 20:00 local) and weekly summary (Sunday 21:00 local)
-    const { streakRiskUserIds, ...scheduled } = await runScheduledNotifications(db, now)
-    // 3) daily reminders, minus users that just got streak_risk (both default to 20:00 local)
-    const due = remindersAfterStreakRisk(dueReminderEntries(await loadReminderCandidates(db), now), streakRiskUserIds)
+    const scheduled = await runScheduledNotifications(db, now)
+    // 3) daily reminders, minus users whose streak_risk for that local day is already logged (both
+    //    default to 20:00 local). From the log, not this run: a retried run must skip them too.
+    const dueAll = dueReminderEntries(await loadReminderCandidates(db), now)
+    const due = remindersAfterStreakRisk(dueAll, dueAll.length ? await loadSentNotifications(db, 'streak_risk', dueAll) : [])
     const targets = await claimReminders(db, due) // once per user per local date
     for (let i = 0; i < targets.length; i += 10) {
       await Promise.all(targets.slice(i, i + 10).map((id) => notify(id, 'reminder', {})))

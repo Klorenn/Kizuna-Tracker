@@ -56,10 +56,13 @@ describe('remindersAfterStreakRisk', () => {
     { id: 'u1', localDate: '2026-11-22' },
     { id: 'u2', localDate: '2026-11-22' },
   ]
-  it('drops the generic reminder for users that already got a streak-at-risk push this run', () => {
-    expect(remindersAfterStreakRisk(due, ['u1'])).toEqual([{ id: 'u2', localDate: '2026-11-22' }])
+  it("drops the reminder of users whose streak_risk for that same local day is already in the sent log", () => {
+    expect(remindersAfterStreakRisk(due, [{ id: 'u1', localDate: '2026-11-22' }])).toEqual([{ id: 'u2', localDate: '2026-11-22' }])
   })
-  it('keeps everyone when nobody got a streak push', () => {
+  it('a streak_risk logged for another day does not count', () => {
+    expect(remindersAfterStreakRisk(due, [{ id: 'u1', localDate: '2026-11-21' }])).toEqual(due)
+  })
+  it('keeps everyone when nothing was logged', () => {
     expect(remindersAfterStreakRisk(due, [])).toEqual(due)
   })
 })

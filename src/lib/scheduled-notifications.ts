@@ -56,7 +56,7 @@ export async function runStreakRisk(deps: ScheduledDeps, now: Date): Promise<num
   return (await runStreakRiskUsers(deps, now)).length
 }
 
-/** runStreakRisk, returning the users that got the push (the cron skips their daily reminder). */
+/** runStreakRisk, returning the users that got the push. */
 export function runStreakRiskUsers(deps: ScheduledDeps, now: Date): Promise<string[]> {
   return run(deps, now, 'streak_risk', STREAK_RISK_SLOT, async (due) => {
     const habits = await deps.loadHabits(due.map((u) => u.id), 'streak-risk')
@@ -98,17 +98,15 @@ export async function runWeeklySummary(deps: ScheduledDeps, now: Date): Promise<
 export async function runScheduledNotifications(
   db: ReturnType<typeof createAdminClient>,
   now: Date,
-): Promise<{ streakRisk: number; weeklySummary: number; streakRiskUserIds: string[] }> {
+): Promise<{ streakRisk: number; weeklySummary: number }> {
   const deps = scheduledDeps(db)
   const safe = <T,>(name: string, job: Promise<T>, fallback: T) =>
     job.catch((e) => {
       console.error(`${name} failed`, e)
       return fallback
     })
-  const streakRiskUserIds = await safe('streak risk', runStreakRiskUsers(deps, now), [] as string[])
   return {
-    streakRisk: streakRiskUserIds.length,
+    streakRisk: await safe('streak risk', runStreakRisk(deps, now), 0),
     weeklySummary: await safe('weekly summary', runWeeklySummary(deps, now), 0),
-    streakRiskUserIds,
   }
 }

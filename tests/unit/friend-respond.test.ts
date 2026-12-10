@@ -40,7 +40,11 @@ const client = {
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/supabase/server', () => ({ createServerClient: async () => client }))
 const notifyMock = vi.fn(async (...args: unknown[]) => void args)
-vi.mock('@/lib/notify', () => ({ notify: (...a: unknown[]) => notifyMock(...a) }))
+const pushUnsentMock = vi.fn(async (...args: unknown[]) => void args)
+vi.mock('@/lib/notify', () => ({
+  notify: (...a: unknown[]) => notifyMock(...a),
+  pushUnsent: (...a: unknown[]) => pushUnsentMock(...a),
+}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }))
 vi.mock('@/lib/activity-feed', () => ({ loadFeedPage: vi.fn() }))
@@ -58,6 +62,7 @@ beforeEach(() => {
   results = {}
   rpc.mockReset()
   notifyMock.mockClear()
+  pushUnsentMock.mockClear()
 })
 
 describe('respondFriendRequest', () => {
@@ -74,7 +79,7 @@ describe('respondFriendRequest', () => {
   })
 })
 
-const { acceptFriendRequestFrom, acceptInviteAction } = await import('@/app/(app)/amigos/actions')
+const { acceptFriendRequestFrom, acceptInviteAction, sendFriendRequest } = await import('@/app/(app)/amigos/actions')
 const { notificationView } = await import('@/lib/notification-copy')
 
 describe('accepting a friend tells the other person', () => {
@@ -101,25 +106,37 @@ describe('accepting a friend tells the other person', () => {
     await acceptFriendRequestFrom(U2)
     expect(notifyMock).toHaveBeenCalledWith(U2, 'friend_accepted', payload, { defer: true })
   })
-  const counts = (...n: number[]) => {
-    let i = 0
-    results['friendships.select'] = () => ({ data: null, error: null, count: n[i++] })
-  }
-  it('joining through an invite notifies the inviter, then redirects', async () => {
-    counts(3, 4)
+  // invite_joined is written by accept_invite itself, exactly once per new friendship (pgTAP:
+  // invite_joined.test.sql covers double submits and unrelated friendships). The action only pushes it.
+  it('joining through an invite pushes the row accept_invite wrote, then redirects', async () => {
     rpc.mockResolvedValue({ data: U2, error: null })
     await expect(acceptInviteAction('abc')).rejects.toBeInstanceOf(Redirect)
-    expect(notifyMock).toHaveBeenCalledWith(U2, 'invite_joined', payload, { defer: true })
+    expect(pushUnsentMock).toHaveBeenCalledWith(U2, 'invite_joined', { defer: true })
+    expect(notifyMock).not.toHaveBeenCalled()
   })
-  it('re-accepting an invite from someone already a friend notifies nobody', async () => {
-    counts(4, 4)
+  it('a double submit never inserts a notification from the app', async () => {
     rpc.mockResolvedValue({ data: U2, error: null })
+    await expect(acceptInviteAction('abc')).rejects.toBeInstanceOf(Redirect)
     await expect(acceptInviteAction('abc')).rejects.toBeInstanceOf(Redirect)
     expect(notifyMock).not.toHaveBeenCalled()
   })
   it('a failed invite notifies nobody', async () => {
     rpc.mockResolvedValue({ data: null, error: { message: 'invite_expired' } })
     await expect(acceptInviteAction('abc')).rejects.toBeInstanceOf(Redirect)
+    expect(notifyMock).not.toHaveBeenCalled()
+    expect(pushUnsentMock).not.toHaveBeenCalled()
+  })
+  it('a mutual request accepts only a still-pending row and notifies once', async () => {
+    results['friendships.select'] = { data: [{ id: 'f9', requester_id: U2, addressee_id: 'me', status: 'pending' }], error: null }
+    expect(await sendFriendRequest(U2)).toEqual({ ok: true, status: 'accepted' })
+    const update = calls.find((c) => c.table === 'friendships' && c.op === 'update')
+    expect(update?.filters).toContainEqual(['status', 'pending'])
+    expect(notifyMock).toHaveBeenCalledWith(U2, 'friend_accepted', payload, { defer: true })
+  })
+  it('double tap on a mutual request: the second update touches no row and notifies nobody', async () => {
+    results['friendships.select'] = { data: [{ id: 'f9', requester_id: U2, addressee_id: 'me', status: 'pending' }], error: null }
+    results['friendships.update'] = { data: [], error: null }
+    expect(await sendFriendRequest(U2)).toEqual({ ok: true, status: 'accepted' })
     expect(notifyMock).not.toHaveBeenCalled()
   })
 })

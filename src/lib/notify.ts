@@ -92,3 +92,37 @@ export async function pushPendingNotifications(): Promise<number> {
   await claimAndPush(db, ids)
   return ids.length
 }
+
+/**
+ * Pushes the user's not-yet-pushed rows of one type written by SQL (e.g. invite_joined from
+ * accept_invite) right away instead of waiting for the cron sweep. The claim in claimAndPush keeps it
+ * at-most-once even if called twice. Never throws.
+ */
+export async function pushUnsent(userId: string, type: NotificationType, opts: { defer?: boolean } = {}): Promise<void> {
+  const run = async () => {
+    const db = await admin()
+    const since = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+    const { data, error } = await db
+      .from('notifications')
+      .select('id')
+      .eq('user_id', userId)
+      .eq('type', type)
+      .is('pushed_at', null)
+      .gte('created_at', since)
+      .limit(20)
+    if (error) throw error
+    await claimAndPush(db, (data ?? []).map((r) => r.id))
+  }
+  const safe = () => run().catch((e) => console.error('pushUnsent failed', type, e))
+  if (opts.defer) {
+    try {
+      const { after } = await import('next/server')
+      after(safe)
+      return
+    } catch {
+      void safe()
+      return
+    }
+  }
+  await safe()
+}
