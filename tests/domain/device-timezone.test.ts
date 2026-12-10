@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { deviceTimeZone, localDate, safeTimeZone } from '@/domain/dates'
+import { deviceTimeZone, isValidTimeZone, localDate, safeTimeZone } from '@/domain/dates'
 
 // Android WebView / Chromium report "Etc/Unknown" when ICU can't map the host zone.
 // TZDate then yields NaN and date-fns `format` throws "RangeError: Invalid time value"
@@ -50,5 +50,22 @@ describe('device timezone', () => {
       timeZone: 'America/Santiago',
     } as Intl.ResolvedDateTimeFormatOptions)
     expect(deviceTimeZone()).toBe('America/Santiago')
+  })
+})
+
+describe('isValidTimeZone', () => {
+  test.each(['Asia/Kolkata', 'Etc/UTC', 'UTC', 'America/Santiago'])('accepts %s', (tz) => {
+    expect(isValidTimeZone(tz)).toBe(true)
+  })
+  test.each(['Etc/Unknown', 'garbage', '', '+05:30', 'GMT+05:30', undefined, 42, 'A'.repeat(65)])(
+    'rejects %j',
+    (tz) => {
+      expect(isValidTimeZone(tz)).toBe(false)
+    },
+  )
+  test('safeTimeZone keeps Asia/Kolkata and Etc/UTC, falls back on an offset', () => {
+    expect(safeTimeZone('Asia/Kolkata')).toBe('Asia/Kolkata')
+    expect(safeTimeZone('Etc/UTC')).toBe('Etc/UTC')
+    expect(safeTimeZone('+05:30')).toBe('UTC')
   })
 })

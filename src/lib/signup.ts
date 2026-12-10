@@ -1,4 +1,5 @@
 import { isAdult } from '@/domain/age'
+import { isValidTimeZone } from '@/domain/dates'
 import type { LocalDate } from '@/domain/types'
 import { isAvatarPreset } from '@/lib/avatar-presets'
 
@@ -45,10 +46,6 @@ function isRealDate(d: string): boolean {
   const [y, mo, day] = [Number(m[1]), Number(m[2]), Number(m[3])]
   const t = new Date(Date.UTC(y, mo - 1, day))
   return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === day
-}
-
-function isValidTimezone(tz: string): boolean {
-  return tz === 'UTC' || Intl.supportedValuesOf('timeZone').includes(tz)
 }
 
 export function validateSignupStep(
@@ -119,7 +116,7 @@ export function validateSignup(input: SignupInput, today: LocalDate): SignupChec
     const r = validateSignupStep(step, input, today)
     if (!r.ok) return r
   }
-  if (typeof input.timezone !== 'string' || !isValidTimezone(input.timezone)) {
+  if (!isValidTimeZone(input.timezone)) {
     return fail('timezone', 'Zona horaria inválida.')
   }
   return { ok: true }

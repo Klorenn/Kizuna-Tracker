@@ -121,6 +121,15 @@ describe('validateSignup', () => {
       field: 'timezone',
     })
   })
+  it.each(['Asia/Kolkata', 'Etc/UTC', 'UTC', 'America/Santiago', 'Asia/Calcutta'])(
+    'accepts the valid zone %s (not only Node\'s canonical list)',
+    (timezone) => {
+      expect(validateSignup({ ...valid, timezone }, today)).toEqual({ ok: true })
+    },
+  )
+  it.each(['Etc/Unknown', 'garbage', '', '+05:30', 'Mars/Base'])('rejects the zone %j', (timezone) => {
+    expect(validateSignup({ ...valid, timezone }, today)).toMatchObject({ ok: false, field: 'timezone' })
+  })
   it('reports the first failing step', () => {
     expect(
       validateSignup({ ...valid, birthDate: '2015-01-01', email: 'x' }, today),
