@@ -51,9 +51,10 @@ select throws_ok(
      insert into public.profiles (id, username, first_name, last_name, birth_date, terms_accepted_at, timezone) values ('a0000000-0000-0000-0000-000000000009', 'Bad_Name', 'X', 'Y', '1990-01-01', now(), 'UTC') $$,
   '23514', null, 'uppercase username is rejected (citext regex is case-insensitive, so cast to text)');
 
+-- 0 is a valid stake since challenge_stakes ("sin multa", or a written consequence); negatives never are.
 select throws_ok(
-  $$ update public.challenges set fine_amount = 0 $$,
-  '23514', null, 'fine_amount must be > 0');
+  $$ update public.challenges set fine_amount = -1 $$,
+  '23514', null, 'fine_amount must be >= 0');
 
 select throws_ok(
   $$ update public.challenges set weeks = 53 $$,

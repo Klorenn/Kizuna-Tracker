@@ -103,6 +103,9 @@ select is((select count(*)::int from public.notification_targets('streak_risk') 
   'a user with no push channel at all is not a target');
 
 -- ============================================================ cascade
+-- profiles.id references auth.users without a cascade (account deletion removes the profile
+-- first), so the test does the same before deleting the auth user.
+delete from public.profiles where id = 'd9000000-0000-0000-0000-000000000004';
 delete from auth.users where id = 'd9000000-0000-0000-0000-000000000004';
 select is((select count(*)::int from public.device_push_tokens where user_id = 'd9000000-0000-0000-0000-000000000004'), 0,
   'deleting the user removes their tokens');

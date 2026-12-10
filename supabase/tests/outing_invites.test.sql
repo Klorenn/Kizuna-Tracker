@@ -5,7 +5,7 @@ select plan(69);
 
 create schema tests;
 create function tests.u(n int) returns uuid language sql immutable as $f$
-  select ('i3700000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid $f$;
+  select ('b3700000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid $f$;
 create function tests.login(n int) returns void language sql as $f$
   select set_config('request.jwt.claims', json_build_object('sub', tests.u(n), 'role', 'authenticated')::text, true) $f$;
 create function tests.nosession() returns void language sql as $f$
@@ -236,7 +236,7 @@ select is(
 insert into public.outings (
   id, owner_id, place_name, place_key, lat, lng, month_start, starts_on, ends_on, status
 ) values (
-  'i3710000-0000-0000-0000-000000000090',
+  'b3710000-0000-0000-0000-000000000090',
   tests.u(1),
   'Mes pasado',
   'nominatim:node:90',
@@ -248,30 +248,30 @@ insert into public.outings (
   'planned'
 );
 insert into public.outing_invites (id, outing_id, invitee_id, status) values (
-  'i3710000-0000-0000-0000-000000000091',
-  'i3710000-0000-0000-0000-000000000090',
+  'b3710000-0000-0000-0000-000000000091',
+  'b3710000-0000-0000-0000-000000000090',
   tests.u(2),
   'pending'
 );
 set local role authenticated;
 select tests.login(2);
 select lives_ok(
-  $$ select public.respond_outing_invite('i3710000-0000-0000-0000-000000000091', true) $$,
+  $$ select public.respond_outing_invite('b3710000-0000-0000-0000-000000000091', true) $$,
   'B accepts a plan from a closed month');
 select tests.login(1);
 select ok(
-  position('i3710000-0000-0000-0000-000000000090' in (public.my_map() -> 'plans')::text) > 0,
+  position('b3710000-0000-0000-0000-000000000090' in (public.my_map() -> 'plans')::text) > 0,
   'the closed plan is in A plans');
 select ok(
-  position('i3710000-0000-0000-0000-000000000090' in (public.my_map() -> 'pins')::text) = 0,
+  position('b3710000-0000-0000-0000-000000000090' in (public.my_map() -> 'pins')::text) = 0,
   'the closed plan is not a pin for A');
 select is((public.my_month() ->> 'completed')::int, 1, 'the closed plan does not raise A completed');
 select tests.login(2);
 select ok(
-  position('i3710000-0000-0000-0000-000000000090' in (public.my_map() -> 'plans')::text) > 0,
+  position('b3710000-0000-0000-0000-000000000090' in (public.my_map() -> 'plans')::text) > 0,
   'the closed plan is in B plans');
 select ok(
-  position('i3710000-0000-0000-0000-000000000090' in (public.my_map() -> 'pins')::text) = 0,
+  position('b3710000-0000-0000-0000-000000000090' in (public.my_map() -> 'pins')::text) = 0,
   'the closed plan is not a pin for B');
 select is((public.my_month() ->> 'completed')::int, 1, 'the closed plan does not raise B completed');
 
@@ -348,11 +348,12 @@ reset role;
 select is((select count(*)::int from public.outings where id = tests.g('cancelme')), 0, 'the planned row is gone');
 set local role authenticated;
 select tests.login(1);
-select throws_ok(
+-- Since edit_destinations the owner can remove a went (visited) row too.
+select lives_ok(
   format('select public.cancel_outing(%L::uuid)', tests.g('shared')),
-  'P0001', 'outing_closed', 'a went outing cannot be cancelled');
+  'the owner removes a went outing');
 reset role;
-select is((select count(*)::int from public.outings where id = tests.g('shared')), 1, 'the went row stays');
+select is((select count(*)::int from public.outings where id = tests.g('shared')), 0, 'the went row is gone');
 
 -- Execute stays with authenticated.
 select is((

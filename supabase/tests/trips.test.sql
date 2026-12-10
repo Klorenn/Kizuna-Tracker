@@ -5,7 +5,7 @@ select plan(34);
 
 create schema tests;
 create function tests.u(n int) returns uuid language sql immutable as $f$
-  select ('i3800000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid $f$;
+  select ('b3800000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid $f$;
 create function tests.login(n int) returns void language sql as $f$
   select set_config('request.jwt.claims', json_build_object('sub', tests.u(n), 'role', 'authenticated')::text, true) $f$;
 create function tests.nosession() returns void language sql as $f$

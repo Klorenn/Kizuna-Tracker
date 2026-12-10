@@ -5,7 +5,7 @@ select plan(48);
 
 create schema tests;
 create function tests.u(n int) returns uuid language sql immutable as $f$
-  select ('o3600000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid $f$;
+  select ('a3600000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid $f$;
 create function tests.login(n int) returns void language sql as $f$
   select set_config('request.jwt.claims', json_build_object('sub', tests.u(n), 'role', 'authenticated')::text, true) $f$;
 create function tests.nosession() returns void language sql as $f$
@@ -124,7 +124,7 @@ select is(
 insert into public.outings (
   id, owner_id, place_name, place_detail, place_key, lat, lng, month_start, starts_on, ends_on, status
 ) values (
-  'o3610000-0000-0000-0000-000000000006',
+  'a3610000-0000-0000-0000-000000000006',
   tests.u(1),
   'Mes pasado',
   null,
@@ -139,11 +139,11 @@ insert into public.outings (
 set local role authenticated;
 select tests.login(1);
 select throws_ok(
-  $$ select public.mark_outing_went('o3610000-0000-0000-0000-000000000006') $$,
+  $$ select public.mark_outing_went('a3610000-0000-0000-0000-000000000006') $$,
   'P0001', 'month_closed', 'a closed month cannot be marked');
 reset role;
 select is(
-  (select status from public.outings where id = 'o3610000-0000-0000-0000-000000000006'),
+  (select status from public.outings where id = 'a3610000-0000-0000-0000-000000000006'),
   'planned',
   'the closed month stays planned');
 
@@ -154,7 +154,7 @@ begin
     insert into public.outings (
       id, owner_id, place_name, place_key, lat, lng, month_start, starts_on, ends_on, status
     ) values (
-      'o3610000-0000-0000-0000-000000000070',
+      'a3610000-0000-0000-0000-000000000070',
       tests.u(1),
       'Mañana',
       'nominatim:node:2',
@@ -173,7 +173,7 @@ select tests.login(1);
 select case
   when tests.local_today('America/Santiago') < ((tests.local_month('America/Santiago') + interval '1 month')::date - 1)
   then throws_ok(
-    $$ select public.mark_outing_went('o3610000-0000-0000-0000-000000000070') $$,
+    $$ select public.mark_outing_went('a3610000-0000-0000-0000-000000000070') $$,
     'P0001', 'too_early', 'cannot mark before starts_on')
   else pass('too_early queda cubierto en tests/domain/outings.test.ts')
 end;
@@ -184,10 +184,10 @@ select throws_ok(
     'select public.create_outing(%L, null, %L, -39.5::double precision, -71.7::double precision, %L::date, %L::date, null)',
     'Termas',
     'nominatim:way:1',
-    (tests.local_month('America/Santiago') + interval '1 month')::date,
-    (tests.local_month('America/Santiago') + interval '1 month')::date
+    (tests.local_month('America/Santiago') + interval '12 months')::date,
+    (tests.local_month('America/Santiago') + interval '12 months')::date
   ),
-  'P0001', 'invalid_dates', 'dates outside the current month');
+  'P0001', 'invalid_dates', 'a plan 12 months out or more');
 select throws_ok(
   format(
     'select public.create_outing(%L, null, %L, -39.5::double precision, -71.7::double precision, %L::date, %L::date, null)',
@@ -208,7 +208,8 @@ select throws_ok(
   ),
   'P0001', 'invalid_note', 'a note of 281 characters');
 
--- 9. The month read is only this month. The map has the pin and no plans.
+-- 9. The month read is only this month. The map has the pin, and `plans` holds the planned rows
+--    left in past months (outing_plans / edit_destinations).
 reset role;
 create temp table t_expect (completed int);
 insert into t_expect
@@ -224,12 +225,15 @@ select is(
   (select completed from t_expect),
   'completed counts went rows of this month');
 select ok(
-  position('o3610000-0000-0000-0000-000000000006' in public.my_month()::text) = 0,
+  position('a3610000-0000-0000-0000-000000000006' in public.my_month()::text) = 0,
   'my_month omits the previous month');
 select ok(
   position(tests.g('first')::text in public.my_map()::text) > 0,
   'my_map includes the went pin');
-select is(public.my_map() -> 'plans', '[]'::jsonb, 'plans stay empty in phase 1');
+select is(
+  (select array_agg(p ->> 'id') from jsonb_array_elements(public.my_map() -> 'plans') p),
+  array['a3610000-0000-0000-0000-000000000006'],
+  'plans list the planned rows of past months');
 
 -- 10. Someone else sees none of it.
 select tests.login(2);
@@ -250,7 +254,8 @@ select is(
   tests.local_month('Pacific/Kiritimati'),
   'month_start follows Pacific/Kiritimati, not a client month');
 
--- 13 then 12. Update while the planned row still exists, then cancel.
+-- 13 then 12. Update while the planned row still exists, then cancel. Since edit_destinations the
+--    owner can also edit and remove a went (visited) row.
 set local role authenticated;
 select tests.login(1);
 select lives_ok(
@@ -269,7 +274,7 @@ reset role;
 select is((select place_name from public.outings where id = tests.g('second')), 'Pucón', 'the planned name changes');
 set local role authenticated;
 select tests.login(1);
-select throws_ok(
+select lives_ok(
   format(
     'select public.update_outing(%L::uuid, %L, null, %L, -39.27::double precision, -71.98::double precision, %L::date, %L::date, null)',
     tests.g('first'),
@@ -278,7 +283,7 @@ select throws_ok(
     tests.local_today('America/Santiago'),
     tests.local_today('America/Santiago')
   ),
-  'P0001', 'outing_closed', 'a went outing cannot be edited');
+  'the owner edits a went outing');
 select lives_ok(
   format('select public.cancel_outing(%L::uuid)', tests.g('second')),
   'the owner cancels a planned outing');
@@ -286,11 +291,11 @@ reset role;
 select is((select count(*)::int from public.outings where id = tests.g('second')), 0, 'the planned row is gone');
 set local role authenticated;
 select tests.login(1);
-select throws_ok(
+select lives_ok(
   format('select public.cancel_outing(%L::uuid)', tests.g('first')),
-  'P0001', 'outing_closed', 'a went outing cannot be cancelled');
+  'the owner removes a went outing');
 reset role;
-select is((select count(*)::int from public.outings where id = tests.g('first')), 1, 'the went row stays');
+select is((select count(*)::int from public.outings where id = tests.g('first')), 0, 'the went row is gone');
 
 -- 14. A deleted profile.
 set local role authenticated;
@@ -310,7 +315,7 @@ reset role;
 select is((
   select bool_and(not has_function_privilege('anon', p, 'execute'))
   from unnest(array[
-    'public.create_outing(text,text,text,double precision,double precision,date,date,text)',
+    'public.create_outing(text,text,text,double precision,double precision,date,date,text,text)',
     'public.update_outing(uuid,text,text,text,double precision,double precision,date,date,text)',
     'public.mark_outing_went(uuid)',
     'public.cancel_outing(uuid)',
@@ -321,7 +326,7 @@ select is((
 select is((
   select bool_and(has_function_privilege('authenticated', p, 'execute'))
   from unnest(array[
-    'public.create_outing(text,text,text,double precision,double precision,date,date,text)',
+    'public.create_outing(text,text,text,double precision,double precision,date,date,text,text)',
     'public.update_outing(uuid,text,text,text,double precision,double precision,date,date,text)',
     'public.mark_outing_went(uuid)',
     'public.cancel_outing(uuid)',
