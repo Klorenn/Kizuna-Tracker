@@ -56,6 +56,21 @@ export function stackRows(
   })
 }
 
+/**
+ * Resumen "Todos" > Por mes: the last `months` months (oldest first), one stacked row each. Buckets and
+ * per-habit counts come from the same month list, so a 12-month (Plus) chart keeps every check-in in its month.
+ */
+export function monthlyStack(
+  habits: { id: string; dates: LocalDate[] }[],
+  months: number,
+  today: LocalDate,
+): ({ bucket: string; total: number } & Record<string, number | string>)[] {
+  return stackRows(
+    monthlyCounts([], months, today).map((m) => m.month),
+    habits.map((h) => ({ id: h.id, counts: monthlyCounts(h.dates, months, today).map((c) => c.count) })),
+  )
+}
+
 /** Habit ids done on each date, in the order of `habits` (for the all-habits calendar dots). */
 export function completionsByDay(habits: { id: string; dates: LocalDate[] }[]): Map<LocalDate, string[]> {
   const map = new Map<LocalDate, string[]>()

@@ -48,6 +48,7 @@ import { fetchAll } from "@/lib/paginate";
 import {
   ALL_HABITS,
   monthlyCounts,
+  monthlyStack,
   profileStreaks,
   stackRows,
   weeklyCounts,
@@ -353,16 +354,13 @@ export default async function ResumenPage({
   if (showAll) {
     const { current: currentStreak, best } = profileStreaks(history, today);
     const weekBuckets = weeklyCounts([], 8, today).map((w) => w.weekStart);
-    const monthBuckets = monthlyCounts([], hasPlus ? 12 : 6, today).map((m) => m.month);
     const series = habits.map((x) => ({ id: x.id, name: x.name, color: x.color }));
     const weekly = stackRows(
       weekBuckets,
       history.map((x) => ({ id: x.id, counts: weeklyCounts(x.dates, 8, today).map((c) => c.count) })),
     );
-    const monthly = stackRows(
-      monthBuckets,
-      history.map((x) => ({ id: x.id, counts: monthlyCounts(x.dates, 6, today).map((c) => c.count) })),
-    );
+    // buckets and counts from the same month list (Plus: 12), so this month's check-ins stay in its bar
+    const monthly = monthlyStack(history, hasPlus ? 12 : 6, today);
 
     return (
       <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-8">

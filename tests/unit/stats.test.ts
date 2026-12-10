@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import {
   completionsByDay,
   monthlyCounts,
+  monthlyStack,
   profileStreaks,
   recordFromRows,
   stackRows,
@@ -107,5 +108,25 @@ describe('completionsByDay', () => {
     expect(map.get('2026-11-21')).toEqual(['a', 'b'])
     expect(map.get('2026-11-20')).toEqual(['a'])
     expect(map.get('2026-11-19')).toBeUndefined()
+  })
+})
+
+describe('monthlyStack', () => {
+  // Kizuna Plus shows 12 months: buckets and counts must cover the same months, or this month's
+  // check-ins land six months earlier and "Dic" shows nothing (beta report "Este mes, no funciona").
+  const gym = { id: 'gym', dates: ['2026-11-23', '2026-11-28', '2026-12-02', '2026-12-08'] }
+  const ir = { id: 'ir', dates: ['2026-12-08'] }
+  test('con 12 meses, este mes queda en su propia barra', () => {
+    const rows = monthlyStack([gym, ir], 12, '2026-12-09')
+    expect(rows).toHaveLength(12)
+    expect(rows[0].bucket).toBe('2026-01')
+    expect(rows[11]).toEqual({ bucket: '2026-12', total: 3, gym: 2, ir: 1 })
+    expect(rows[10]).toEqual({ bucket: '2026-11', total: 2, gym: 2, ir: 0 })
+    expect(rows[5]).toEqual({ bucket: '2026-06', total: 0, gym: 0, ir: 0 })
+  })
+  test('con 6 meses, igual que antes', () => {
+    const rows = monthlyStack([gym, ir], 6, '2026-12-09')
+    expect(rows.map((r) => r.bucket)).toEqual(['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'])
+    expect(rows[5].total).toBe(3)
   })
 })
