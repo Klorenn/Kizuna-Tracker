@@ -4,28 +4,42 @@ import type { ReactNode } from "react";
 import { adminDeleteHabit, revokePlusGrant, grantPlus, suspendUser, unsuspendUser } from "@/app/(admin)/admin/usuarios/actions";
 import { ConfirmSubmit } from "@/components/admin/ConfirmSubmit";
 import { ActionTimeline } from "@/components/admin/summary";
+import { ChallengesPanel, CheckinsPanel, GroupsPanel } from "@/components/admin/UserActivity";
 import { AdminShell, Alert, Badge, Empty, Panel, UserAvatar, When } from "@/components/admin/ui";
 import { Input } from "@/components/ui/Input";
 import { adminMessage, canSuspend } from "@/lib/admin/actions";
+import {
+  CHECKIN_PAGE_SIZE,
+  challengeHabitIds,
+  checkinPage,
+  checkinPhotoPaths,
+  habitTotals,
+  mapChallenges,
+  mapCheckins,
+  mapMemberships,
+  memberCounts,
+} from "@/lib/admin/activity";
 import { formatUtc } from "@/lib/admin/format";
 import { fetchAvatarSrcs } from "@/lib/admin/avatars";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { ACCOUNT_STATE_LABEL, accountState, detailOutcome, isUuid } from "@/lib/admin/users";
-import { accountStateTone, entitlementTone, feedbackStatusTone, formatDay, giftEnd, isActiveGift, planLabel } from "@/lib/admin/view";
+import { accountStateTone, avatarMap, entitlementTone, feedbackStatusTone, formatDay, giftEnd, isActiveGift, planLabel } from "@/lib/admin/view";
 import { ENTITLEMENT_STATUS_LABEL, type EntitlementStatus } from "@/lib/admin/subscriptions";
 import { FEEDBACK_KIND_LABEL, FEEDBACK_STATUS_LABEL, type FeedbackKind, type FeedbackStatus } from "@/lib/feedback/feedback";
 import { habitKindLabel } from "@/lib/challenge-accept";
 import { plusAccess } from "@/lib/subscription-access";
+import { PROOF_SIGNED_SECONDS } from "@/lib/signed-url-state";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
+
+const ACTIVITY_CAP = 50;
 export const metadata = { title: "Usuario", robots: { index: false, follow: false } };
 
 const btn =
   "inline-flex h-11 w-full items-center justify-center gap-2 rounded-md px-4 text-body font-medium transition-colors duration-[120ms] sm:w-auto";
 const btnPrimary = `${btn} bg-accent text-on-accent hover:bg-accent-hover`;
 const btnSecondary = `${btn} border border-outline-strong bg-surface text-ink hover:bg-field`;
-const btnDanger = `${btn} border border-alert bg-surface text-alert-text hover:bg-alert-soft`;
 
 const GRANT_DURATIONS = [
   { value: "1", label: "1 mes" },
@@ -64,6 +78,8 @@ export default async function UsuarioPage({
   if (!isUuid(id)) notFound();
 
   const admin = createAdminClient();
+  const page = checkinPage(sp.checkins);
+  const from = (page - 1) * CHECKIN_PAGE_SIZE;
   const [auth, profile, habits, checkins, lastCheckin, entitlement, grants, feedback, actions, habitList] = await Promise.all([
     admin.auth.admin.getUserById(id),
     admin.from("profiles").select("username, first_name, last_name, deleted_at").eq("id", id).maybeSingle(),
@@ -76,6 +92,86 @@ export default async function UsuarioPage({
     admin.from("admin_actions").select("id, action, detail, created_at").eq("target_user_id", id).order("created_at", { ascending: false }).limit(50),
     admin.from("habits").select("id, name, log_type, archived_at, checkins(count)").eq("user_id", id).order("created_at", { ascending: false }),
   ]);
+
+  // Activity (read-only, capped). One extra row tells whether there is a next page.
+  const [checkinRes, challengeRes, membershipRes, debtRes] = await Promise.all([
+    admin
+      .from("checkins")
+      .select("id, local_date, habit_id, photo_path, rejected_at, reject_reason, habits(name)")
+      .eq("user_id", id)
+      .order("local_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .range(from, from + CHECKIN_PAGE_SIZE),
+    admin
+      .from("challenges")
+      .select(
+        "id, creator_id, rival_id, status, created_at, starts_on, weeks, fine_amount, stake_note, settled_at, cancelled_at, creator_habit_id, rival_habit_id, challenge_items(creator_habit_id, rival_habit_id, status)",
+      )
+      .or(`creator_id.eq.${id},rival_id.eq.${id}`)
+      .order("created_at", { ascending: false })
+      .limit(ACTIVITY_CAP),
+    admin
+      .from("group_members")
+      .select("id, group_id, is_live, joined_at, left_at, left_reason, role, habit_id, groups(name, archived_at)")
+      .eq("user_id", id)
+      .order("joined_at", { ascending: false })
+      .limit(ACTIVITY_CAP),
+    admin
+      .from("debts")
+      .select("challenge_id, creditor_id, debtor_id, amount, paid_at")
+      .or(`creditor_id.eq.${id},debtor_id.eq.${id}`)
+      .is("paid_at", null)
+      .limit(500),
+  ]);
+  const checkinRows = (checkinRes.data ?? []).slice(0, CHECKIN_PAGE_SIZE);
+  const hasMoreCheckins = (checkinRes.data ?? []).length > CHECKIN_PAGE_SIZE;
+  const challengeRows = challengeRes.data ?? [];
+  const membershipRows = membershipRes.data ?? [];
+  const rivalIds = [...new Set(challengeRows.map((c) => (c.creator_id === id ? c.rival_id : c.creator_id)))];
+  const groupIds = [...new Set(membershipRows.map((m) => m.group_id))];
+  const namedHabitIds = [
+    ...new Set([...challengeHabitIds(challengeRows), ...membershipRows.flatMap((m) => (m.habit_id ? [m.habit_id] : []))]),
+  ];
+  const checkinDates = [...new Set(checkinRows.map((c) => c.local_date))];
+  const checkinHabits = [...new Set(checkinRows.map((c) => c.habit_id))];
+
+  const [stepRes, habitNameRes, liveRes, rivalRes] = await Promise.all([
+    checkinRows.length > 0
+      ? admin
+          .from("checkin_items")
+          .select("habit_id, local_date, photo_path")
+          .eq("user_id", id)
+          .in("local_date", checkinDates)
+          .in("habit_id", checkinHabits)
+          .not("photo_path", "is", null)
+          .limit(300)
+      : Promise.resolve({ data: [], error: null }),
+    namedHabitIds.length > 0 ? admin.from("habits").select("id, name").in("id", namedHabitIds) : Promise.resolve({ data: [], error: null }),
+    groupIds.length > 0
+      ? admin.from("group_members").select("group_id").in("group_id", groupIds).eq("is_live", true).limit(2000)
+      : Promise.resolve({ data: [], error: null }),
+    rivalIds.length > 0
+      ? admin.from("profiles").select("id, username, avatar_path, avatar_updated_at, avatar_preset").in("id", rivalIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+
+  // Proof photos live in the private bucket: sign every listed path in ONE call, short-lived.
+  const photoPaths = checkinPhotoPaths(checkinRows, stepRes.data ?? []);
+  const signed: Record<string, string> = {};
+  let photosFailed = Boolean(stepRes.error);
+  if (photoPaths.length > 0) {
+    const { data: urls, error: signError } = await admin.storage.from("proofs").createSignedUrls(photoPaths, PROOF_SIGNED_SECONDS);
+    if (signError) photosFailed = true;
+    for (const u of urls ?? []) if (u.path && !u.error && u.signedUrl) signed[u.path] = u.signedUrl;
+  }
+  const checkinItems = mapCheckins(checkinRows, stepRes.data ?? [], signed);
+  const habitNames = new Map((habitNameRes.data ?? []).map((h) => [h.id, h.name]));
+  const challengeItems = mapChallenges(challengeRows, id, habitNames, debtRes.data ?? []);
+  const membershipItems = mapMemberships(membershipRows, memberCounts(liveRes.data ?? []), habitNames);
+  const rivalAvatars = avatarMap(rivalRes.data);
+  const people = new Map((rivalRes.data ?? []).map((p) => [p.id, { username: p.username, avatar: rivalAvatars.get(p.id) ?? null }]));
+  const challengesFailed = Boolean(challengeRes.error || debtRes.error || habitNameRes.error || rivalRes.error);
+  const groupsFailed = Boolean(membershipRes.error || liveRes.error || habitNameRes.error);
 
   const user = auth.data?.user ?? null;
   const prof = profile.data ?? null;
@@ -191,6 +287,20 @@ export default async function UsuarioPage({
               </ul>
             )}
           </Panel>
+
+          <CheckinsPanel
+            failed={Boolean(checkinRes.error)}
+            photosFailed={photosFailed}
+            items={checkinItems}
+            totals={habitList.error ? null : habitTotals(habitList.data ?? [])}
+            page={page}
+            hasMore={hasMoreCheckins}
+            pageHref={(n) => `/admin/usuarios/${id}${n > 1 ? `?checkins=${n}` : ""}#checkins`}
+          />
+
+          <ChallengesPanel failed={challengesFailed} items={challengeItems} people={people} capped={challengeRows.length >= ACTIVITY_CAP} />
+
+          <GroupsPanel failed={groupsFailed} items={membershipItems} capped={membershipRows.length >= ACTIVITY_CAP} />
 
           <Panel title="Plus y suscripción" id="suscripcion">
             {entitlement.error || grants.error ? (
