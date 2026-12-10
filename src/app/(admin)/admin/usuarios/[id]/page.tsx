@@ -1,7 +1,7 @@
 import { ChatCircleText, ClockCounterClockwise, Eye, EyeSlash, Gift, ListChecks, Prohibit } from "@phosphor-icons/react/dist/ssr";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { adminDeleteHabit, revokePlusGrant, grantPlus, setUserDiscoverable, suspendUser, unsuspendUser } from "@/app/(admin)/admin/usuarios/actions";
+import { adminDeleteHabit, revokePlusGrant, grantPlus, setUserHidden, suspendUser, unsuspendUser } from "@/app/(admin)/admin/usuarios/actions";
 import { ConfirmSubmit } from "@/components/admin/ConfirmSubmit";
 import { ActionTimeline } from "@/components/admin/summary";
 import { ChallengesPanel, CheckinsPanel, GroupsPanel } from "@/components/admin/UserActivity";
@@ -82,7 +82,7 @@ export default async function UsuarioPage({
   const from = (page - 1) * CHECKIN_PAGE_SIZE;
   const [auth, profile, habits, checkins, lastCheckin, entitlement, grants, feedback, actions, habitList] = await Promise.all([
     admin.auth.admin.getUserById(id),
-    admin.from("profiles").select("username, first_name, last_name, deleted_at, discoverable").eq("id", id).maybeSingle(),
+    admin.from("profiles").select("username, first_name, last_name, deleted_at, discoverable, hidden_by_admin").eq("id", id).maybeSingle(),
     admin.from("habits").select("id", { count: "exact", head: true }).eq("user_id", id),
     admin.from("checkins").select("id", { count: "exact", head: true }).eq("user_id", id).is("rejected_at", null),
     admin.from("checkins").select("local_date").eq("user_id", id).is("rejected_at", null).order("local_date", { ascending: false }).limit(1),
@@ -192,7 +192,8 @@ export default async function UsuarioPage({
   const canSuspendTarget = canSuspend(actorId, id, process.env.ADMIN_USER_IDS) === null;
   const canGrant = !lookupFailed && state !== "eliminada";
   const canToggleVisibility = canGrant && prof !== null;
-  const hidden = prof?.discoverable === false;
+  const hidden = prof?.hidden_by_admin === true;
+  const privateByUser = prof?.discoverable === false && !hidden;
   const canSuspendNow = !lookupFailed && state === "activa" && canSuspendTarget;
   const canUnsuspend = !lookupFailed && state === "suspendida";
   const avatar = (await fetchAvatarSrcs(admin, [id])).get(id) ?? null;
@@ -425,21 +426,22 @@ export default async function UsuarioPage({
           ) : null}
 
           {canToggleVisibility ? (
-            <form action={setUserDiscoverable} className="flex flex-col gap-3">
+            <form action={setUserHidden} className="flex flex-col gap-3">
               <h3 className="flex items-center gap-2 text-body font-semibold text-ink">
                 {hidden ? <EyeSlash size={18} weight="fill" aria-hidden className="text-accent" /> : <Eye size={18} weight="fill" aria-hidden className="text-accent" />}
                 Visibilidad
               </h3>
               <input type="hidden" name="userId" value={id} />
-              <input type="hidden" name="discoverable" value={hidden ? "true" : "false"} />
+              <input type="hidden" name="hidden" value={hidden ? "false" : "true"} />
               <p className="flex items-center gap-2 text-body text-ink">
-                <Badge tone={hidden ? "neutral" : "accent"}>{hidden ? "Oculta de búsquedas" : "Visible en búsquedas"}</Badge>
+                <Badge tone={hidden ? "neutral" : "accent"}>{hidden ? "Oculta por admin" : "Visible"}</Badge>
               </p>
               <p className="text-small text-muted">
-                Oculta la cuenta de sugerencias y búsqueda de amigos. Sigue pudiendo iniciar sesión y quien sepa su @usuario la encuentra.
+                No aparece en sugerencias ni búsqueda de amigos y no cuenta en el Resumen. Sigue pudiendo iniciar sesión.
               </p>
+              {privateByUser ? <p className="text-small text-muted">Oculta en búsquedas (por el usuario)</p> : null}
               <button type="submit" className={btnSecondary}>
-                {hidden ? "Mostrar en búsquedas" : "Ocultar de búsquedas"}
+                {hidden ? "Mostrar cuenta" : "Ocultar cuenta"}
               </button>
             </form>
           ) : null}

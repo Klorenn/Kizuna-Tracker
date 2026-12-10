@@ -36,8 +36,8 @@ export const ADMIN_MESSAGES: Record<AdminCode, string> = {
   failed: "No se pudo completar la acción. Inténtalo de nuevo.",
   audit_failed: "La acción se hizo, pero no se pudo registrar.",
   sessions_failed: "Cuenta suspendida, pero no se pudieron cerrar sus sesiones. Se cerrarán solas en menos de una hora.",
-  hidden: "Cuenta oculta de las búsquedas.",
-  shown: "Cuenta visible en las búsquedas.",
+  hidden: "Cuenta oculta de búsquedas y del Resumen.",
+  shown: "Cuenta visible de nuevo.",
 };
 
 /** Copy for a known code, else null (never echo arbitrary query-string text). */
@@ -91,11 +91,11 @@ export function parseSuspend(fd: FormData): { ok: true; userId: string; reason: 
 }
 
 /** Strict: the form must send the literal "true" or "false" (anything else is invalid). */
-export function parseDiscoverable(fd: FormData): { ok: true; userId: string; discoverable: boolean } | { ok: false } {
+export function parseHidden(fd: FormData): { ok: true; userId: string; hidden: boolean } | { ok: false } {
   const userId = parseId(fd, "userId");
-  const v = fd.get("discoverable");
+  const v = fd.get("hidden");
   if (!userId || (v !== "true" && v !== "false")) return { ok: false };
-  return { ok: true, userId, discoverable: v === "true" };
+  return { ok: true, userId, hidden: v === "true" };
 }
 
 export function canSuspend(actorId: string, targetId: string, allowlist: string | undefined): "self" | "target_admin" | null {

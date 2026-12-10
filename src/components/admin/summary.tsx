@@ -104,6 +104,7 @@ const ACTION_ICON: Record<AdminAction, ReactNode> = {
   delete_habit: <Trash size={16} weight="bold" />,
   update_settings: <GearSix size={16} weight="fill" />,
   set_discoverable: <EyeSlash size={16} weight="bold" />,
+  set_hidden: <EyeSlash size={16} weight="bold" />,
 };
 
 export type TimelineItem = {

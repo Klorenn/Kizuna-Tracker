@@ -57,7 +57,7 @@ vi.mock('@/lib/supabase/admin', () => ({
   },
 }))
 
-import { setUserDiscoverable } from '@/app/(admin)/admin/usuarios/actions'
+import { setUserHidden } from '@/app/(admin)/admin/usuarios/actions'
 
 function form(o: Record<string, string>) {
   const fd = new FormData()
@@ -76,51 +76,51 @@ beforeEach(() => {
   m.insert.mockResolvedValue({ error: null })
 })
 
-describe('setUserDiscoverable', () => {
+describe('setUserHidden', () => {
   it('non-admin -> notFound, nothing touched', async () => {
     m.getUser.mockResolvedValue({ data: { user: { id: OTHER } } })
-    await expect(setUserDiscoverable(form({ userId: TARGET, discoverable: 'false' }))).rejects.toThrow('NEXT_NOT_FOUND')
+    await expect(setUserHidden(form({ userId: TARGET, hidden: 'false' }))).rejects.toThrow('NEXT_NOT_FOUND')
     expect(m.order).toEqual(['gate'])
     expect(m.update).not.toHaveBeenCalled()
   })
   it('bad id -> list with error=invalid', async () => {
-    await expect(setUserDiscoverable(form({ userId: 'x', discoverable: 'false' }))).rejects.toThrow('NEXT_REDIRECT:/admin/usuarios?error=invalid')
+    await expect(setUserHidden(form({ userId: 'x', hidden: 'false' }))).rejects.toThrow('NEXT_REDIRECT:/admin/usuarios?error=invalid')
   })
   it.each(['', 'on', 'TRUE', '1', 'yes'])('strict boolean: %j is invalid', async (v) => {
-    await expect(setUserDiscoverable(form({ userId: TARGET, discoverable: v }))).rejects.toThrow(to('error=invalid'))
+    await expect(setUserHidden(form({ userId: TARGET, hidden: v }))).rejects.toThrow(to('error=invalid'))
     expect(m.update).not.toHaveBeenCalled()
   })
   it('missing boolean is invalid', async () => {
-    await expect(setUserDiscoverable(form({ userId: TARGET }))).rejects.toThrow(to('error=invalid'))
+    await expect(setUserHidden(form({ userId: TARGET }))).rejects.toThrow(to('error=invalid'))
   })
   it('missing profile -> not_found', async () => {
     m.profile.mockResolvedValue({ data: null, error: null })
-    await expect(setUserDiscoverable(form({ userId: TARGET, discoverable: 'false' }))).rejects.toThrow(to('error=not_found'))
+    await expect(setUserHidden(form({ userId: TARGET, hidden: 'false' }))).rejects.toThrow(to('error=not_found'))
     expect(m.update).not.toHaveBeenCalled()
   })
   it('deleted account -> deleted', async () => {
     m.profile.mockResolvedValue({ data: { username: 'x', deleted_at: '2026-01-01' }, error: null })
-    await expect(setUserDiscoverable(form({ userId: TARGET, discoverable: 'false' }))).rejects.toThrow(to('error=deleted'))
+    await expect(setUserHidden(form({ userId: TARGET, hidden: 'false' }))).rejects.toThrow(to('error=deleted'))
     expect(m.update).not.toHaveBeenCalled()
   })
   it('hides: only that column, audit oculta', async () => {
-    await expect(setUserDiscoverable(form({ userId: TARGET, discoverable: 'false' }))).rejects.toThrow(to('ok=hidden'))
-    expect(m.update).toHaveBeenCalledWith({ discoverable: false })
+    await expect(setUserHidden(form({ userId: TARGET, hidden: 'true' }))).rejects.toThrow(to('ok=hidden'))
+    expect(m.update).toHaveBeenCalledWith({ hidden_by_admin: true })
     expect(m.updateEq).toHaveBeenCalledWith('id', TARGET)
-    expect(m.insert).toHaveBeenCalledWith({ admin_id: ADMIN, target_user_id: TARGET, action: 'set_discoverable', detail: 'oculta' })
+    expect(m.insert).toHaveBeenCalledWith({ admin_id: ADMIN, target_user_id: TARGET, action: 'set_hidden', detail: 'oculta' })
   })
   it('shows: audit visible', async () => {
-    await expect(setUserDiscoverable(form({ userId: TARGET, discoverable: 'true' }))).rejects.toThrow(to('ok=shown'))
-    expect(m.update).toHaveBeenCalledWith({ discoverable: true })
-    expect(m.insert).toHaveBeenCalledWith(expect.objectContaining({ detail: 'visible' }))
+    await expect(setUserHidden(form({ userId: TARGET, hidden: 'false' }))).rejects.toThrow(to('ok=shown'))
+    expect(m.update).toHaveBeenCalledWith({ hidden_by_admin: false })
+    expect(m.insert).toHaveBeenCalledWith(expect.objectContaining({ action: 'set_hidden', detail: 'visible' }))
   })
   it('update failure -> failed, no audit', async () => {
     m.updateEq.mockResolvedValue({ error: { message: 'x' } })
-    await expect(setUserDiscoverable(form({ userId: TARGET, discoverable: 'false' }))).rejects.toThrow(to('error=failed'))
+    await expect(setUserHidden(form({ userId: TARGET, hidden: 'false' }))).rejects.toThrow(to('error=failed'))
     expect(m.insert).not.toHaveBeenCalled()
   })
   it('audit failure -> audit_failed', async () => {
     m.insert.mockResolvedValue({ error: { message: 'x' } })
-    await expect(setUserDiscoverable(form({ userId: TARGET, discoverable: 'false' }))).rejects.toThrow(to('error=audit_failed'))
+    await expect(setUserHidden(form({ userId: TARGET, hidden: 'false' }))).rejects.toThrow(to('error=audit_failed'))
   })
 })

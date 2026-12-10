@@ -126,7 +126,7 @@ export default async function UsuariosPage({
                     <div className="flex items-center gap-2">
                       <p className="min-w-0 truncate text-body font-semibold text-ink">@{u.username ?? "sin usuario"}</p>
                       <Badge tone={accountStateTone(state)}>{ACCOUNT_STATE_LABEL[state]}</Badge>
-                      {hidden.has(u.id) ? <Badge tone="neutral">Oculta</Badge> : null}
+                      {hidden.has(u.id) ? <Badge tone="neutral">Oculta por admin</Badge> : null}
                     </div>
                     {u.display_name ? <p className="truncate text-small text-ink">{u.display_name}</p> : null}
                     <p className="truncate text-small text-muted">{u.email ?? "—"}</p>

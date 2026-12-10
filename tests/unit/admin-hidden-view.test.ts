@@ -3,8 +3,9 @@ import { ACTION_LABEL } from '@/lib/admin/stats'
 import { ADMIN_MESSAGES, adminMessage } from '@/lib/admin/actions'
 import { fetchListedProfiles } from '@/lib/admin/avatars'
 
-describe('discoverable copy', () => {
+describe('hidden copy', () => {
   it('labels set_discoverable', () => expect(ACTION_LABEL.set_discoverable).toBe('Cambió su visibilidad'))
+  it('labels set_hidden', () => expect(ACTION_LABEL.set_hidden).toBe('Ocultó o mostró la cuenta'))
   it('has hidden/shown messages', () => {
     expect(adminMessage('hidden')).toBe(ADMIN_MESSAGES.hidden)
     expect(adminMessage('shown')).toBe(ADMIN_MESSAGES.shown)
@@ -22,12 +23,12 @@ describe('fetchListedProfiles', () => {
         },
       }),
     }) as never
-  it('returns hidden ids only for discoverable=false, in one query', async () => {
+  it('returns hidden ids only for hidden_by_admin=true, in one query', async () => {
     const r = await fetchListedProfiles(
       admin({
         data: [
-          { id: 'a', avatar_path: null, avatar_updated_at: null, avatar_preset: 3, discoverable: false },
-          { id: 'b', avatar_path: null, avatar_updated_at: null, avatar_preset: null, discoverable: true },
+          { id: 'a', avatar_path: null, avatar_updated_at: null, avatar_preset: 3, hidden_by_admin: true },
+          { id: 'b', avatar_path: null, avatar_updated_at: null, avatar_preset: null, hidden_by_admin: false },
         ],
         error: null,
       }),
@@ -35,7 +36,7 @@ describe('fetchListedProfiles', () => {
     )
     expect([...r.hidden]).toEqual(['a'])
     expect(r.avatars.get('a')?.preset).toBe(3)
-    expect(cols).toContain('discoverable')
+    expect(cols).toContain('hidden_by_admin')
   })
   it('empty ids -> empty', async () => {
     const r = await fetchListedProfiles(admin({ data: [], error: null }), [])

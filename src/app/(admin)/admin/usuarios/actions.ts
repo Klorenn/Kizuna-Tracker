@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { canSuspend, grantDetail, grantErrorCode, parseDiscoverable, parseGrant, parseId, parseSuspend, type AdminCode } from '@/lib/admin/actions'
+import { canSuspend, grantDetail, grantErrorCode, parseHidden, parseGrant, parseId, parseSuspend, type AdminCode } from '@/lib/admin/actions'
 import { requireAdmin } from '@/lib/admin/require-admin'
 import { adminDeleteHabitCode, proofPaths, removeProofs } from '@/lib/habit-delete'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -126,10 +126,10 @@ export async function unsuspendUser(fd: FormData): Promise<never> {
   done(userId, 'unsuspended', true)
 }
 
-/** Hides/shows an account in friend suggestions and search (profiles.discoverable). Reversible, so no confirm. */
-export async function setUserDiscoverable(fd: FormData): Promise<never> {
+/** Hides/shows an account from friend search and the Resumen stats (profiles.hidden_by_admin, admin-only; never touches the user's own discoverable switch). Reversible, so no confirm. */
+export async function setUserHidden(fd: FormData): Promise<never> {
   const { userId: adminId } = await requireAdmin()
-  const p = parseDiscoverable(fd)
+  const p = parseHidden(fd)
   if (!p.ok) {
     const id = parseId(fd, 'userId')
     if (id) done(id, 'invalid', false)
@@ -142,10 +142,10 @@ export async function setUserDiscoverable(fd: FormData): Promise<never> {
   if (!profile) done(p.userId, 'not_found', false)
   if (profile.deleted_at) done(p.userId, 'deleted', false)
 
-  const { error: updateError } = await admin.from('profiles').update({ discoverable: p.discoverable }).eq('id', p.userId)
+  const { error: updateError } = await admin.from('profiles').update({ hidden_by_admin: p.hidden }).eq('id', p.userId)
   if (updateError) done(p.userId, 'failed', false)
-  if (!(await audit(admin, adminId, p.userId, 'set_discoverable', p.discoverable ? 'visible' : 'oculta'))) done(p.userId, 'audit_failed', false)
-  done(p.userId, p.discoverable ? 'shown' : 'hidden', true)
+  if (!(await audit(admin, adminId, p.userId, 'set_hidden', p.hidden ? 'oculta' : 'visible'))) done(p.userId, 'audit_failed', false)
+  done(p.userId, p.hidden ? 'hidden' : 'shown', true)
 }
 
 /**

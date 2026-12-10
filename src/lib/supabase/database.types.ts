@@ -2516,6 +2516,7 @@ export type Database = {
           created_at: string
           deleted_at: string | null
           discoverable: boolean
+          hidden_by_admin: boolean
           display_name: string | null
           first_name: string
           height_cm: number | null
@@ -2539,6 +2540,7 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           discoverable?: boolean
+          hidden_by_admin?: boolean
           display_name?: string | null
           first_name: string
           height_cm?: number | null
@@ -2562,6 +2564,7 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           discoverable?: boolean
+          hidden_by_admin?: boolean
           display_name?: string | null
           first_name?: string
           height_cm?: number | null
