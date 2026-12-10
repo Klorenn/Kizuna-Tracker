@@ -9,6 +9,8 @@ export type NotificationType =
   | 'group_fund_debt'
   | 'group_photo_rejected'
   | 'friend_request'
+  | 'friend_accepted'
+  | 'invite_joined'
   | 'challenge_proposed'
   | 'challenge_item_proposed'
   | 'challenge_item_accepted'
@@ -75,6 +77,24 @@ export function notificationView(type: string, payload: Record<string, unknown>)
       return {
         title: name ? `${name} quiere ser tu amigo` : 'Tienes una solicitud de amistad',
         body: username ? `@${username}` : 'Revisa tus solicitudes en Amigos.',
+        url: '/amigos',
+      }
+    }
+    case 'friend_accepted': {
+      const name = str(payload.from_name)
+      const username = str(payload.from_username)
+      return {
+        title: name ? `${name} aceptó tu solicitud de amistad` : 'Aceptaron tu solicitud de amistad',
+        body: username ? `@${username}` : 'Ya pueden ver su actividad en Amigos.',
+        url: '/amigos',
+      }
+    }
+    case 'invite_joined': {
+      const name = str(payload.from_name)
+      const username = str(payload.from_username)
+      return {
+        title: `${name ?? 'Alguien'} se unió con tu invitación`,
+        body: username ? `Ahora son amigos. @${username}` : 'Ahora son amigos.',
         url: '/amigos',
       }
     }

@@ -53,6 +53,21 @@ export async function sendFriendRequest(userId: string): Promise<RequestResult> 
 
 type Client = Awaited<ReturnType<typeof createServerClient>>;
 
+/** Who `uid` is, as a notification payload for the person on the other side. */
+async function senderCard(supabase: Client, uid: string) {
+  const { data: me } = await supabase
+    .from("public_profiles")
+    .select("username,display_name")
+    .eq("id", uid)
+    .maybeSingle();
+  return { from_id: uid, from_username: me?.username ?? null, from_name: me?.display_name ?? null };
+}
+
+/** Tells the requester their request was accepted. Never throws (notify swallows its errors). */
+async function notifyAccepted(supabase: Client, uid: string, requesterId: string) {
+  await notify(requesterId, "friend_accepted", await senderCard(supabase, uid), { defer: true });
+}
+
 async function requestFrom(supabase: Client, uid: string, userId: string, retried: boolean): Promise<RequestResult> {
   if (userId === uid) return { ok: false, error: "No puedes agregarte a ti mismo." };
   if (typeof userId !== "string" || !UUID.test(userId)) return { ok: false, error: GENERIC };
@@ -78,6 +93,7 @@ async function requestFrom(supabase: Client, uid: string, userId: string, retrie
     if (row.requester_id === uid) return { ok: true, status: "pending" };
     const { error } = await supabase.from("friendships").update({ status: "accepted" }).eq("id", row.id);
     if (error) return { ok: false, error: GENERIC };
+    await notifyAccepted(supabase, uid, userId);
     refresh();
     return { ok: true, status: "accepted" };
   }
@@ -89,16 +105,7 @@ async function requestFrom(supabase: Client, uid: string, userId: string, retrie
   if (error?.code === "23505" && !retried) return requestFrom(supabase, uid, userId, true);
   if (error?.message?.includes("request_limit")) return { ok: false, error: REQUEST_LIMIT_COPY };
   if (error) return { ok: false, error: GENERIC };
-  const { data: me } = await supabase
-    .from("public_profiles")
-    .select("username,display_name")
-    .eq("id", uid)
-    .maybeSingle();
-  await notify(userId, "friend_request", {
-    from_id: uid,
-    from_username: me?.username ?? null,
-    from_name: me?.display_name ?? null,
-  }, { defer: true });
+  await notify(userId, "friend_request", await senderCard(supabase, uid), { defer: true });
   refresh();
   return { ok: true, status: "pending" };
 }
@@ -130,6 +137,7 @@ export async function acceptFriendRequestFrom(userId: string): Promise<Result> {
     .select("id");
   if (error) return { ok: false, error: GENERIC };
   if (!data || data.length === 0) return { ok: false, error: "Esta solicitud ya no existe." };
+  await notifyAccepted(auth.supabase, auth.userId, userId);
   refresh();
   return { ok: true };
 }
@@ -165,10 +173,17 @@ export async function respondFriendRequest(id: string, accept: boolean): Promise
   const { supabase, uid } = await currentUserId();
   if (!uid) return { ok: false, error: INVITE_ERRORS.not_authenticated };
   const { data, error } = accept
-    ? await supabase.from("friendships").update({ status: "accepted" }).eq("id", id).eq("status", "pending").select("id")
+    ? await supabase
+        .from("friendships")
+        .update({ status: "accepted" })
+        .eq("id", id)
+        .eq("status", "pending")
+        .select("id,requester_id")
     : await supabase.from("friendships").delete().eq("id", id).eq("status", "pending").select("id");
   if (error) return { ok: false, error: GENERIC };
   if (!data || data.length === 0) return { ok: false, error: "Esta solicitud ya no existe." };
+  const requesterId = accept ? (data[0] as { requester_id?: string }).requester_id : undefined;
+  if (requesterId && requesterId !== uid) await notifyAccepted(supabase, uid, requesterId);
   refresh();
   return { ok: true };
 }
@@ -227,16 +242,31 @@ type AcceptResult =
   | { ok: true; inviterUsername: string }
   | { ok: false; error: string; key: string | null };
 
+async function acceptedFriendCount(supabase: Client, uid: string): Promise<number | null> {
+  const { count, error } = await supabase
+    .from("friendships")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "accepted")
+    .or(`requester_id.eq.${uid},addressee_id.eq.${uid}`);
+  return error ? null : (count ?? 0);
+}
+
 async function acceptInviteCore(code: string): Promise<AcceptResult> {
   if (typeof code !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(code)) {
     return { ok: false, error: INVITE_ERRORS.invite_not_found, key: "invite_not_found" };
   }
   const { supabase, uid } = await currentUserId();
   if (!uid) return { ok: false, error: INVITE_ERRORS.not_authenticated, key: "not_authenticated" };
+  // accept_invite also succeeds when you were already friends: only a new friendship notifies.
+  const before = await acceptedFriendCount(supabase, uid);
   const { data: inviterId, error } = await supabase.rpc("accept_invite", { p_code: code });
   if (error || !inviterId) {
     const key = inviteErrorKey(error?.message);
     return { ok: false, error: key ? INVITE_ERRORS[key] : GENERIC, key };
+  }
+  const after = await acceptedFriendCount(supabase, uid);
+  if (before !== null && after !== null && after > before) {
+    await notify(inviterId, "invite_joined", await senderCard(supabase, uid), { defer: true });
   }
   const { data: inviter } = await supabase
     .from("public_profiles")

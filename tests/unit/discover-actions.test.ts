@@ -105,12 +105,13 @@ describe('cancel and decline', () => {
 
 describe('acceptFriendRequestFrom', () => {
   const notify = notifyMock
-  it('updates the pending row where the caller is the addressee and never inserts or notifies a new request', async () => {
+  it('updates the pending row where the caller is the addressee, never inserts, and only notifies the acceptance', async () => {
     const insert = vi.fn()
     from.mockReturnValue({ ...chain({ data: [{ id: 'f1' }], error: null }), insert })
     expect(await acceptFriendRequestFrom(U2)).toEqual({ ok: true })
     expect(insert).not.toHaveBeenCalled()
-    expect(notify).not.toHaveBeenCalled()
+    expect(notify).toHaveBeenCalledTimes(1)
+    expect(notify.mock.calls[0][1]).toBe('friend_accepted')
   })
   it('0 rows: the request no longer exists (the requester withdrew), nothing is created', async () => {
     const insert = vi.fn()

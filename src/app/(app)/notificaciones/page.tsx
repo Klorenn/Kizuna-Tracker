@@ -18,6 +18,8 @@ export const metadata: Metadata = { title: "Notificaciones" };
 
 const ICONS = {
   friend_request: Users,
+  friend_accepted: Users,
+  invite_joined: Users,
   challenge_proposed: Trophy,
   challenge_item_proposed: Trophy,
   challenge_item_accepted: Trophy,

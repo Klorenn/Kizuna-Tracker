@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const U2 = '22222222-2222-4222-8222-222222222222'
 type Call = { table: string; op: string; filters: [string, unknown][] }
 const calls: Call[] = []
-let results: Record<string, { data?: unknown; error?: unknown }> = {}
+type R = { data?: unknown; error?: unknown; count?: number }
+let results: Record<string, R | (() => R)> = {}
 const rpc = vi.fn()
 
 function chain(call: Call, key: string) {
@@ -14,7 +15,10 @@ function chain(call: Call, key: string) {
       return c
     }
   }
-  const result = () => results[key] ?? { data: [{ id: 'f1', requester_id: U2 }], error: null }
+  const result = () => {
+    const r = results[key] ?? { data: [{ id: 'f1', requester_id: U2 }], error: null }
+    return typeof r === 'function' ? r() : r
+  }
   c.maybeSingle = async () => result()
   c.then = (res: (v: unknown) => unknown) => res(result())
   return c
@@ -67,5 +71,82 @@ describe('respondFriendRequest', () => {
   it('an already accepted (or gone) row reports the request no longer exists', async () => {
     results['friendships.update'] = { data: [], error: null }
     expect(await respondFriendRequest('f1', true)).toEqual({ ok: false, error: 'Esta solicitud ya no existe.' })
+  })
+})
+
+const { acceptFriendRequestFrom, acceptInviteAction } = await import('@/app/(app)/amigos/actions')
+const { notificationView } = await import('@/lib/notification-copy')
+
+describe('accepting a friend tells the other person', () => {
+  beforeEach(() => {
+    results['public_profiles.select'] = { data: { username: 'yo', display_name: 'Yo Mismo' }, error: null }
+  })
+  const payload = { from_id: 'me', from_username: 'yo', from_name: 'Yo Mismo' }
+
+  it('respondFriendRequest(accept) notifies the requester', async () => {
+    await respondFriendRequest('f1', true)
+    expect(notifyMock).toHaveBeenCalledWith(U2, 'friend_accepted', payload, { defer: true })
+  })
+  it('declining notifies nobody', async () => {
+    results['friendships.delete'] = { data: [{ id: 'f1' }], error: null }
+    await respondFriendRequest('f1', false)
+    expect(notifyMock).not.toHaveBeenCalled()
+  })
+  it('a stale accept notifies nobody', async () => {
+    results['friendships.update'] = { data: [], error: null }
+    await respondFriendRequest('f1', true)
+    expect(notifyMock).not.toHaveBeenCalled()
+  })
+  it('acceptFriendRequestFrom notifies the requester', async () => {
+    await acceptFriendRequestFrom(U2)
+    expect(notifyMock).toHaveBeenCalledWith(U2, 'friend_accepted', payload, { defer: true })
+  })
+  const counts = (...n: number[]) => {
+    let i = 0
+    results['friendships.select'] = () => ({ data: null, error: null, count: n[i++] })
+  }
+  it('joining through an invite notifies the inviter, then redirects', async () => {
+    counts(3, 4)
+    rpc.mockResolvedValue({ data: U2, error: null })
+    await expect(acceptInviteAction('abc')).rejects.toBeInstanceOf(Redirect)
+    expect(notifyMock).toHaveBeenCalledWith(U2, 'invite_joined', payload, { defer: true })
+  })
+  it('re-accepting an invite from someone already a friend notifies nobody', async () => {
+    counts(4, 4)
+    rpc.mockResolvedValue({ data: U2, error: null })
+    await expect(acceptInviteAction('abc')).rejects.toBeInstanceOf(Redirect)
+    expect(notifyMock).not.toHaveBeenCalled()
+  })
+  it('a failed invite notifies nobody', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'invite_expired' } })
+    await expect(acceptInviteAction('abc')).rejects.toBeInstanceOf(Redirect)
+    expect(notifyMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('copy', () => {
+  it('friend_accepted', () => {
+    expect(notificationView('friend_accepted', { from_name: 'Ana', from_username: 'ana' })).toEqual({
+      title: 'Ana aceptó tu solicitud de amistad',
+      body: '@ana',
+      url: '/amigos',
+    })
+    expect(notificationView('friend_accepted', {})).toEqual({
+      title: 'Aceptaron tu solicitud de amistad',
+      body: 'Ya pueden ver su actividad en Amigos.',
+      url: '/amigos',
+    })
+  })
+  it('invite_joined', () => {
+    expect(notificationView('invite_joined', { from_name: 'Ana', from_username: 'ana' })).toEqual({
+      title: 'Ana se unió con tu invitación',
+      body: 'Ahora son amigos. @ana',
+      url: '/amigos',
+    })
+    expect(notificationView('invite_joined', {})).toEqual({
+      title: 'Alguien se unió con tu invitación',
+      body: 'Ahora son amigos.',
+      url: '/amigos',
+    })
   })
 })
