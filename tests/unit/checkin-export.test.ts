@@ -13,4 +13,11 @@ describe("Plus check-in export", () => {
     expect(csv).toContain(`"'=HYPERLINK(""https://bad.test"")"`);
     expect(csv).toContain("'@SUM(1,2)");
   });
+
+  it("neutralizes a leading tab or carriage return too", () => {
+    const csv = checkinExportCsv([{ date: "2026-12-08", habit: "\tcmd", recordedAt: "\rx" }]);
+    expect(csv).toContain(`"'\tcmd"`);
+    expect(csv).toContain(`"'\rx"`);
+    expect(checkinExportCsv([{ date: "2026-12-08", habit: "Leer", recordedAt: "x" }])).toContain('"Leer"');
+  });
 });

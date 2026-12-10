@@ -256,6 +256,19 @@ export async function createInvite(): Promise<{ ok: true; url: string } | { ok: 
   const { data: code, error } = await supabase.rpc("create_invite");
   if (error || !code) {
     const key = inviteErrorKey(error?.message);
+    if (key === "invite_limit") {
+      // at the 5-live-links cap: hand out the newest live one even with less than a day left
+      const { data: newest } = await supabase
+        .from("invites")
+        .select("code")
+        .eq("inviter_id", uid)
+        .gt("expires_at", new Date().toISOString())
+        .lt("uses", 20)
+        .order("expires_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (newest?.code) return { ok: true, url: `${siteOrigin(await headers())}/invite/${newest.code}` };
+    }
     return { ok: false, error: key ? INVITE_ERRORS[key] : GENERIC };
   }
   return { ok: true, url: `${siteOrigin(await headers())}/invite/${code}` };

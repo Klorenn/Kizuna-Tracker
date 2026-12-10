@@ -3,7 +3,9 @@
 import { LinkSimple, ShareNetwork } from "@phosphor-icons/react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createInvite } from "@/app/(app)/amigos/actions";
+import { invitePrefetcher } from "@/lib/invite-prefetch";
 import { copyLink, shareLink } from "@/lib/share-link";
+import { createBrowserClient } from "@/lib/supabase/client";
 import { ListRow } from "./ui/ListRow";
 import { Toast, useToast } from "./ui/Toast";
 import { Button } from "./ui/Button";
@@ -14,14 +16,12 @@ type Props =
 
 type Invite = { url: string } | null;
 
-// One prefetch shared by every invite button on the page (Amigos can show several), kept a few minutes.
-let prefetch: { at: number; result: ReturnType<typeof createInvite> } | null = null;
-function prefetchInvite() {
-  if (!prefetch || Date.now() - prefetch.at > 5 * 60_000) {
-    const result = createInvite().catch(() => ({ ok: false as const, error: "" }));
-    prefetch = { at: Date.now(), result };
-  }
-  return prefetch.result;
+// One prefetch per signed-in user, shared by every invite button on the page (Amigos can show several).
+const prefetch = invitePrefetcher(() => createInvite(), 5 * 60_000);
+async function prefetchInvite() {
+  // local session read (no network): keys the cache so another account in this tab never reuses it
+  const { data } = await createBrowserClient().auth.getSession();
+  return prefetch(data.session?.user.id ?? "anon");
 }
 
 /**
@@ -40,9 +40,11 @@ export function ShareProfileButton(props: Props) {
   useEffect(() => {
     if (!isInvite) return;
     let live = true;
-    void prefetchInvite().then((r) => {
-      if (live) setInvite(r.ok ? { url: r.url } : null);
-    });
+    prefetchInvite()
+      .then((r) => {
+        if (live) setInvite(r.ok ? { url: r.url } : null);
+      })
+      .catch(() => {});
     return () => {
       live = false;
     };

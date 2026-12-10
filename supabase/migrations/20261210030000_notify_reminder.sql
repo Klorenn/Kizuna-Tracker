@@ -7,6 +7,7 @@
 --     app-only users (a device_push_tokens row, no web push subscription): they never got the
 --     daily reminder before. notify() -> sendPush already delivers to both channels.
 --     notification_targets (streak_risk / weekly_summary) already covered device tokens.
+--     Banned accounts (auth.users.banned_until in the future) are skipped.
 --  3. accept_invite() writes the inviter's invite_joined notification itself, in the same transaction
 --     and only when the inviter<->joiner friendship becomes accepted (new row, or pending ->
 --     accepted). The invite row lock serializes concurrent submits, so a double tap or a retry never
@@ -30,6 +31,8 @@ as $$
     from public.profiles p
     where p.deleted_at is null
       and p.notify_reminder
+      -- a banned account (admin panel) gets no reminders while the ban lasts
+      and not exists (select 1 from auth.users au where au.id = p.id and au.banned_until > pg_catalog.now())
       and (
         exists (select 1 from public.push_subscriptions s where s.user_id = p.id)
         or exists (select 1 from public.device_push_tokens d where d.user_id = p.id)

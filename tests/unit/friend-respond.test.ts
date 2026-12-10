@@ -187,3 +187,19 @@ describe('createInvite reuses a live link', async () => {
     expect(rpc).toHaveBeenCalledWith('create_invite')
   })
 })
+
+describe('createInvite at the 5-live-links cap', async () => {
+  const { createInvite } = await import('@/app/(app)/amigos/actions')
+  it('falls back to the newest live invite even with less than a day left', async () => {
+    let read = 0
+    results['invites.select'] = () => (read++ === 0 ? { data: null, error: null } : { data: { code: 'short1' }, error: null })
+    rpc.mockResolvedValue({ data: null, error: { message: 'invite_limit' } })
+    const r = await createInvite()
+    expect(r.ok && r.url.endsWith('/invite/short1')).toBe(true)
+  })
+  it('no live invite at all: the clear limit message', async () => {
+    results['invites.select'] = { data: null, error: null }
+    rpc.mockResolvedValue({ data: null, error: { message: 'invite_limit' } })
+    expect(await createInvite()).toEqual({ ok: false, error: 'Tienes demasiados links activos. Espera a que venzan.' })
+  })
+})

@@ -4,7 +4,7 @@ begin;
 truncate public.profiles cascade;
 delete from auth.users where email like '%@example.com';
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(14);
 
 -- Fixtures:
 --   01 on      web push subscription, notify_reminder default (true)
@@ -18,12 +18,14 @@ insert into auth.users (id) values
   ('e1000000-0000-0000-0000-000000000003'),
   ('e1000000-0000-0000-0000-000000000004'),
   ('e1000000-0000-0000-0000-000000000005');
+insert into auth.users (id, banned_until) values ('e1000000-0000-0000-0000-000000000006', now() + interval '1 day');
 insert into public.profiles (id, username, first_name, last_name, birth_date, terms_accepted_at, timezone) values
   ('e1000000-0000-0000-0000-000000000001', 'remind_on',  'R', 'On',  '1990-01-01', now(), 'America/Santiago'),
   ('e1000000-0000-0000-0000-000000000002', 'remind_off', 'R', 'Off', '1990-01-01', now(), 'America/Santiago'),
   ('e1000000-0000-0000-0000-000000000003', 'remind_app', 'R', 'App', '1990-01-01', now(), 'America/Santiago'),
   ('e1000000-0000-0000-0000-000000000004', 'remind_apx', 'R', 'Apx', '1990-01-01', now(), 'America/Santiago'),
-  ('e1000000-0000-0000-0000-000000000005', 'remind_non', 'R', 'Non', '1990-01-01', now(), 'America/Santiago');
+  ('e1000000-0000-0000-0000-000000000005', 'remind_non', 'R', 'Non', '1990-01-01', now(), 'America/Santiago'),
+  ('e1000000-0000-0000-0000-000000000006', 'remind_ban', 'R', 'Ban', '1990-01-01', now(), 'America/Santiago');
 update public.profiles set notify_reminder = false where id = 'e1000000-0000-0000-0000-000000000004';
 insert into public.device_push_tokens (user_id, token) values
   ('e1000000-0000-0000-0000-000000000003', 'ExponentPushToken[reminderapp000001]'),
@@ -31,7 +33,8 @@ insert into public.device_push_tokens (user_id, token) values
 update public.profiles set notify_reminder = false where id = 'e1000000-0000-0000-0000-000000000002';
 insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values
   ('e1000000-0000-0000-0000-000000000001', 'https://fcm.googleapis.com/fcm/send/r1', 'k', 'a'),
-  ('e1000000-0000-0000-0000-000000000002', 'https://fcm.googleapis.com/fcm/send/r2', 'k', 'a');
+  ('e1000000-0000-0000-0000-000000000002', 'https://fcm.googleapis.com/fcm/send/r2', 'k', 'a'),
+  ('e1000000-0000-0000-0000-000000000006', 'https://fcm.googleapis.com/fcm/send/r6', 'k', 'a');
 
 -- ============================================================ column
 select has_column('public', 'profiles', 'notify_reminder', 'profiles.notify_reminder exists');
@@ -50,6 +53,8 @@ select ok(not exists (select 1 from public.reminder_candidates() where user_id =
   'an app-only user with the reminder off is not');
 select ok(not exists (select 1 from public.reminder_candidates() where user_id = 'e1000000-0000-0000-0000-000000000005'),
   'a user with no push channel is not');
+select ok(not exists (select 1 from public.reminder_candidates() where user_id = 'e1000000-0000-0000-0000-000000000006'),
+  'a banned user gets no reminder while the ban lasts');
 
 -- ============================================================ RLS: only your own flag
 set local role authenticated;

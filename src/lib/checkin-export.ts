@@ -1,7 +1,8 @@
 export type CheckinExportRow = { date: string; habit: string; recordedAt: string };
 
 function csvCell(value: string) {
-  const safe = /^[\s]*[=+@-]/.test(value) ? `'${value}` : value;
+  // formula injection: a leading = + @ - (after spaces), or a leading tab or carriage return
+  const safe = /^(?:\s*[=+@-]|[\t\r])/.test(value) ? `'${value}` : value;
   return `"${safe.replaceAll('"', '""')}"`;
 }
 
