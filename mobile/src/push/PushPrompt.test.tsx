@@ -19,9 +19,11 @@ describe("PushPrompt (the banner over the WebView)", () => {
     await fireEvent.press(screen.getByText("Activar"));
     expect(mockEnable).toHaveBeenCalledTimes(1);
   });
-  it("never nags after a denial: the blocked state shows nothing over the web", async () => {
+  it("after a denial it offers the system settings (the only way back in the app), dismissible for the session", async () => {
     mockState = "blocked";
-    const r = await render(<PushPrompt />);
-    expect(r.toJSON()).toBeNull();
+    await render(<PushPrompt />);
+    expect(screen.getByText("Abrir ajustes")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Ahora no"));
+    expect(screen.queryByText("Abrir ajustes")).toBeNull();
   });
 });

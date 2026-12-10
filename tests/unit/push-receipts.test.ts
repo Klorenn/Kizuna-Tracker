@@ -44,18 +44,21 @@ describe('checkPushReceipts', () => {
     expect(d.deleteTickets).toHaveBeenCalledWith(['a', 'b'])
     expect(out).toEqual({ checked: 2, tokensRemoved: 1, ticketsRemoved: 2 })
   })
-  it('a receipt error other than DeviceNotRegistered is logged with its code (InvalidCredentials = no FCM key on EAS)', async () => {
+  it('receipt errors other than DeviceNotRegistered are logged once per code with a count (InvalidCredentials = no FCM key on EAS)', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     const d = deps({
-      listDueTickets: vi.fn(async () => [ticket('a', 'tok-a', 20), ticket('b', 'tok-b', 20)]),
+      listDueTickets: vi.fn(async () => [ticket('a', 'tok-a', 20), ticket('b', 'tok-b', 20), ticket('c', 'tok-c', 20), ticket('d', 'tok-d', 20)]),
       getReceipts: vi.fn(async () => ({
         a: { status: 'error' as const, message: 'no fcm', details: { error: 'InvalidCredentials' } },
-        b: { status: 'error' as const, details: { error: 'DeviceNotRegistered' } },
+        b: { status: 'error' as const, message: 'no fcm', details: { error: 'InvalidCredentials' } },
+        c: { status: 'error' as const, details: { error: 'DeviceNotRegistered' } },
+        d: { status: 'error' as const, message: 'odd' },
       })),
     })
     await checkPushReceipts(d, NOW)
-    expect(log).toHaveBeenCalledTimes(1)
-    expect(log).toHaveBeenCalledWith('expo receipt error', 'InvalidCredentials', 'no fcm')
+    expect(log).toHaveBeenCalledTimes(2)
+    expect(log).toHaveBeenCalledWith('expo receipt errors', 'InvalidCredentials', 2, 'no fcm')
+    expect(log).toHaveBeenCalledWith('expo receipt errors', 'unknown', 1, 'odd')
     log.mockRestore()
   })
   it('a ticket Expo has no receipt for yet stays; one older than 24h is deleted anyway', async () => {

@@ -31,6 +31,12 @@ describe("PushBanner", () => {
     await fireEvent.press(screen.getByText("Ahora no"));
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
+  it("the blocked state can be dismissed too", async () => {
+    const onDismiss = jest.fn();
+    await render(<PushBanner state="blocked" onEnable={jest.fn()} onOpenSettings={jest.fn()} onDismiss={onDismiss} />);
+    await fireEvent.press(screen.getByText("Ahora no"));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
   it("shows no dismiss button without a handler", async () => {
     await render(<PushBanner state="ask" onEnable={jest.fn()} onOpenSettings={jest.fn()} />);
     expect(screen.queryByText("Ahora no")).toBeNull();

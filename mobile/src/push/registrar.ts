@@ -27,9 +27,26 @@ const HIGH = 4; // Notifications.AndroidImportance.HIGH
  * again once the system says it cannot ask), and the Expo token registered on the server and re-registered when the device token rotates.
  * Every call is best effort: no network or no Firebase config must never break the app.
  */
-export function createPushRegistrar({ notifications, api, store, projectId, report = () => undefined }: PushRegistrarDeps) {
-  /** The token the server accepted in this run: a foreground sync with the same token is not sent again. */
+export type SyncOptions = { userId?: string; foreground?: boolean };
+
+export function createPushRegistrar({ notifications, api, store, projectId, report: rawReport = () => undefined }: PushRegistrarDeps) {
+  /**
+   * `user|token` the server accepted in this run. Only a foreground sync for the same user and token is skipped: a mount/login
+   * sync always posts, so a device whose session moved to another account (expiry, sign-out elsewhere) is rebound.
+   */
   let registered: string | null = null;
+  /** The user of the last sync: a token rotation registers for them. */
+  let currentUser = "";
+  /** The prompt is up: a foreground sync (the dialog itself can fire one) waits for enable() to register. */
+  let enabling = false;
+
+  const report = (stage: "token" | "register", error: unknown) => {
+    try {
+      rawReport(stage, error);
+    } catch {
+      // the reporter must never break registration
+    }
+  };
 
   async function ensureChannel(): Promise<void> {
     try {
@@ -44,7 +61,7 @@ export function createPushRegistrar({ notifications, api, store, projectId, repo
     return p.granted ? "granted" : p.canAskAgain ? "ask" : "blocked";
   }
 
-  async function registerCurrent(): Promise<void> {
+  async function registerCurrent(foreground = false): Promise<void> {
     let data: string;
     try {
       ({ data } = await notifications.getExpoPushTokenAsync({ projectId }));
@@ -52,24 +69,34 @@ export function createPushRegistrar({ notifications, api, store, projectId, repo
       report("token", e); // no token right now (no network, or no Firebase config in the build): the next sync retries
       return;
     }
-    if (data === registered) return;
-    if (await api.register(data)) {
-      registered = data;
-      store.set(TOKEN_KEY, data);
-    } else {
-      report("register", new Error("push-token request failed"));
+    const key = `${currentUser}|${data}`;
+    if (foreground && key === registered) return;
+    try {
+      if (await api.register(data)) {
+        registered = key;
+        store.set(TOKEN_KEY, data);
+      } else {
+        report("register", new Error("push-token request failed"));
+      }
+    } catch (e) {
+      report("register", e);
     }
   }
 
   async function enable(): Promise<PermissionState> {
-    await ensureChannel(); // Android 13 needs the channel to exist before the prompt
-    let state = await permission();
-    if (state === "ask") {
-      const asked = await notifications.requestPermissionsAsync();
-      state = asked.granted ? "granted" : asked.canAskAgain ? "ask" : "blocked";
+    enabling = true;
+    try {
+      await ensureChannel(); // Android 13 needs the channel to exist before the prompt
+      let state = await permission();
+      if (state === "ask") {
+        const asked = await notifications.requestPermissionsAsync();
+        state = asked.granted ? "granted" : asked.canAskAgain ? "ask" : "blocked";
+      }
+      if (state === "granted") await registerCurrent();
+      return state;
+    } finally {
+      enabling = false;
     }
-    if (state === "granted") await registerCurrent();
-    return state;
   }
 
   return {
@@ -87,11 +114,13 @@ export function createPushRegistrar({ notifications, api, store, projectId, repo
       store.set(ASKED_KEY, "1");
       return enable();
     },
-    /** After login / on open: when already granted, (re)register this device. Never prompts. */
-    async sync(): Promise<void> {
+    /** After login / on open / back in the foreground: when already granted, (re)register this device. Never prompts. */
+    async sync({ userId, foreground = false }: SyncOptions = {}): Promise<void> {
+      if (userId !== undefined) currentUser = userId;
+      if (foreground && enabling) return;
       await ensureChannel();
       try {
-        if ((await permission()) === "granted") await registerCurrent();
+        if ((await permission()) === "granted") await registerCurrent(foreground);
       } catch {
         // permission read failed: nothing to register
       }

@@ -104,11 +104,50 @@ describe("push registrar", () => {
     await m.reg.sync();
     expect(m.report).toHaveBeenCalledWith("register", expect.any(Error));
   });
-  it("a sync with the same token already registered in this run does not call the server again", async () => {
+  it("a foreground sync for the same user and token does not call the server again", async () => {
     const m = make({ perm: { granted: true, canAskAgain: true } });
-    await m.reg.sync();
-    await m.reg.sync();
+    await m.reg.sync({ userId: "u-a" });
+    await m.reg.sync({ userId: "u-a", foreground: true });
     expect(m.api.register).toHaveBeenCalledTimes(1);
+  });
+  it("a non-foreground (mount/login) sync always registers, even with the same user and token", async () => {
+    const m = make({ perm: { granted: true, canAskAgain: true } });
+    await m.reg.sync({ userId: "u-a" });
+    await m.reg.sync({ userId: "u-a" });
+    expect(m.api.register).toHaveBeenCalledTimes(2);
+  });
+  it("another user signing in without a logout re-registers the device (the row moves to B)", async () => {
+    const m = make({ perm: { granted: true, canAskAgain: true } });
+    await m.reg.sync({ userId: "u-a" });
+    await m.reg.sync({ userId: "u-b", foreground: true });
+    expect(m.api.register).toHaveBeenCalledTimes(2);
+  });
+  it("a foreground sync while the prompt (enable) is in flight does nothing", async () => {
+    const m = make();
+    let answer: (v: { granted: boolean; canAskAgain: boolean }) => void = () => undefined;
+    m.notifications.requestPermissionsAsync.mockImplementationOnce(() => new Promise((res) => (answer = res)) as never);
+    const enabling = m.reg.enable();
+    await new Promise((r) => setTimeout(r, 0));
+    m.notifications.getPermissionsAsync.mockResolvedValueOnce({ granted: true, canAskAgain: true } as never);
+    await m.reg.sync({ userId: "u-a", foreground: true });
+    expect(m.api.register).not.toHaveBeenCalled();
+    answer({ granted: true, canAskAgain: true });
+    await enabling;
+    expect(m.api.register).toHaveBeenCalledTimes(1);
+  });
+  it("a throwing register call never rejects enable or the rotation listener; it is reported", async () => {
+    const m = make({ perm: { granted: true, canAskAgain: true } });
+    const err = new Error("boom");
+    m.api.register.mockRejectedValue(err);
+    await expect(m.reg.enable()).resolves.toBe("granted");
+    expect(m.report).toHaveBeenCalledWith("register", err);
+  });
+  it("a throwing reporter never breaks the registrar", async () => {
+    const m = make({ perm: { granted: true, canAskAgain: true }, register: false });
+    m.report.mockImplementation(() => {
+      throw new Error("report broke");
+    });
+    await expect(m.reg.sync()).resolves.toBeUndefined();
   });
   it("after unregister (logout) the next sync registers again (another account may sign in)", async () => {
     const m = make({ perm: { granted: true, canAskAgain: true } });

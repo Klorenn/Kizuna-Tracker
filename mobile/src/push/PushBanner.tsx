@@ -18,7 +18,7 @@ export function PushBanner({ state, onEnable, onOpenSettings, onDismiss }: Props
           {blocked ? "Actívalas en los ajustes del sistema para recibir tus recordatorios." : "Te avisamos de recordatorios, retos y pagos."}
         </Text>
       </View>
-      {onDismiss && !blocked ? (
+      {onDismiss ? (
         <Pressable accessibilityRole="button" onPress={onDismiss} style={styles.button}>
           <Text style={{ color: colors.muted, fontFamily: FONT.medium }}>Ahora no</Text>
         </Pressable>

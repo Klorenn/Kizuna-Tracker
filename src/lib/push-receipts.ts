@@ -36,17 +36,24 @@ export async function checkPushReceipts(deps: ReceiptDeps, now: Date = new Date(
     }
     const drop: string[] = []
     const gone = new Set<string>()
+    const errors = new Map<string, { count: number; message: string }>()
     for (const t of chunk) {
       const r = receipts[t.ticket_id]
       if (r) {
         drop.push(t.ticket_id)
         if (r.status === 'error' && r.details?.error === 'DeviceNotRegistered') gone.add(t.token)
         // anything else is a push that never arrived (InvalidCredentials = no FCM v1 key on EAS): never drop it unseen
-        else if (r.status === 'error') console.error('expo receipt error', r.details?.error ?? 'unknown', r.message ?? '')
+        else if (r.status === 'error') {
+          const code = r.details?.error ?? 'unknown'
+          const seen = errors.get(code)
+          if (seen) seen.count += 1
+          else errors.set(code, { count: 1, message: r.message ?? '' })
+        }
       } else if (now.getTime() - new Date(t.created_at).getTime() > TICKET_TTL_MS) {
         drop.push(t.ticket_id)
       }
     }
+    for (const [code, e] of errors) console.error('expo receipt errors', code, e.count, e.message)
     if (gone.size > 0) {
       await deps.deleteDeviceTokens([...gone])
       summary.tokensRemoved += gone.size
