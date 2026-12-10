@@ -15,10 +15,10 @@ export function MaintenanceScreen({ message }: { message: string | null }) {
   );
 }
 
-/** Small reminder for admins, who still see the app normally. */
+/** Small reminder for admins, who still see the app normally. In flow (above the banner), so it never covers content. */
 export function MaintenancePill() {
   return (
-    <div className="pointer-events-none fixed left-1/2 top-[max(0.5rem,env(safe-area-inset-top))] z-50 -translate-x-1/2">
+    <div className="flex justify-center px-4 pt-[max(0.5rem,env(safe-area-inset-top))]">
       <span role="status" className="inline-flex h-7 items-center gap-1.5 rounded-full bg-alert-text px-3 text-label font-semibold text-surface shadow-card">
         <Wrench size={14} weight="fill" aria-hidden />
         Mantenimiento activo

@@ -75,11 +75,11 @@ export default async function AjustesPage({ searchParams }: { searchParams: Prom
             {adminIds.length === 0 ? "—" : adminIds.map((id) => (handle.get(id) ? `@${handle.get(id)}` : "Cuenta sin perfil")).join(", ")}
           </dd>
           <dt className="text-small text-muted sm:text-body">Versión web</dt>
-          <dd className="font-mono text-ink">{commit ?? "Local (sin commit de Vercel)"}</dd>
+          <dd className={commit ? "font-mono text-ink" : "text-ink"}>{commit ?? "Local (sin commit de Vercel)"}</dd>
           <dt className="text-small text-muted sm:text-body">Supabase</dt>
           <dd className="break-all font-mono text-ink">{host ?? "—"}</dd>
           <dt className="text-small text-muted sm:text-body">Android mínima</dt>
-          <dd className="font-mono text-ink">{row?.min_android_version ?? "Sin mínimo"}</dd>
+          <dd className={row?.min_android_version ? "font-mono text-ink" : "text-ink"}>{row?.min_android_version ?? "Sin mínimo"}</dd>
         </dl>
         <ul className="mt-5 flex flex-wrap gap-2">
           {LINKS.map((l) => (
