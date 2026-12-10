@@ -1,9 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { localDate } from "@/domain/dates";
 import { normalizeHabitDraft, validateHabitDraft, type HabitDraft, type Visibility } from "@/domain/presets";
+import { isUuid } from "@/lib/admin/users";
 import { draftExtraError } from "@/lib/habit-draft-checks";
+import { DELETE_HABIT_NOT_FOUND, deleteHabitMessage, proofPaths, removeProofs } from "@/lib/habit-delete";
 import { requireUser } from "@/lib/require-user";
 import { GENERIC, NOT_FOUND, TODAY_LOCKED, messageFor, undoMessage } from "@/lib/tracking-copy";
 import { undoCheckinCore } from "@/lib/undo-checkin";
@@ -272,6 +275,36 @@ export async function restoreHabit(id: string): Promise<Result> {
   if (!data || data.length === 0) return { ok: false, error: NOT_FOUND };
   refresh();
   revalidatePath("/habitos/archivados");
+  return { ok: true };
+}
+
+/**
+ * Deletes the caller's habit for good, with every check-in, step, log and goal (delete_habit, one
+ * transaction). A habit in a reto or a live group is refused. Proof photos are removed afterwards
+ * with the service role; a storage failure is logged, never reported as a failed delete.
+ * From the habit's own page (`from: "habit"`) it redirects home, since that page no longer exists.
+ */
+export async function deleteHabit(id: string, from: "habit" | "archived" = "habit"): Promise<Result> {
+  const auth = await requireUser();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  if (!isUuid(id)) return { ok: false, error: DELETE_HABIT_NOT_FOUND };
+  const habitId = id.toLowerCase();
+  const { data, error } = await auth.supabase.rpc("delete_habit", { p_id: habitId });
+  if (error) return { ok: false, error: deleteHabitMessage(error.message) };
+
+  const paths = proofPaths(data);
+  if (paths.length > 0) {
+    // loaded here, not at the top: the service client is server-only and this module is imported widely
+    try {
+      const { createAdminClient } = await import("@/lib/supabase/admin");
+      await removeProofs(createAdminClient(), paths);
+    } catch (e) {
+      console.error("deleteHabit: no service client for proof removal", e instanceof Error ? e.message : e);
+    }
+  }
+
+  for (const path of ["/", "/habitos", "/habitos/archivados", "/resumen", `/habitos/${habitId}`]) revalidatePath(path);
+  if (from === "habit") redirect("/");
   return { ok: true };
 }
 

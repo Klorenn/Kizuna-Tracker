@@ -3291,6 +3291,14 @@ export type Database = {
         }
         Returns: string
       }
+      admin_delete_habit: {
+        Args: { p_id: string }
+        Returns: {
+          name: string
+          photo_paths: string[]
+          user_id: string
+        }[]
+      }
       admin_list_users: {
         Args: { p_limit: number; p_offset: number }
         Returns: {
@@ -3417,6 +3425,15 @@ export type Database = {
       delete_body_weight: { Args: { p_id: string }; Returns: boolean }
       delete_cardio_entry: { Args: { p_entry_id: string }; Returns: undefined }
       delete_challenge: { Args: { p_id: string }; Returns: undefined }
+      delete_habit: { Args: { p_id: string }; Returns: string[] }
+      delete_habit_core: {
+        Args: { p_id: string; p_owner: string }
+        Returns: {
+          name: string
+          photo_paths: string[]
+          user_id: string
+        }[]
+      }
       delete_reading_entry: {
         Args: { p_checkin_id: string }
         Returns: undefined

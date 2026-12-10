@@ -407,7 +407,7 @@ export default async function HabitoPage({
       <HabitGoals result={goals} retryHref={`/habitos/${habit.id}`} />
 
       <SectionHeader label="Ajustes" />
-      <HabitSettings habitId={habit.id} visibility={habit.visibility as Visibility} />
+      <HabitSettings habitId={habit.id} name={habit.name} visibility={habit.visibility as Visibility} />
 
       <div className="flex gap-3">
         <ButtonLink href={`/habitos/${habit.id}/editar`} variant="secondary">

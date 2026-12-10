@@ -5,16 +5,19 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { archiveHabit, setHabitVisibility } from "@/app/(app)/habitos/actions";
 import type { Visibility } from "@/domain/presets";
+import { DeleteHabitButton } from "./DeleteHabitButton";
 import { VisibilityPicker } from "./VisibilityPicker";
 import { Button } from "./ui/Button";
 import { Sheet } from "./ui/Sheet";
 
-/** Visibility (saved on change) and archive with confirmation. */
+/** Visibility (saved on change), archive with confirmation and permanent delete. */
 export function HabitSettings({
   habitId,
+  name,
   visibility,
 }: {
   habitId: string;
+  name: string;
   visibility: Visibility;
 }) {
   const router = useRouter();
@@ -61,6 +64,7 @@ export function HabitSettings({
       <Button variant="ghost" onClick={() => setConfirm(true)}>
         Archivar hábito
       </Button>
+      <DeleteHabitButton habitId={habitId} name={name} from="habit" />
       <Sheet open={confirm} title="¿Archivar este hábito?" onClose={() => setConfirm(false)}>
         <p className="text-body text-muted">
           Dejará de aparecer en Hoy. Tu historial se conserva. Puedes recuperarlo en Ajustes, en Hábitos archivados.
