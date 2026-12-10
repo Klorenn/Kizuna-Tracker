@@ -629,7 +629,7 @@ export async function loadVisitDates(supabase: Supabase, userId: string, from: L
       .select("id")
       .eq("user_id", userId)
       .eq("log_type", "workout")
-      .order("created_at")
+      .order("position").order("created_at")
       .order("id")
       .range(a, b),
   );

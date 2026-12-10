@@ -41,6 +41,14 @@ describe('loadTodayCore', () => {
     expect(data.ok && data.habits.map((h) => h.id)).toEqual(['h1', 'h2'])
   })
 
+  test('habits come in the owner order ("Ordenar"): position, then creation', async () => {
+    const f = mk()
+    await loadTodayCore(f.client, 'me', SANTIAGO, NOW, async () => new Map())
+    const habits = f.queries.find((q) => q.table === 'habits')!
+    const orders = habits.calls.filter((c) => c.method === 'order').map((c) => c.args[0])
+    expect(orders).toEqual(['position', 'created_at'])
+  })
+
   test('a missing profile is reported as missingProfile', async () => {
     expect(await loadTodayCore(mk().client, 'me', Promise.resolve(null), NOW, async () => new Map())).toEqual({ ok: false, missingProfile: true })
   })

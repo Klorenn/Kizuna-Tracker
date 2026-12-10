@@ -49,7 +49,7 @@ export async function loadLogsContext(): Promise<LogsContext> {
       )
       .eq("user_id", user.id)
       .neq("log_type", "none")
-      .order("created_at")
+      .order("position").order("created_at")
       .order("id"),
   ]);
   // a failed read is an error page: an empty list would hide the log sections and 404 a real habit

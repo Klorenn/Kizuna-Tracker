@@ -12,6 +12,7 @@ import { HabitRow, type RowReading } from "@/components/HabitRow";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { HideInNative } from "@/components/NativeShell";
 import { LoadFailed } from "@/components/LoadFailed";
+import { OrderableHabits } from "@/components/OrderableHabits";
 import { MonthFloorRow } from "@/components/map/MonthFloorRow";
 import { PomodoroBannerLazy } from "@/components/PomodoroBannerLazy";
 import { NotificationBell } from "@/components/NotificationBell";
@@ -180,19 +181,21 @@ export default async function Home() {
               </div>
               <ProgressRing value={pct} />
             </div>
-            <div className="mt-1 divide-y divide-line">
-              {view.rows.map((row) => (
-                <HabitRow
-                  key={row.id}
-                  row={row}
-                  today={today}
-                  timeZone={timeZone}
-                  checkinId={checkinByHabit.get(row.id) ?? null}
-                  group={groupChips.get(row.id)}
-                  reading={row.logType === "reading" ? readingFor(row.id) : undefined}
-                />
-              ))}
-            </div>
+            <OrderableHabits items={view.rows.map((r) => ({ id: r.id, name: r.name }))}>
+              <div className="mt-1 divide-y divide-line">
+                {view.rows.map((row) => (
+                  <HabitRow
+                    key={row.id}
+                    row={row}
+                    today={today}
+                    timeZone={timeZone}
+                    checkinId={checkinByHabit.get(row.id) ?? null}
+                    group={groupChips.get(row.id)}
+                    reading={row.logType === "reading" ? readingFor(row.id) : undefined}
+                  />
+                ))}
+              </div>
+            </OrderableHabits>
           </Card>
           {allDone ? (
             <div className="flex items-center justify-center gap-3 py-2">

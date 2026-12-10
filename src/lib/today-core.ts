@@ -57,7 +57,7 @@ export async function loadTodayCore(
       )
       .eq("user_id", userId)
       .is("archived_at", null)
-      .order("created_at"),
+      .order("position").order("created_at"),
   );
   const itemsRead = Promise.resolve(
     supabase

@@ -16,7 +16,7 @@ export default async function PracticePage() {
   if (!user) redirect("/bienvenida");
   const supabase = await createServerClient();
   const [{ data: habits }, { data: open }] = await Promise.all([
-    supabase.from("habits").select("id,name").eq("user_id", user.id).is("archived_at", null).order("created_at"),
+    supabase.from("habits").select("id,name").eq("user_id", user.id).is("archived_at", null).order("position").order("created_at"),
     supabase
       .from("personal_challenges")
       .select("id,habit_id,target_per_week,weeks,fine_amount,stake_note,starts_on,timezone")

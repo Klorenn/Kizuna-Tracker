@@ -34,7 +34,7 @@ export default async function MetasPage() {
   };
   const [goalsRead, habitsRes, month] = await Promise.all([
     loadGoalsResult(supabase, viewer.id, today),
-    supabase.from("habits").select("id,name").eq("user_id", viewer.id).is("archived_at", null).order("created_at"),
+    supabase.from("habits").select("id,name").eq("user_id", viewer.id).is("archived_at", null).order("position").order("created_at"),
     loadMyMonth(rpc),
   ]);
   const habits = readRows(habitsRes);

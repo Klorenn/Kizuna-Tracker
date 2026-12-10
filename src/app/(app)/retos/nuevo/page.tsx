@@ -43,7 +43,7 @@ export default async function NuevoRetoPage({
       .select("id,name,icon,requires_photo,visibility")
       .eq("user_id", user.id)
       .is("archived_at", null)
-      .order("created_at"),
+      .order("position").order("created_at"),
     supabase
       .from("challenges")
       .select("id,creator_id,rival_id,creator_habit_id,rival_habit_id,status,frequency_type,target_per_week,weeks,fine_amount,stake_note,starts_on,timezone")

@@ -184,7 +184,7 @@ export default async function ResumenPage({
       )
       .eq("user_id", user.id)
       .is("archived_at", null)
-      .order("created_at")
+      .order("position").order("created_at")
       .order("id"),
     loadPlusAccess(supabase),
   ]);

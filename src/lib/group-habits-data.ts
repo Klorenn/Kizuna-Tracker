@@ -21,7 +21,7 @@ export async function loadHabitCandidates(
       .eq('user_id', userId)
       .is('archived_at', null)
       .neq('visibility', 'private')
-      .order('created_at')
+      .order('position').order('created_at')
     if (error || !Array.isArray(data)) return { ok: false, error: GROUP_LOAD_COPY }
     return { ok: true, data: data as GroupHabitCandidate[] }
   } catch {

@@ -151,7 +151,7 @@ export default async function RetoPage({ params }: { params: Promise<{ id: strin
             .eq("user_id", user.id)
             .is("archived_at", null)
             .neq("visibility", "private")
-            .order("created_at")
+            .order("position").order("created_at")
         : Promise.resolve({ data: [] as { id: string; name: string; requires_photo: boolean }[] }),
       habitIds.length
         ? loadCheckinDates(supabase, habitIds, historyFrom)

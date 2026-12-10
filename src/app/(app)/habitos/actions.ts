@@ -245,6 +245,23 @@ export async function setHabitVisibility(id: string, v: Visibility): Promise<Res
   return { ok: true };
 }
 
+/**
+ * Hoy "Ordenar": one of the caller's habits one place up or down. move_habit checks the habit is the
+ * caller's own and live (else habit_not_found) and swaps it with its neighbor; at either end nothing moves.
+ */
+export async function moveHabit(
+  id: unknown,
+  direction: "up" | "down",
+): Promise<{ ok: true; moved: boolean } | { ok: false; error: string }> {
+  if (!isUuid(id) || (direction !== "up" && direction !== "down")) return { ok: false, error: NOT_FOUND };
+  const auth = await requireUser();
+  if (!auth.ok) return { ok: false, error: auth.error };
+  const { data, error } = await auth.supabase.rpc("move_habit", { p_habit: id, p_direction: direction });
+  if (error) return { ok: false, error: error.message?.includes("habit_not_found") ? NOT_FOUND : GENERIC };
+  if (data) revalidatePath("/");
+  return { ok: true, moved: Boolean(data) };
+}
+
 export async function archiveHabit(id: string): Promise<Result> {
   const auth = await requireUser();
   if (!auth.ok) return { ok: false, error: auth.error };

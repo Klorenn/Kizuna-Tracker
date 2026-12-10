@@ -69,7 +69,7 @@ export function supabaseWidgetDeps(admin: Admin = createAdminClient(), now: () =
           .select("id,name,icon,color,visibility,requires_photo,frequency_type,target_per_week,preset,log_type,quantity_unit,quantity_label,quantity_target,quantity_step,quantity_display,glass_ml")
           .eq("user_id", userId)
           .is("archived_at", null)
-          .order("created_at"),
+          .order("position").order("created_at"),
         admin.from("habit_items").select("id,habit_id,label,position,requires_photo").eq("user_id", userId).is("archived_at", null),
         admin.from("checkins").select("habit_id").eq("user_id", userId).eq("local_date", today),
       ]);

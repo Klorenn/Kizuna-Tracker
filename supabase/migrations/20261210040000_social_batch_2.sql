@@ -12,6 +12,8 @@
 --     when the habit is still pending (habit_reminder_candidates(), service_role only), deduped in
 --     notification_log with kind 'habit_reminder:<habit id>'. reminder_candidates() (same signature)
 --     leaves those habits out of the daily reminder. notify_reminder off still means no reminders.
+--  4. habits.position: the owner's order on Hoy (backfilled by creation; a new habit goes last via a
+--     trigger). move_habit() moves one of your own live habits up or down; clients never write it.
 -- Idempotent: safe to run twice.
 begin;
 
@@ -390,5 +392,85 @@ as $$
 $$;
 revoke execute on function public.reminder_candidates() from public, anon, authenticated;
 grant execute on function public.reminder_candidates() to service_role;
+
+-- ============================================================ 4. habit order
+alter table public.habits add column if not exists position integer;
+-- existing habits keep their creation order
+update public.habits h set position = o.rn
+from (
+  select id, (row_number() over (partition by user_id order by created_at, id) - 1)::int as rn
+  from public.habits
+) o
+where h.id = o.id and h.position is null;
+alter table public.habits alter column position set not null;
+create index if not exists habits_user_position_idx on public.habits (user_id, position, created_at);
+
+-- a new habit goes last among its owner's habits (clients never write position directly)
+create or replace function public.habits_position_last()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.position is null then
+    select coalesce(max(h.position) + 1, 0) into new.position from public.habits h where h.user_id = new.user_id;
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.habits_position_last() from public, anon, authenticated;
+drop trigger if exists habits_position_last on public.habits;
+create trigger habits_position_last before insert on public.habits
+  for each row execute function public.habits_position_last();
+
+-- Moves one of the caller's live habits one place up or down among their live habits (Hoy "Ordenar").
+-- Returns false at either end. Renumbers the live list densely first, so old gaps or ties never stall it.
+create or replace function public.move_habit(p_habit uuid, p_direction text)
+returns boolean
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := (select auth.uid());
+  v_pos int;
+  v_other uuid;
+begin
+  if v_uid is null then
+    raise exception 'not_authenticated' using errcode = '42501';
+  end if;
+  if p_direction is null or p_direction not in ('up', 'down') then
+    raise exception 'invalid_direction';
+  end if;
+  if not exists (select 1 from public.habits h where h.id = p_habit and h.user_id = v_uid and h.archived_at is null) then
+    raise exception 'habit_not_found';
+  end if;
+  -- one reorder at a time per owner
+  perform 1 from public.habits h where h.user_id = v_uid and h.archived_at is null order by h.id for update;
+  update public.habits h set position = o.rn
+  from (
+    select x.id, (row_number() over (order by x.position, x.created_at, x.id) - 1)::int as rn
+    from public.habits x
+    where x.user_id = v_uid and x.archived_at is null
+  ) o
+  where h.id = o.id and h.position <> o.rn;
+  select h.position into v_pos from public.habits h where h.id = p_habit;
+  select h.id into v_other
+  from public.habits h
+  where h.user_id = v_uid and h.archived_at is null
+    and h.position = v_pos + case when p_direction = 'up' then -1 else 1 end;
+  if v_other is null then
+    return false;
+  end if;
+  update public.habits h
+  set position = case when h.id = p_habit then v_pos + case when p_direction = 'up' then -1 else 1 end else v_pos end
+  where h.id in (p_habit, v_other);
+  return true;
+end;
+$$;
+revoke execute on function public.move_habit(uuid, text) from public, anon;
+grant execute on function public.move_habit(uuid, text) to authenticated;
 
 commit;

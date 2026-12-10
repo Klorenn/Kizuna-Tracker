@@ -120,7 +120,7 @@ export async function loadFriendProfile(
           .eq("user_id", friendId)
           .neq("visibility", "private")
           .is("archived_at", null)
-          .order("created_at")
+          .order("position").order("created_at")
           .limit(1000),
       ).filter((h) => h.visibility !== "private");
       // history of every habit in one call (one row per habit; same date window as the own Perfil)

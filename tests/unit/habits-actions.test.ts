@@ -56,6 +56,7 @@ import {
   archiveHabit,
   restoreHabit,
   createHabit,
+  moveHabit,
   setHabitVisibility,
   uncheckItem,
   undoCheckIn,
@@ -599,5 +600,30 @@ describe('round 1: restore failure and type-switch copy', () => {
       ok: false,
       error: 'Este hábito está en un reto. Cambia el tipo de registro cuando el reto termine.',
     })
+  })
+})
+
+describe('moveHabit (Hoy "Ordenar")', () => {
+  const H = '00000000-0000-4000-8000-000000000001'
+  it('moves through move_habit, which checks the habit is the caller own', async () => {
+    rpc.mockResolvedValue({ data: true, error: null })
+    expect(await moveHabit(H, 'up')).toEqual({ ok: true, moved: true })
+    expect(rpc).toHaveBeenCalledWith('move_habit', { p_habit: H, p_direction: 'up' })
+  })
+
+  it('at the edge nothing moves', async () => {
+    rpc.mockResolvedValue({ data: false, error: null })
+    expect(await moveHabit(H, 'down')).toEqual({ ok: true, moved: false })
+  })
+
+  it('someone else habit (or a gone one) is not found', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'habit_not_found' } })
+    expect(await moveHabit(H, 'up')).toEqual({ ok: false, error: 'No encontramos ese hábito.' })
+  })
+
+  it('refuses a bad id or direction without touching the database', async () => {
+    expect((await moveHabit('x', 'up')).ok).toBe(false)
+    expect((await moveHabit(H, 'left' as never)).ok).toBe(false)
+    expect(rpc).not.toHaveBeenCalled()
   })
 })

@@ -1925,6 +1925,7 @@ export type Database = {
           id: string
           log_type: string
           name: string
+          position: number
           preset: string | null
           quantity_display: string
           quantity_label: string | null
@@ -1947,6 +1948,7 @@ export type Database = {
           id?: string
           log_type?: string
           name: string
+          position?: number
           preset?: string | null
           quantity_display?: string
           quantity_label?: string | null
@@ -1969,6 +1971,7 @@ export type Database = {
           id?: string
           log_type?: string
           name?: string
+          position?: number
           preset?: string | null
           quantity_display?: string
           quantity_label?: string | null
@@ -3914,6 +3917,10 @@ export type Database = {
           timezone: string
           user_id: string
         }[]
+      }
+      move_habit: {
+        Args: { p_direction: string; p_habit: string }
+        Returns: boolean
       }
       nudge_state: { Args: { p_receiver: string }; Returns: string }
       notification_targets: {

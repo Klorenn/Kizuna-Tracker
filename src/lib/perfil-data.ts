@@ -30,7 +30,7 @@ export async function loadPerfilData<P extends { timezone: string }>(
       .select("id,name,color,frequency_type,target_per_week")
       .eq("user_id", userId)
       .is("archived_at", null)
-      .order("created_at"),
+      .order("position").order("created_at"),
   );
   const datedRead: Promise<DatesResult> = habitsRead.then(({ data, error }) =>
     error ? { ok: false as const } : loadCheckinDates(supabase, (data ?? []).map((h) => h.id), zoneFreeFrom(now, STREAK_DAYS)),
