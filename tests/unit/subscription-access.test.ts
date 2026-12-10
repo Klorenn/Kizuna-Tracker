@@ -63,3 +63,31 @@ describe("Plus access with owner grants", () => {
     expect(plusAccess({ entitlement: undefined, grants: null }, now).hasPlus).toBe(false);
   });
 });
+
+describe("Plus access with a forever gift (expires_at null)", () => {
+  const now = Date.parse("2026-12-08T00:00:00.000Z");
+
+  it("grants access forever and reports it", () => {
+    const r = plusAccess({ entitlement: null, grants: [{ expires_at: null, revoked_at: null }] }, now);
+    expect(r.hasPlus).toBe(true);
+    expect(r.giftedForever).toBe(true);
+    expect(r.giftedUntil).toBeNull();
+  });
+
+  it("a revoked forever gift gives nothing", () => {
+    const r = plusAccess({ entitlement: null, grants: [{ expires_at: null, revoked_at: "2026-12-01T00:00:00.000Z" }] }, now);
+    expect(r.hasPlus).toBe(false);
+    expect(r.giftedForever).toBe(false);
+  });
+
+  it("forever wins over a timed gift", () => {
+    const grants = [{ expires_at: "2027-03-01T00:00:00.000Z", revoked_at: null }, { expires_at: null, revoked_at: null }];
+    const r = plusAccess({ entitlement: null, grants }, now);
+    expect(r.giftedForever).toBe(true);
+    expect(r.giftedUntil).toBeNull();
+  });
+
+  it("timed gifts alone are not forever", () => {
+    expect(plusAccess({ entitlement: null, grants: [{ expires_at: "2027-03-01T00:00:00.000Z", revoked_at: null }] }, now).giftedForever).toBe(false);
+  });
+});

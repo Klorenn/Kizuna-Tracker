@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { canSuspend, parseGrant, parseId, parseSuspend, type AdminCode } from '@/lib/admin/actions'
+import { canSuspend, grantDetail, grantErrorCode, parseGrant, parseId, parseSuspend, type AdminCode } from '@/lib/admin/actions'
 import { requireAdmin } from '@/lib/admin/require-admin'
 import { adminDeleteHabitCode, proofPaths, removeProofs } from '@/lib/habit-delete'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -44,9 +44,14 @@ export async function grantPlus(fd: FormData): Promise<never> {
   if (!profile || !profile.username) done(p.userId, 'not_found', false)
   if (profile.deleted_at) done(p.userId, 'deleted', false)
 
-  const { error: rpcError } = await admin.rpc('grant_plus', { p_username: profile.username, p_months: p.months, p_reason: p.reason })
-  if (rpcError) done(p.userId, 'failed', false)
-  if (!(await audit(admin, adminId, p.userId, 'grant_plus', `${p.months} meses: ${p.reason}`))) done(p.userId, 'audit_failed', false)
+  // p_months null = no end date. Generated types can't express a nullable SQL arg, hence the cast.
+  const { error: rpcError } = await admin.rpc('grant_plus', {
+    p_username: profile.username,
+    p_months: p.months as number,
+    p_reason: p.reason,
+  })
+  if (rpcError) done(p.userId, grantErrorCode(rpcError.message), false)
+  if (!(await audit(admin, adminId, p.userId, 'grant_plus', grantDetail(p.months, p.reason)))) done(p.userId, 'audit_failed', false)
   done(p.userId, 'granted', true)
 }
 

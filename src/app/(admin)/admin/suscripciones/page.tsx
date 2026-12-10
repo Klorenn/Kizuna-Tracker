@@ -40,8 +40,9 @@ export default async function SuscripcionesPage({
       .from("plus_grants")
       .select("id, user_id, expires_at, reason")
       .is("revoked_at", null)
-      .gt("expires_at", new Date().toISOString())
-      .order("expires_at", { ascending: false })
+      // expires_at null = a gift with no end date; it is always current until revoked.
+      .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+      .order("expires_at", { ascending: false, nullsFirst: true })
       .limit(LIST_CAP),
   ]);
 
@@ -125,7 +126,13 @@ export default async function SuscripcionesPage({
                       <div className="flex items-center gap-2">
                         {who(r.username)}
                         <span className="ml-auto shrink-0 text-small text-muted">
-                          vence <span title={formatUtc(r.expires_at)}>{formatDay(r.expires_at)}</span>
+                          {r.expires_at === null ? (
+                            "Sin vencimiento"
+                          ) : (
+                            <>
+                              vence <span title={formatUtc(r.expires_at)}>{formatDay(r.expires_at)}</span>
+                            </>
+                          )}
                         </span>
                       </div>
                       {r.reason ? <p className="truncate text-small text-muted">{r.reason}</p> : null}

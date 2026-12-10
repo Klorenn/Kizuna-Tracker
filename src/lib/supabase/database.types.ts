@@ -2312,7 +2312,7 @@ export type Database = {
       plus_grants: {
         Row: {
           created_at: string
-          expires_at: string
+          expires_at: string | null
           id: string
           reason: string
           revoked_at: string | null
@@ -2320,7 +2320,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
-          expires_at: string
+          expires_at?: string | null
           id?: string
           reason: string
           revoked_at?: string | null
@@ -2328,7 +2328,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          expires_at?: string
+          expires_at?: string | null
           id?: string
           reason?: string
           revoked_at?: string | null

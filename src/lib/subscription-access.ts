@@ -2,8 +2,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 
 export type PlusEntitlement = { status: string; expires_at: string } | null | undefined;
-export type PlusGrant = { expires_at: string; revoked_at: string | null };
-export type PlusAccess = { hasPlus: boolean; /** ISO expiry of the latest active owner gift, or null. */ giftedUntil: string | null };
+/** expires_at null = an owner gift with no end date. */
+export type PlusGrant = { expires_at: string | null; revoked_at: string | null };
+export type PlusAccess = {
+  hasPlus: boolean;
+  /** ISO expiry of the latest active timed owner gift, or null (also null when a forever gift is active). */
+  giftedUntil: string | null;
+  /** An unrevoked owner gift with no end date exists. */
+  giftedForever: boolean;
+};
 
 /** Access stays available through paid cancellation and Google Play's grace period, until expiry. */
 export function hasPlusAccess(entitlement: PlusEntitlement, now = Date.now()): boolean {
@@ -12,14 +19,20 @@ export function hasPlusAccess(entitlement: PlusEntitlement, now = Date.now()): b
   return Number.isFinite(expiry) && expiry > now;
 }
 
-/** Plus is on when Google Play says so OR an unrevoked, unexpired owner gift exists. Pure: sources are passed in. */
+/** Plus is on when Google Play says so OR an unrevoked, unexpired (or never-expiring) owner gift exists. Pure: sources are passed in. */
 export function plusAccess(
   sources: { entitlement: PlusEntitlement; grants: readonly PlusGrant[] | null | undefined },
   now = Date.now(),
 ): PlusAccess {
   let giftedUntil: string | null = null;
+  let giftedForever = false;
   let latest = -Infinity;
   for (const g of sources.grants ?? []) {
+    if (g.revoked_at) continue;
+    if (g.expires_at === null) {
+      giftedForever = true;
+      continue;
+    }
     const expiry = Date.parse(g.expires_at);
     if (g.revoked_at || !Number.isFinite(expiry) || expiry <= now) continue;
     if (expiry > latest) {
@@ -27,7 +40,8 @@ export function plusAccess(
       giftedUntil = g.expires_at;
     }
   }
-  return { hasPlus: hasPlusAccess(sources.entitlement, now) || giftedUntil !== null, giftedUntil };
+  if (giftedForever) giftedUntil = null;
+  return { hasPlus: hasPlusAccess(sources.entitlement, now) || giftedForever || giftedUntil !== null, giftedUntil, giftedForever };
 }
 
 /** Loads both sources for the signed-in user (RLS limits each to their own rows). `error` is true if either read failed. */

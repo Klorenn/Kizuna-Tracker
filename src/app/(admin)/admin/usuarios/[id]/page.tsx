@@ -11,7 +11,7 @@ import { formatUtc } from "@/lib/admin/format";
 import { fetchAvatarSrcs } from "@/lib/admin/avatars";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { ACCOUNT_STATE_LABEL, accountState, detailOutcome, isUuid } from "@/lib/admin/users";
-import { accountStateTone, entitlementTone, feedbackStatusTone, formatDay, giftEnd, planLabel } from "@/lib/admin/view";
+import { accountStateTone, entitlementTone, feedbackStatusTone, formatDay, giftEnd, isActiveGift, planLabel } from "@/lib/admin/view";
 import { ENTITLEMENT_STATUS_LABEL, type EntitlementStatus } from "@/lib/admin/subscriptions";
 import { FEEDBACK_KIND_LABEL, FEEDBACK_STATUS_LABEL, type FeedbackKind, type FeedbackStatus } from "@/lib/feedback/feedback";
 import { habitKindLabel } from "@/lib/challenge-accept";
@@ -26,6 +26,16 @@ const btn =
 const btnPrimary = `${btn} bg-accent text-on-accent hover:bg-accent-hover`;
 const btnSecondary = `${btn} border border-outline-strong bg-surface text-ink hover:bg-field`;
 const btnDanger = `${btn} border border-alert bg-surface text-alert-text hover:bg-alert-soft`;
+
+const GRANT_DURATIONS = [
+  { value: "1", label: "1 mes" },
+  { value: "3", label: "3 meses" },
+  { value: "6", label: "6 meses" },
+  { value: "12", label: "12 meses" },
+  { value: "24", label: "24 meses" },
+  { value: "36", label: "36 meses" },
+  { value: "forever", label: "Para siempre" },
+];
 
 function Facts({ items }: { items: { label: string; value: ReactNode }[] }) {
   return (
@@ -78,7 +88,7 @@ export default async function UsuarioPage({
   const access = plusAccess({ entitlement: entitlement.data, grants: grants.data });
   const now = Date.now();
   const grantRows = grants.data ?? [];
-  const activeGrants = grantRows.filter((g) => !g.revoked_at && Date.parse(g.expires_at) > now);
+  const activeGrants = grantRows.filter((g) => isActiveGift(g, now));
   const pastGrants = grantRows.filter((g) => !activeGrants.includes(g));
   const fullName = prof ? `${prof.first_name} ${prof.last_name}`.trim() : "";
   const okMsg = adminMessage(sp.ok);
@@ -207,6 +217,7 @@ export default async function UsuarioPage({
                     value: (
                       <span className="inline-flex flex-wrap items-center justify-end gap-2 sm:justify-start">
                         <Badge tone={access.hasPlus ? "accent" : "neutral"}>{access.hasPlus ? "Sí" : "No"}</Badge>
+                        {access.giftedForever ? <span className="text-small text-muted">Regalo sin vencimiento</span> : null}
                         {access.giftedUntil ? (
                           <span className="text-small text-muted" title={formatUtc(access.giftedUntil)}>
                             Regalo {giftEnd(access.giftedUntil)}
@@ -308,10 +319,26 @@ export default async function UsuarioPage({
                 Regalar Plus
               </h3>
               <input type="hidden" name="userId" value={id} />
-              <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3">
-                <Input id="grant-months" label="Meses" type="number" name="months" min={1} max={36} step={1} defaultValue={1} required />
-                <Input id="grant-reason" label="Motivo" type="text" name="reason" maxLength={120} required />
+              <div className="flex flex-col gap-2">
+                <label htmlFor="grant-months" className="text-small text-ink">
+                  Duración
+                </label>
+                <select
+                  id="grant-months"
+                  name="months"
+                  defaultValue="1"
+                  required
+                  className="h-11 w-full rounded-md border border-outline-strong bg-paper px-3 text-body text-ink"
+                >
+                  {GRANT_DURATIONS.map((d) => (
+                    <option key={d.value} value={d.value}>
+                      {d.label}
+                    </option>
+                  ))}
+                </select>
               </div>
+              <Input id="grant-reason" label="Motivo" type="text" name="reason" maxLength={120} required />
+              <p className="text-small text-muted">Se suma al regalo activo. «Para siempre» no vence hasta que lo revoques.</p>
               <button type="submit" className={btnPrimary}>
                 Regalar Plus
               </button>

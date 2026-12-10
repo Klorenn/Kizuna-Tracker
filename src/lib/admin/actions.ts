@@ -8,6 +8,7 @@ export type AdminCode =
   | "unsuspended"
   | "habit_deleted"
   | "habit_in_use"
+  | "forever_active"
   | "invalid"
   | "self"
   | "target_admin"
@@ -24,6 +25,7 @@ export const ADMIN_MESSAGES: Record<AdminCode, string> = {
   unsuspended: "Cuenta reactivada.",
   habit_deleted: "Hábito eliminado.",
   habit_in_use: "Ese hábito está en un reto o grupo activo: no se puede eliminar.",
+  forever_active: "Ya tiene Plus para siempre. Revoca ese regalo antes de regalar otro.",
   invalid: "Revisa los datos del formulario.",
   self: "No puedes suspender tu propia cuenta.",
   target_admin: "No puedes suspender a otro admin.",
@@ -53,14 +55,28 @@ function text(fd: FormData, key: string, max: number): string | null {
   return t.length >= 1 && t.length <= max ? t : null;
 }
 
-export function parseGrant(fd: FormData): { ok: true; userId: string; months: number; reason: string } | { ok: false } {
+/** months null = a gift with no end date (the form sends months=forever). */
+export function parseGrant(fd: FormData): { ok: true; userId: string; months: number | null; reason: string } | { ok: false } {
   const userId = parseId(fd, "userId");
   const rawMonths = fd.get("months");
   const reason = text(fd, "reason", 120);
-  if (!userId || typeof rawMonths !== "string" || !/^\d+$/.test(rawMonths) || !reason) return { ok: false };
+  if (!userId || !reason) return { ok: false };
+  if (rawMonths === "forever") return { ok: true, userId, months: null, reason };
+  if (typeof rawMonths !== "string" || !/^\d+$/.test(rawMonths)) return { ok: false };
   const months = Number(rawMonths);
   if (months < 1 || months > 36) return { ok: false };
   return { ok: true, userId, months, reason };
+}
+
+/** Audit-log line for a gift: "3 meses: motivo", "1 mes: motivo" or "Para siempre: motivo". */
+export function grantDetail(months: number | null, reason: string): string {
+  const span = months === null ? "Para siempre" : `${months} ${months === 1 ? "mes" : "meses"}`;
+  return `${span}: ${reason}`;
+}
+
+/** grant_plus refuses any gift while a forever gift is active; everything else is a plain failure. */
+export function grantErrorCode(message: string | null | undefined): AdminCode {
+  return (message ?? "").includes("plus_forever_active") ? "forever_active" : "failed";
 }
 
 export function parseSuspend(fd: FormData): { ok: true; userId: string; reason: string } | { ok: false } {

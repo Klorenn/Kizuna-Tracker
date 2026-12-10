@@ -125,6 +125,18 @@ describe('grantPlus', () => {
     await expect(grantPlus(grantForm())).rejects.toThrow(to('error=audit_failed'))
     expect(m.rpc).toHaveBeenCalledTimes(1)
   })
+  it('forever: months null, audited as Para siempre', async () => {
+    const fd = grantForm()
+    fd.set('months', 'forever')
+    await expect(grantPlus(fd)).rejects.toThrow(to('ok=granted'))
+    expect(m.rpc).toHaveBeenCalledWith('grant_plus', { p_username: 'pau', p_months: null, p_reason: 'beta' })
+    expect(m.insert).toHaveBeenCalledWith({ admin_id: ADMIN, target_user_id: ID, action: 'grant_plus', detail: 'Para siempre: beta' })
+  })
+  it('an active forever gift -> forever_active, no audit', async () => {
+    m.rpc.mockResolvedValue({ error: { message: 'plus_forever_active' } })
+    await expect(grantPlus(grantForm())).rejects.toThrow(to('error=forever_active'))
+    expect(m.insert).not.toHaveBeenCalled()
+  })
   it('rpc failure -> failed, no audit', async () => {
     m.rpc.mockResolvedValue({ error: { message: 'x' } })
     await expect(grantPlus(grantForm())).rejects.toThrow(to('error=failed'))
