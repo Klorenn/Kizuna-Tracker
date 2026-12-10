@@ -117,3 +117,13 @@ describe('postExpoMessages', () => {
     await expect(postExpoMessages([], fetchFn as unknown as typeof fetch)).rejects.toThrow('503')
   })
 })
+
+describe('daily reminder to an app-only user', () => {
+  it('no web subscription, one device token: the reminder goes out through Expo', async () => {
+    const { notificationView } = await import('@/lib/notification-copy')
+    const d = deps({ listSubscriptions: vi.fn(async () => []) })
+    await sendPush('u1', notificationView('reminder', {}), d)
+    expect(d.send).not.toHaveBeenCalled()
+    expect(d.sendExpo).toHaveBeenCalledWith([expect.objectContaining({ to: tok(1), title: 'Aún te faltan hábitos hoy', data: { url: '/' } })])
+  })
+})

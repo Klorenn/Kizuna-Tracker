@@ -3,7 +3,10 @@
 --     Ajustes, next to its time. Column-level UPDATE grant; the existing owner-only profiles
 --     UPDATE policy keeps it to your own row.
 --  2. reminder_candidates() skips users who turned it off (same signature, so the running app
---     keeps working while this is applied before the new code is deployed).
+--     keeps working while this is applied before the new code is deployed), and now also lists
+--     app-only users (a device_push_tokens row, no web push subscription): they never got the
+--     daily reminder before. notify() -> sendPush already delivers to both channels.
+--     notification_targets (streak_risk / weekly_summary) already covered device tokens.
 -- Idempotent: safe to run twice.
 begin;
 
@@ -22,7 +25,10 @@ as $$
     from public.profiles p
     where p.deleted_at is null
       and p.notify_reminder
-      and exists (select 1 from public.push_subscriptions s where s.user_id = p.id)
+      and (
+        exists (select 1 from public.push_subscriptions s where s.user_id = p.id)
+        or exists (select 1 from public.device_push_tokens d where d.user_id = p.id)
+      )
   )
   select u.id, u.timezone, u.reminder_time,
     exists (

@@ -4,17 +4,30 @@ begin;
 truncate public.profiles cascade;
 delete from auth.users where email like '%@example.com';
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(13);
 
--- Fixtures: both have a push subscription and an open habit today.
---   01 on    notify_reminder default (true)
---   02 off   notify_reminder = false
+-- Fixtures:
+--   01 on      web push subscription, notify_reminder default (true)
+--   02 off     web push subscription, notify_reminder = false
+--   03 app     only an app device token (Expo), reminder on
+--   04 appoff  only an app device token, reminder off
+--   05 none    no push channel at all
 insert into auth.users (id) values
   ('e1000000-0000-0000-0000-000000000001'),
-  ('e1000000-0000-0000-0000-000000000002');
+  ('e1000000-0000-0000-0000-000000000002'),
+  ('e1000000-0000-0000-0000-000000000003'),
+  ('e1000000-0000-0000-0000-000000000004'),
+  ('e1000000-0000-0000-0000-000000000005');
 insert into public.profiles (id, username, first_name, last_name, birth_date, terms_accepted_at, timezone) values
   ('e1000000-0000-0000-0000-000000000001', 'remind_on',  'R', 'On',  '1990-01-01', now(), 'America/Santiago'),
-  ('e1000000-0000-0000-0000-000000000002', 'remind_off', 'R', 'Off', '1990-01-01', now(), 'America/Santiago');
+  ('e1000000-0000-0000-0000-000000000002', 'remind_off', 'R', 'Off', '1990-01-01', now(), 'America/Santiago'),
+  ('e1000000-0000-0000-0000-000000000003', 'remind_app', 'R', 'App', '1990-01-01', now(), 'America/Santiago'),
+  ('e1000000-0000-0000-0000-000000000004', 'remind_apx', 'R', 'Apx', '1990-01-01', now(), 'America/Santiago'),
+  ('e1000000-0000-0000-0000-000000000005', 'remind_non', 'R', 'Non', '1990-01-01', now(), 'America/Santiago');
+update public.profiles set notify_reminder = false where id = 'e1000000-0000-0000-0000-000000000004';
+insert into public.device_push_tokens (user_id, token) values
+  ('e1000000-0000-0000-0000-000000000003', 'ExponentPushToken[reminderapp000001]'),
+  ('e1000000-0000-0000-0000-000000000004', 'ExponentPushToken[reminderapp000002]');
 update public.profiles set notify_reminder = false where id = 'e1000000-0000-0000-0000-000000000002';
 insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values
   ('e1000000-0000-0000-0000-000000000001', 'https://fcm.googleapis.com/fcm/send/r1', 'k', 'a'),
@@ -27,9 +40,16 @@ select col_default_is('public', 'profiles', 'notify_reminder', 'true', 'the dail
 select ok(has_column_privilege('authenticated', 'public.profiles', 'notify_reminder', 'UPDATE'), 'clients can update notify_reminder');
 
 -- ============================================================ reminder_candidates
-select is((select array_agg(user_id order by user_id) from public.reminder_candidates()),
-  array['e1000000-0000-0000-0000-000000000001']::uuid[],
+select ok(exists (select 1 from public.reminder_candidates() where user_id = 'e1000000-0000-0000-0000-000000000001'),
+  'a web push user with the reminder on is a candidate');
+select ok(not exists (select 1 from public.reminder_candidates() where user_id = 'e1000000-0000-0000-0000-000000000002'),
   'a user who turned the daily reminder off is not a candidate');
+select ok(exists (select 1 from public.reminder_candidates() where user_id = 'e1000000-0000-0000-0000-000000000003'),
+  'an app-only user (device token, no web push) is a candidate');
+select ok(not exists (select 1 from public.reminder_candidates() where user_id = 'e1000000-0000-0000-0000-000000000004'),
+  'an app-only user with the reminder off is not');
+select ok(not exists (select 1 from public.reminder_candidates() where user_id = 'e1000000-0000-0000-0000-000000000005'),
+  'a user with no push channel is not');
 
 -- ============================================================ RLS: only your own flag
 set local role authenticated;
@@ -41,11 +61,12 @@ select is((select notify_reminder from public.profiles where id = 'e1000000-0000
   'the owner turned their daily reminder off');
 select is((select notify_reminder from public.profiles where id = 'e1000000-0000-0000-0000-000000000002'), false,
   'nobody can turn on someone else''s reminder');
-select is((select count(*)::int from public.reminder_candidates()), 0, 'with both off nobody is a candidate');
+select is((select array_agg(user_id order by user_id) from public.reminder_candidates()),
+  array['e1000000-0000-0000-0000-000000000003']::uuid[],
+  'with both web users off only the app user is left');
 
 update public.profiles set notify_reminder = true where id = 'e1000000-0000-0000-0000-000000000001';
-select is((select array_agg(user_id order by user_id) from public.reminder_candidates()),
-  array['e1000000-0000-0000-0000-000000000001']::uuid[],
+select ok(exists (select 1 from public.reminder_candidates() where user_id = 'e1000000-0000-0000-0000-000000000001'),
   'turning it back on makes the user a candidate again');
 
 select * from finish();
