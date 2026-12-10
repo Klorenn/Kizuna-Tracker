@@ -1,7 +1,7 @@
 import { CaretLeft, CaretRight, MagnifyingGlass, UserCircleDashed, UsersThree } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { AdminShell, Alert, Badge, CapNote, Empty, UserAvatar, When } from "@/components/admin/ui";
-import { fetchAvatarSrcs } from "@/lib/admin/avatars";
+import { fetchListedProfiles } from "@/lib/admin/avatars";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { ACCOUNT_STATE_LABEL, USERS_PAGE_SIZE, accountState, normalizeSearchQuery, pageCount, parsePage } from "@/lib/admin/users";
 import { accountStateTone, formatDay } from "@/lib/admin/view";
@@ -56,7 +56,7 @@ export default async function UsuariosPage({
       total = rows[0]?.total ?? 0;
     }
   }
-  const avatars = await fetchAvatarSrcs(createAdminClient(), rows.map((r) => r.id));
+  const { avatars, hidden } = await fetchListedProfiles(createAdminClient(), rows.map((r) => r.id));
   const pages = pageCount(total, USERS_PAGE_SIZE);
   const now = Date.now();
 
@@ -126,6 +126,7 @@ export default async function UsuariosPage({
                     <div className="flex items-center gap-2">
                       <p className="min-w-0 truncate text-body font-semibold text-ink">@{u.username ?? "sin usuario"}</p>
                       <Badge tone={accountStateTone(state)}>{ACCOUNT_STATE_LABEL[state]}</Badge>
+                      {hidden.has(u.id) ? <Badge tone="neutral">Oculta</Badge> : null}
                     </div>
                     {u.display_name ? <p className="truncate text-small text-ink">{u.display_name}</p> : null}
                     <p className="truncate text-small text-muted">{u.email ?? "—"}</p>

@@ -16,7 +16,9 @@ export type AdminCode =
   | "not_found"
   | "failed"
   | "audit_failed"
-  | "sessions_failed";
+  | "sessions_failed"
+  | "hidden"
+  | "shown";
 
 export const ADMIN_MESSAGES: Record<AdminCode, string> = {
   granted: "Plus regalado.",
@@ -34,6 +36,8 @@ export const ADMIN_MESSAGES: Record<AdminCode, string> = {
   failed: "No se pudo completar la acción. Inténtalo de nuevo.",
   audit_failed: "La acción se hizo, pero no se pudo registrar.",
   sessions_failed: "Cuenta suspendida, pero no se pudieron cerrar sus sesiones. Se cerrarán solas en menos de una hora.",
+  hidden: "Cuenta oculta de las búsquedas.",
+  shown: "Cuenta visible en las búsquedas.",
 };
 
 /** Copy for a known code, else null (never echo arbitrary query-string text). */
@@ -84,6 +88,14 @@ export function parseSuspend(fd: FormData): { ok: true; userId: string; reason: 
   const reason = text(fd, "reason", 200);
   if (!userId || !reason) return { ok: false };
   return { ok: true, userId, reason };
+}
+
+/** Strict: the form must send the literal "true" or "false" (anything else is invalid). */
+export function parseDiscoverable(fd: FormData): { ok: true; userId: string; discoverable: boolean } | { ok: false } {
+  const userId = parseId(fd, "userId");
+  const v = fd.get("discoverable");
+  if (!userId || (v !== "true" && v !== "false")) return { ok: false };
+  return { ok: true, userId, discoverable: v === "true" };
 }
 
 export function canSuspend(actorId: string, targetId: string, allowlist: string | undefined): "self" | "target_admin" | null {

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { canSuspend, grantDetail, grantErrorCode, parseGrant, parseId, parseSuspend, type AdminCode } from '@/lib/admin/actions'
+import { canSuspend, grantDetail, grantErrorCode, parseDiscoverable, parseGrant, parseId, parseSuspend, type AdminCode } from '@/lib/admin/actions'
 import { requireAdmin } from '@/lib/admin/require-admin'
 import { adminDeleteHabitCode, proofPaths, removeProofs } from '@/lib/habit-delete'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -124,6 +124,28 @@ export async function unsuspendUser(fd: FormData): Promise<never> {
   if (unbanError) done(userId, 'failed', false)
   if (!(await audit(admin, adminId, userId, 'unsuspend', null))) done(userId, 'audit_failed', false)
   done(userId, 'unsuspended', true)
+}
+
+/** Hides/shows an account in friend suggestions and search (profiles.discoverable). Reversible, so no confirm. */
+export async function setUserDiscoverable(fd: FormData): Promise<never> {
+  const { userId: adminId } = await requireAdmin()
+  const p = parseDiscoverable(fd)
+  if (!p.ok) {
+    const id = parseId(fd, 'userId')
+    if (id) done(id, 'invalid', false)
+    bad()
+  }
+
+  const admin = createAdminClient()
+  const { profile, error } = await readProfile(admin, p.userId)
+  if (error) done(p.userId, 'failed', false)
+  if (!profile) done(p.userId, 'not_found', false)
+  if (profile.deleted_at) done(p.userId, 'deleted', false)
+
+  const { error: updateError } = await admin.from('profiles').update({ discoverable: p.discoverable }).eq('id', p.userId)
+  if (updateError) done(p.userId, 'failed', false)
+  if (!(await audit(admin, adminId, p.userId, 'set_discoverable', p.discoverable ? 'visible' : 'oculta'))) done(p.userId, 'audit_failed', false)
+  done(p.userId, p.discoverable ? 'shown' : 'hidden', true)
 }
 
 /**

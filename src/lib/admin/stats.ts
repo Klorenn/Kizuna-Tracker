@@ -11,7 +11,7 @@ export type AdminStats = {
   errors24h: number;
 };
 
-export type AdminAction = "grant_plus" | "revoke_plus" | "suspend" | "unsuspend" | "delete_habit" | "update_settings";
+export type AdminAction = "grant_plus" | "revoke_plus" | "suspend" | "unsuspend" | "delete_habit" | "update_settings" | "set_discoverable";
 
 export const ACTION_LABEL: Record<AdminAction, string> = {
   grant_plus: "Regaló Plus",
@@ -20,6 +20,7 @@ export const ACTION_LABEL: Record<AdminAction, string> = {
   unsuspend: "Reactivó",
   delete_habit: "Eliminó un hábito",
   update_settings: "Cambió los ajustes",
+  set_discoverable: "Cambió su visibilidad",
 };
 
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
