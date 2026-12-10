@@ -226,10 +226,27 @@ export async function removeFriend(userId: string): Promise<Result> {
   return { ok: true };
 }
 
-/** Creates a server-side 7-day invite (create_invite RPC). Union, never throws. */
+/** A reused invite keeps at least this long to live, so a shared link never dies the same day. */
+const INVITE_REUSE_MIN_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The caller's invite link: the freshest live one (more than a day left, uses left), else a new 7-day
+ * invite (create_invite RPC). Reusing keeps the share button's prefetch from burning the 5-live-links
+ * cap on every page view. Union, never throws.
+ */
 export async function createInvite(): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
   const { supabase, uid } = await currentUserId();
   if (!uid) return { ok: false, error: INVITE_ERRORS.not_authenticated };
+  const { data: live } = await supabase
+    .from("invites")
+    .select("code")
+    .eq("inviter_id", uid)
+    .gt("expires_at", new Date(Date.now() + INVITE_REUSE_MIN_MS).toISOString())
+    .lt("uses", 20)
+    .order("expires_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (live?.code) return { ok: true, url: `${siteOrigin(await headers())}/invite/${live.code}` };
   const { data: code, error } = await supabase.rpc("create_invite");
   if (error || !code) {
     const key = inviteErrorKey(error?.message);

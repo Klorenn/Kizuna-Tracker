@@ -9,7 +9,7 @@ const rpc = vi.fn()
 
 function chain(call: Call, key: string) {
   const c: Record<string, unknown> = {}
-  for (const m of ['eq', 'or', 'select', 'in', 'is']) {
+  for (const m of ['eq', 'or', 'select', 'in', 'is', 'gt', 'lt', 'order', 'limit']) {
     c[m] = (col: string, v: unknown) => {
       if (m === 'eq') call.filters.push([col, v])
       return c
@@ -148,5 +148,25 @@ describe('copy', () => {
       body: 'Ahora son amigos.',
       url: '/amigos',
     })
+  })
+})
+
+describe('createInvite reuses a live link', async () => {
+  const { createInvite } = await import('@/app/(app)/amigos/actions')
+  it('returns the freshest live invite instead of creating one (the share button prefetches it)', async () => {
+    results['invites.select'] = { data: { code: 'live1' }, error: null }
+    const r = await createInvite()
+    expect(r).toMatchObject({ ok: true })
+    expect(r.ok && r.url.endsWith('/invite/live1')).toBe(true)
+    expect(rpc).not.toHaveBeenCalled()
+    const read = calls.find((c) => c.table === 'invites')
+    expect(read?.filters).toContainEqual(['inviter_id', 'me'])
+  })
+  it('creates one when none is live', async () => {
+    results['invites.select'] = { data: null, error: null }
+    rpc.mockResolvedValue({ data: 'new1', error: null })
+    const r = await createInvite()
+    expect(r.ok && r.url.endsWith('/invite/new1')).toBe(true)
+    expect(rpc).toHaveBeenCalledWith('create_invite')
   })
 })

@@ -1,8 +1,9 @@
 "use client";
 
 import { LinkSimple, ShareNetwork } from "@phosphor-icons/react";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { createInvite } from "@/app/(app)/amigos/actions";
+import { copyLink, shareLink } from "@/lib/share-link";
 import { ListRow } from "./ui/ListRow";
 import { Toast, useToast } from "./ui/Toast";
 import { Button } from "./ui/Button";
@@ -11,39 +12,71 @@ type Props =
   | { kind: "invite"; label?: string }
   | { kind: "profile"; url: string; label?: string; icon?: "link" | "share"; variant?: "button" | "row" };
 
-/** Web Share API with a copy-to-clipboard fallback; confirms with a short toast. */
+type Invite = { url: string } | null;
+
+// One prefetch shared by every invite button on the page (Amigos can show several), kept a few minutes.
+let prefetch: { at: number; result: ReturnType<typeof createInvite> } | null = null;
+function prefetchInvite() {
+  if (!prefetch || Date.now() - prefetch.at > 5 * 60_000) {
+    const result = createInvite().catch(() => ({ ok: false as const, error: "" }));
+    prefetch = { at: Date.now(), result };
+  }
+  return prefetch.result;
+}
+
+/**
+ * Web Share API with a copy-to-clipboard fallback; confirms with a short toast. The invite link is
+ * fetched on mount (createInvite reuses a live one), so share/clipboard run inside the tap: the Android
+ * WebView refuses them after an await. If they still fail, the link shows in a field with "Copiar".
+ */
 export function ShareProfileButton(props: Props) {
   const [toast, showToast] = useToast();
   const [busy, start] = useTransition();
   const [fallback, setFallback] = useState<string | null>(null);
+  const [invite, setInvite] = useState<Invite>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const isInvite = props.kind === "invite";
+
+  useEffect(() => {
+    if (!isInvite) return;
+    let live = true;
+    void prefetchInvite().then((r) => {
+      if (live) setInvite(r.ok ? { url: r.url } : null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [isInvite]);
 
   async function share(url: string, title: string) {
-    try {
-      if (typeof navigator.share === "function") {
-        await navigator.share({ title, url });
-        setFallback(null);
-        return;
-      }
-      await navigator.clipboard.writeText(url);
+    const outcome = await shareLink(navigator, url, title);
+    if (outcome === "shared" || outcome === "aborted") return setFallback(null);
+    if (outcome === "copied") {
       setFallback(null);
-      showToast("Link copiado");
-    } catch (e) {
-      // closing the native share sheet is not an error
-      if (e instanceof DOMException && e.name === "AbortError") return;
-      setFallback(url);
-      showToast("No pudimos copiar el link. Selecciónalo y cópialo a mano.");
+      return showToast("Link copiado");
     }
+    setFallback(url);
+    showToast("No pudimos copiar el link. Cópialo desde aquí abajo.");
+  }
+
+  async function copyFallback() {
+    if (!fallback) return;
+    if (await copyLink(navigator, fallback)) return showToast("Link copiado");
+    field.current?.select();
+    showToast("Selecciona el link y cópialo a mano.");
   }
 
   function onClick() {
+    if (props.kind === "profile") return void share(props.url, "Mi perfil en Kizuna");
+    // the prefetched link: share right now, inside the tap
+    if (invite) return void share(invite.url, "Únete a Kizuna");
+    // not ready yet (or the prefetch failed): get it, then show it with a copy button
     start(async () => {
-      if (props.kind === "profile") {
-        await share(props.url, "Mi perfil en Kizuna");
-        return;
-      }
       const r = await createInvite();
-      if (!r.ok) showToast(r.error);
-      else await share(r.url, "Únete a Kizuna");
+      if (!r.ok) return showToast(r.error);
+      setInvite({ url: r.url });
+      setFallback(r.url);
+      showToast("Tu link está listo. Cópialo desde aquí abajo.");
     });
   }
 
@@ -66,13 +99,21 @@ export function ShareProfileButton(props: Props) {
         </Button>
       )}
       {fallback ? (
-        <input
-          readOnly
-          value={fallback}
-          aria-label="Enlace para copiar"
-          onFocus={(e) => e.currentTarget.select()}
-          className="mt-2 h-12 w-full rounded-md border border-outline-strong bg-paper px-3 font-mono text-small text-ink"
-        />
+        <div className="mt-2 flex items-center gap-2">
+          <input
+            ref={field}
+            readOnly
+            value={fallback}
+            aria-label="Enlace para copiar"
+            onFocus={(e) => e.currentTarget.select()}
+            className="h-12 min-w-0 flex-1 rounded-md border border-outline-strong bg-paper px-3 font-mono text-small text-ink"
+          />
+          <div className="w-28 shrink-0">
+            <Button variant="secondary" onClick={copyFallback}>
+              Copiar
+            </Button>
+          </div>
+        </div>
       ) : null}
       <Toast message={toast} />
     </div>
