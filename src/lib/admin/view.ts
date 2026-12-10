@@ -1,5 +1,6 @@
 import type { AccountState } from "@/lib/admin/users";
 import { avatarUrl } from "@/lib/avatar";
+import { isAvatarPreset } from "@/lib/avatar-presets";
 
 /** Badge palette for admin status pills. Every badge also carries its label, so color is never the only cue. */
 export type Tone = "accent" | "danger" | "outline" | "neutral";
@@ -85,14 +86,17 @@ export function planLabel(plan: string): string {
 
 const MONTH_LONG = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
-/** id -> public avatar URL (same builder as the app), only for profiles that have a photo. */
-export function avatarSrcMap(
-  rows: { id: string; avatar_path: string | null; avatar_updated_at: string | null }[] | null | undefined,
-): Map<string, string> {
-  const m = new Map<string, string>();
+export type AdminAvatar = { src: string | null; preset: number | null };
+
+/** id -> what the app shows for that person: their photo and/or the preset they picked (validated). */
+export function avatarMap(
+  rows: { id: string; avatar_path: string | null; avatar_updated_at: string | null; avatar_preset: number | null }[] | null | undefined,
+): Map<string, AdminAvatar> {
+  const m = new Map<string, AdminAvatar>();
   for (const r of rows ?? []) {
-    const url = avatarUrl(r.avatar_path, r.avatar_updated_at);
-    if (url) m.set(r.id, url);
+    const src = avatarUrl(r.avatar_path, r.avatar_updated_at) || null;
+    const preset = isAvatarPreset(r.avatar_preset) ? r.avatar_preset : null;
+    if (src || preset !== null) m.set(r.id, { src, preset });
   }
   return m;
 }

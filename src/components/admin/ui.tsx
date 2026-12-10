@@ -148,9 +148,9 @@ export function FilterChips({
   );
 }
 
-/** Profile photo as the app renders it (same Avatar), initials when there is none. */
-export function UserAvatar({ name, src, size = "M", zoom = false }: { name: string; src?: string | null; size?: "S" | "M" | "L"; zoom?: boolean }) {
-  return <Avatar name={name} src={src} size={size} zoom={zoom} />;
+/** Photo or picked preset as the app renders it (same Avatar), initials when there is neither. */
+export function UserAvatar({ name, src, preset, size = "M", zoom = false }: { name: string; src?: string | null; preset?: number | null; size?: "S" | "M" | "L"; zoom?: boolean }) {
+  return <Avatar name={name} src={src} preset={preset} size={size} zoom={zoom} />;
 }
 
 /** Relative time ("hace 3 h") with the exact UTC timestamp as tooltip and machine value. */

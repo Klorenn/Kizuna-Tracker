@@ -5,7 +5,7 @@ import { AdminNavActive } from "@/components/admin/AdminNavActive";
 import { Kanji } from "@/components/brand/Kanji";
 import { Avatar } from "@/components/ui/Avatar";
 import { requireAdmin } from "@/lib/admin/require-admin";
-import { avatarSrcMap } from "@/lib/admin/view";
+import { avatarMap } from "@/lib/admin/view";
 import { createServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -22,12 +22,12 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
   const supabase = await createServerClient();
   const { data: me } = await supabase
     .from("profiles")
-    .select("username, first_name, last_name, avatar_path, avatar_updated_at")
+    .select("username, first_name, last_name, avatar_path, avatar_updated_at, avatar_preset")
     .eq("id", userId)
     .maybeSingle();
   const name = me ? `${me.first_name} ${me.last_name}`.trim() : "";
   const handle = me?.username ? `@${me.username}` : null;
-  const avatar = me ? (avatarSrcMap([{ id: userId, avatar_path: me.avatar_path, avatar_updated_at: me.avatar_updated_at }]).get(userId) ?? null) : null;
+  const avatar = me ? (avatarMap([{ id: userId, avatar_path: me.avatar_path, avatar_updated_at: me.avatar_updated_at, avatar_preset: me.avatar_preset }]).get(userId) ?? null) : null;
   const label = name || me?.username || "Admin";
 
   return (
@@ -39,7 +39,7 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
         </div>
         <div className="flex flex-col gap-3 border-t border-line pt-4">
           <div className="flex items-center gap-3 rounded-lg bg-surface p-2.5 shadow-card ring-1 ring-line">
-            <Avatar name={label} src={avatar} size="M" zoom={false} />
+            <Avatar name={label} src={avatar?.src ?? null} preset={avatar?.preset ?? null} size="M" zoom={false} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-small font-semibold text-ink">{label}</p>
               {handle ? <p className="truncate text-label text-muted">{handle}</p> : null}
@@ -55,7 +55,7 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
           <Brand />
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-2 rounded-full bg-field py-1 pl-1 pr-3">
-              <Avatar name={label} src={avatar} size="S" zoom={false} />
+              <Avatar name={label} src={avatar?.src ?? null} preset={avatar?.preset ?? null} size="S" zoom={false} />
               <RoleBadge />
             </div>
             <BackToApp short />

@@ -121,7 +121,7 @@ export default async function UsuariosPage({
                   href={`/admin/usuarios/${u.id}`}
                   className="flex h-full items-center gap-3 rounded-lg border border-line bg-surface p-4 shadow-card transition-colors duration-[120ms] hover:border-outline-strong"
                 >
-                  <UserAvatar name={u.display_name || u.username || "?"} src={avatars.get(u.id)} />
+                  <UserAvatar name={u.display_name || u.username || "?"} src={avatars.get(u.id)?.src} preset={avatars.get(u.id)?.preset} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <p className="min-w-0 truncate text-body font-semibold text-ink">@{u.username ?? "sin usuario"}</p>

@@ -11,7 +11,7 @@ import {
   parseStatusFilter,
   withUsernames,
 } from "@/lib/admin/subscriptions";
-import { entitlementTone, avatarSrcMap, formatDay, planLabel } from "@/lib/admin/view";
+import { entitlementTone, avatarMap, type AdminAvatar, formatDay, planLabel } from "@/lib/admin/view";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -49,12 +49,12 @@ export default async function SuscripcionesPage({
   const grantRows = grants.data ?? [];
   const userIds = [...new Set([...entRows, ...grantRows].map((r) => r.user_id))];
   let profiles: { id: string; username: string }[] = [];
-  let avatars = new Map<string, string>();
+  let avatars = new Map<string, AdminAvatar>();
   let profilesFailed = false;
   if (userIds.length > 0) {
-    const res = await admin.from("profiles").select("id, username, avatar_path, avatar_updated_at").in("id", userIds);
+    const res = await admin.from("profiles").select("id, username, avatar_path, avatar_updated_at, avatar_preset").in("id", userIds);
     if (res.error) profilesFailed = true;
-    avatars = res.error ? avatars : avatarSrcMap(res.data);
+    avatars = res.error ? avatars : avatarMap(res.data);
     profiles = (res.data ?? []).flatMap((p) => (p.username ? [{ id: p.id, username: p.username }] : []));
   }
   const entitlements = withUsernames(entRows, profiles);
@@ -92,7 +92,7 @@ export default async function SuscripcionesPage({
               {entitlements.map((r) => (
                 <li key={r.user_id}>
                   <Link href={`/admin/usuarios/${r.user_id}`} className={row}>
-                    <UserAvatar name={r.username ?? "?"} src={avatars.get(r.user_id)} />
+                    <UserAvatar name={r.username ?? "?"} src={avatars.get(r.user_id)?.src} preset={avatars.get(r.user_id)?.preset} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         {who(r.username)}
@@ -120,7 +120,7 @@ export default async function SuscripcionesPage({
               {giftRows.map((r) => (
                 <li key={r.id}>
                   <Link href={`/admin/usuarios/${r.user_id}`} className={row}>
-                    <UserAvatar name={r.username ?? "?"} src={avatars.get(r.user_id)} />
+                    <UserAvatar name={r.username ?? "?"} src={avatars.get(r.user_id)?.src} preset={avatars.get(r.user_id)?.preset} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         {who(r.username)}

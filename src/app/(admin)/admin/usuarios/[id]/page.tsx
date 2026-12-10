@@ -87,7 +87,7 @@ export default async function UsuarioPage({
   const canGrant = !lookupFailed && state !== "eliminada";
   const canSuspendNow = !lookupFailed && state === "activa" && canSuspendTarget;
   const canUnsuspend = !lookupFailed && state === "suspendida";
-  const avatarSrc = (await fetchAvatarSrcs(admin, [id])).get(id) ?? null;
+  const avatar = (await fetchAvatarSrcs(admin, [id])).get(id) ?? null;
   const handle = `@${prof?.username ?? "sin usuario"}`;
 
   return (
@@ -103,7 +103,7 @@ export default async function UsuarioPage({
             ) : (
               <>
                 <div className="flex items-center gap-4">
-                  <UserAvatar size="L" zoom name={fullName || prof?.username || "?"} src={avatarSrc} />
+                  <UserAvatar size="L" zoom name={fullName || prof?.username || "?"} src={avatar?.src} preset={avatar?.preset} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[17px] font-semibold text-ink">{fullName || "—"}</p>
                     <p className="truncate text-small text-muted">{handle}</p>

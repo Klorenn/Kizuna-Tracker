@@ -86,9 +86,9 @@ describe("planLabel", () => {
   });
 });
 
-import { avatarSrcMap, greetingFor, longDay } from "@/lib/admin/view";
+import { avatarMap, greetingFor, longDay } from "@/lib/admin/view";
 
-describe("avatarSrcMap", () => {
+describe("avatarMap", () => {
   const prev = process.env.NEXT_PUBLIC_SUPABASE_URL;
   beforeAll(() => {
     process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54321";
@@ -97,13 +97,27 @@ describe("avatarSrcMap", () => {
     if (prev === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
     else process.env.NEXT_PUBLIC_SUPABASE_URL = prev;
   });
-  it("maps ids with a photo to the public avatar URL", () => {
-    const m = avatarSrcMap([{ id: "a", avatar_path: "a/1.jpg", avatar_updated_at: null }]);
-    expect(m.get("a")).toBe("http://127.0.0.1:54321/storage/v1/object/public/avatars/a/1.jpg");
+  const row = (o: Partial<{ id: string; avatar_path: string | null; avatar_updated_at: string | null; avatar_preset: number | null }>) => ({
+    id: "a",
+    avatar_path: null,
+    avatar_updated_at: null,
+    avatar_preset: null,
+    ...o,
   });
-  it("skips rows without a path and tolerates null input", () => {
-    expect(avatarSrcMap([{ id: "b", avatar_path: null, avatar_updated_at: null }]).size).toBe(0);
-    expect(avatarSrcMap(null).size).toBe(0);
+  it("maps ids with a photo to the public avatar URL", () => {
+    const m = avatarMap([row({ avatar_path: "a/1.jpg" })]);
+    expect(m.get("a")).toEqual({ src: "http://127.0.0.1:54321/storage/v1/object/public/avatars/a/1.jpg", preset: null });
+  });
+  it("keeps the picked preset when there is no photo", () => {
+    expect(avatarMap([row({ avatar_preset: 3 })]).get("a")).toEqual({ src: null, preset: 3 });
+  });
+  it("drops an out-of-range preset", () => {
+    expect(avatarMap([row({ avatar_preset: 9999 })]).size).toBe(0);
+    expect(avatarMap([row({ avatar_preset: -1 })]).size).toBe(0);
+  });
+  it("skips rows with neither and tolerates null input", () => {
+    expect(avatarMap([row({})]).size).toBe(0);
+    expect(avatarMap(null).size).toBe(0);
   });
 });
 
