@@ -3,10 +3,10 @@ import { createPushRegistrar } from "./registrar";
 const TOKEN_A = "ExponentPushToken[aaaaaaaaaaaaaaaaaaaaaa]";
 const TOKEN_B = "ExponentPushToken[bbbbbbbbbbbbbbbbbbbbbb]";
 
-function make(over: { perm?: { granted: boolean; canAskAgain: boolean }; afterAsk?: { granted: boolean; canAskAgain: boolean }; token?: string; register?: boolean } = {}) {
+function make(over: { perm?: { granted: boolean; canAskAgain: boolean }; afterAsk?: { granted: boolean; canAskAgain: boolean }; token?: string; register?: boolean; stored?: Record<string, string> } = {}) {
   let perm = over.perm ?? { granted: false, canAskAgain: true };
   let token = over.token ?? TOKEN_A;
-  const mem = new Map<string, string>();
+  const mem = new Map<string, string>(Object.entries(over.stored ?? {}));
   const listeners: Array<() => void> = [];
   const notifications = {
     getPermissionsAsync: jest.fn(async () => perm),
@@ -17,8 +17,9 @@ function make(over: { perm?: { granted: boolean; canAskAgain: boolean }; afterAs
   };
   const api = { register: jest.fn(async (_t: string) => over.register ?? true), unregister: jest.fn(async (_t: string) => true) };
   const store = { get: (k: string) => mem.get(k) ?? null, set: (k: string, v: string) => void mem.set(k, v), remove: (k: string) => void mem.delete(k) };
-  const reg = createPushRegistrar({ notifications: notifications as never, api, store, projectId: "proj-1" });
-  return { reg, notifications, api, mem, rotate: (t: string) => { token = t; listeners.forEach((l) => l()); } };
+  const report = jest.fn();
+  const reg = createPushRegistrar({ notifications: notifications as never, api, store, projectId: "proj-1", report });
+  return { reg, notifications, api, mem, report, rotate: (t: string) => { token = t; listeners.forEach((l) => l()); } };
 }
 
 describe("push registrar", () => {
@@ -90,5 +91,57 @@ describe("push registrar", () => {
     m.notifications.getExpoPushTokenAsync.mockRejectedValueOnce(new Error("FIS_AUTH_ERROR"));
     await expect(m.reg.sync()).resolves.toBeUndefined();
     expect(m.api.register).not.toHaveBeenCalled();
+  });
+  it("an Expo token failure is reported (a missing Firebase config is otherwise invisible)", async () => {
+    const m = make({ perm: { granted: true, canAskAgain: true } });
+    const err = new Error("Default FirebaseApp is not initialized");
+    m.notifications.getExpoPushTokenAsync.mockRejectedValueOnce(err);
+    await m.reg.sync();
+    expect(m.report).toHaveBeenCalledWith("token", err);
+  });
+  it("a refused registration on the server is reported", async () => {
+    const m = make({ perm: { granted: true, canAskAgain: true }, register: false });
+    await m.reg.sync();
+    expect(m.report).toHaveBeenCalledWith("register", expect.any(Error));
+  });
+  it("a sync with the same token already registered in this run does not call the server again", async () => {
+    const m = make({ perm: { granted: true, canAskAgain: true } });
+    await m.reg.sync();
+    await m.reg.sync();
+    expect(m.api.register).toHaveBeenCalledTimes(1);
+  });
+  it("after unregister (logout) the next sync registers again (another account may sign in)", async () => {
+    const m = make({ perm: { granted: true, canAskAgain: true } });
+    await m.reg.sync();
+    await m.reg.unregister();
+    await m.reg.sync();
+    expect(m.api.register).toHaveBeenCalledTimes(2);
+  });
+  describe("askOnce", () => {
+    it("prompts the first time the permission can be asked, and registers when granted", async () => {
+      const m = make();
+      expect(await m.reg.askOnce()).toBe("granted");
+      expect(m.notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+      expect(m.api.register).toHaveBeenCalledWith(TOKEN_A);
+    });
+    it("never prompts again after the first time, even if the user said no", async () => {
+      const m = make({ afterAsk: { granted: false, canAskAgain: true } });
+      expect(await m.reg.askOnce()).toBe("ask");
+      expect(await m.reg.askOnce()).toBe("ask");
+      expect(m.notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+    });
+    it("remembers it asked across launches (persisted)", async () => {
+      const m = make({ stored: { asked: "1" } });
+      expect(await m.reg.askOnce()).toBe("ask");
+      expect(m.notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+    });
+    it("does not prompt when already granted or blocked", async () => {
+      const granted = make({ perm: { granted: true, canAskAgain: true } });
+      expect(await granted.reg.askOnce()).toBe("granted");
+      const blocked = make({ perm: { granted: false, canAskAgain: false } });
+      expect(await blocked.reg.askOnce()).toBe("blocked");
+      expect(granted.notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+      expect(blocked.notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+    });
   });
 });

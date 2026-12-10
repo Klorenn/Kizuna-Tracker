@@ -1,4 +1,5 @@
-import { render } from "@testing-library/react-native";
+import { act, render } from "@testing-library/react-native";
+import { AppState } from "react-native";
 import { PushBridge } from "./PushBridge";
 
 jest.mock("./wiring", () => ({ pushRegistrar: {} }));
@@ -26,5 +27,16 @@ describe("PushBridge", () => {
     const registrar = { sync: jest.fn(async () => undefined), watchRotation: jest.fn(() => jest.fn()) };
     await render(<PushBridge registrar={registrar as never} linksApi={links as never} />);
     expect(links.addNotificationResponseReceivedListener).toHaveBeenCalled();
+  });
+  it("syncs again when the app returns to the foreground (permission granted in the system settings)", async () => {
+    let onChange: (s: string) => void = () => undefined;
+    const spy = jest.spyOn(AppState, "addEventListener").mockImplementation(((_: string, cb: (s: string) => void) => { onChange = cb; return { remove: jest.fn() }; }) as never);
+    const registrar = { sync: jest.fn(async () => undefined), watchRotation: jest.fn(() => jest.fn()) };
+    await render(<PushBridge registrar={registrar as never} linksApi={links as never} />);
+    await act(async () => onChange("background"));
+    expect(registrar.sync).toHaveBeenCalledTimes(1);
+    await act(async () => onChange("active"));
+    expect(registrar.sync).toHaveBeenCalledTimes(2);
+    spy.mockRestore();
   });
 });

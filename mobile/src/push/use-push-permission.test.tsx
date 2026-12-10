@@ -48,4 +48,12 @@ describe("usePushPermission", () => {
     result.current.openSettings();
     expect(openSettings).toHaveBeenCalledTimes(1);
   });
+  it("asks once through the registrar on mount when it can (the system prompt after login)", async () => {
+    const r = { ...reg(["ask"]), askOnce: jest.fn(async () => "granted" as const) };
+    const { result } = await renderHook(() => usePushPermission(r as never, { openSettings: jest.fn() }));
+    await act(async () => undefined);
+    expect(r.askOnce).toHaveBeenCalledTimes(1);
+    expect(r.permission).not.toHaveBeenCalled();
+    expect(result.current.state).toBe("granted");
+  });
 });
