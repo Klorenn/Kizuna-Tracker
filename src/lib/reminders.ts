@@ -17,9 +17,8 @@ function minutesOfDay(hhmm: string): number {
 export type DueReminder = { id: string; localDate: string }
 
 /**
- * Users whose local reminder time falls in the last `windowMinutes` of their local today and who still
- * have something to do (see reminderSlot for the midnight rule). `localDate` is the local day the
- * reminder belongs to, used as the once-per-day marker.
+ * Users whose reminder this cron tick sends (see reminderSlot: the tick at or before the reminder time)
+ * and who still have something to do. `localDate` is the reminder's local day, the once-per-day marker.
  */
 export function dueReminderEntries(users: ReminderCandidate[], now: Date, windowMinutes = 15): DueReminder[] {
   const out: DueReminder[] = []
@@ -32,16 +31,19 @@ export function dueReminderEntries(users: ReminderCandidate[], now: Date, window
 }
 
 /**
- * The local date a reminder at `hhmm` (in `timeZone`) belongs to when it fell in the last `windowMinutes`;
- * null when it is not due now. A slot of the previous day (23:55 seen at 00:05) is skipped: whether
- * something is pending is computed in SQL for the local today, so it would describe the wrong day.
+ * The local date a reminder at `hhmm` (in `timeZone`) is sent for on this cron tick; null when another
+ * tick sends it. The cron ticks every `windowMinutes` (*\/15), so a tick at local time t (floored to its
+ * quarter, in case it runs late) sends the reminders in [t, t + window): at most 14 minutes early, never
+ * late. The window never crosses midnight, so the date is always the local today, the same day SQL
+ * computes "pending" for (a 23:50 reminder goes on the 23:45 tick, not on 00:00 for the day before).
  */
 export function reminderSlot(timeZone: string, hhmm: string, now: Date, windowMinutes = 15): string | null {
   const local = new TZDate(now, timeZone)
-  const elapsed = (((local.getHours() * 60 + local.getMinutes() - minutesOfDay(hhmm)) % 1440) + 1440) % 1440
-  if (elapsed >= windowMinutes) return null
-  const slot = format(new TZDate(now.getTime() - elapsed * 60_000, timeZone), 'yyyy-MM-dd')
-  return slot === format(local, 'yyyy-MM-dd') ? slot : null
+  if (Number.isNaN(local.getTime())) return null
+  const tick = Math.floor((local.getHours() * 60 + local.getMinutes()) / windowMinutes) * windowMinutes
+  const at = minutesOfDay(hhmm)
+  if (at < tick || at >= tick + windowMinutes) return null
+  return format(local, 'yyyy-MM-dd')
 }
 
 export function dueReminders(users: ReminderCandidate[], now: Date, windowMinutes = 15): string[] {

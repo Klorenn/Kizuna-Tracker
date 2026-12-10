@@ -14,30 +14,31 @@ const cand = (over: Partial<Parameters<typeof dueHabitReminders>[0][number]> = {
   ...over,
 })
 
-// 2026-12-10 10:35 UTC = 07:35 in Santiago (UTC-3 in December)
-const NOW = new Date('2026-12-10T10:35:00Z')
+// the 10:30 UTC cron tick = 07:30 in Santiago (UTC-3 in December)
+const NOW = new Date('2026-12-10T10:30:00Z')
 
 describe('dueHabitReminders', () => {
-  it('fires within the 15-minute cron window after the habit local time', () => {
+  it('fires on the tick at or before the habit local time (see reminder-ticks.test.ts)', () => {
     expect(dueHabitReminders([cand()], NOW)).toEqual([{ userId: 'u1', habitId: 'h1', habitName: 'Leer', localDate: '2026-12-10' }])
   })
 
-  it('not before its time, not after the window', () => {
-    expect(dueHabitReminders([cand({ reminderTime: '07:40' })], NOW)).toEqual([])
-    expect(dueHabitReminders([cand({ reminderTime: '07:20' })], NOW)).toEqual([])
+  it('only its own quarter: 07:44 goes on the 07:30 tick, 07:29 and 07:45 on others', () => {
+    expect(dueHabitReminders([cand({ reminderTime: '07:44' })], NOW)).toHaveLength(1)
+    expect(dueHabitReminders([cand({ reminderTime: '07:29' })], NOW)).toEqual([])
+    expect(dueHabitReminders([cand({ reminderTime: '07:45' })], NOW)).toEqual([])
   })
 
   it('each habit in its owner timezone', () => {
-    // 10:35 UTC is 19:35 in Tokyo
+    // 10:30 UTC is 19:30 in Tokyo
     const due = dueHabitReminders([cand(), cand({ userId: 'u2', habitId: 'h2', timezone: 'Asia/Tokyo', reminderTime: '19:30' })], NOW)
     expect(due.map((d) => d.habitId)).toEqual(['h1', 'h2'])
   })
 
-  it('a 23:55 reminder is skipped at 00:05: "pending" was computed for the new day, not the 10th', () => {
-    expect(dueHabitReminders([cand({ reminderTime: '23:55' })], new Date('2026-12-11T03:05:00Z'))).toEqual([])
-    expect(dueHabitReminders([cand({ reminderTime: '23:55' })], new Date('2026-12-11T02:58:00Z'))).toEqual([
+  it('a 23:55 reminder goes on the 23:45 tick of its own day, never on 00:00', () => {
+    expect(dueHabitReminders([cand({ reminderTime: '23:55' })], new Date('2026-12-11T02:45:00Z'))).toEqual([
       { userId: 'u1', habitId: 'h1', habitName: 'Leer', localDate: '2026-12-10' },
     ])
+    expect(dueHabitReminders([cand({ reminderTime: '23:55' })], new Date('2026-12-11T03:00:00Z'))).toEqual([])
   })
 })
 

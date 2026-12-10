@@ -12,7 +12,7 @@ export type HabitReminderCandidate = {
 
 export type DueHabitReminder = { userId: string; habitId: string; habitName: string; localDate: string }
 
-/** Habits whose local reminder time fell in the last cron window; `localDate` is the once-per-day marker. */
+/** Habits whose reminder this cron tick sends (see reminderSlot); `localDate` is the once-per-day marker. */
 export function dueHabitReminders(cands: HabitReminderCandidate[], now: Date, windowMinutes = 15): DueHabitReminder[] {
   const out: DueHabitReminder[] = []
   for (const c of cands) {

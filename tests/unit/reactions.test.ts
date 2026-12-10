@@ -93,9 +93,9 @@ describe('settleReaction', () => {
       failed: false,
     })
   })
-  it('a superseded tap that saved: remembered, but the screen keeps the newer tap', () => {
+  it('a late success of a superseded tap is ignored entirely (screen and confirmed state)', () => {
     expect(settleReaction({ seq: 3, confirmed: null }, 2, { ok: true, mine: '🔥' })).toEqual({
-      sync: { seq: 3, confirmed: '🔥' },
+      sync: { seq: 3, confirmed: null },
       show: undefined,
       failed: false,
     })
