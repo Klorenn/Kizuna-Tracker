@@ -41,6 +41,8 @@ export async function checkPushReceipts(deps: ReceiptDeps, now: Date = new Date(
       if (r) {
         drop.push(t.ticket_id)
         if (r.status === 'error' && r.details?.error === 'DeviceNotRegistered') gone.add(t.token)
+        // anything else is a push that never arrived (InvalidCredentials = no FCM v1 key on EAS): never drop it unseen
+        else if (r.status === 'error') console.error('expo receipt error', r.details?.error ?? 'unknown', r.message ?? '')
       } else if (now.getTime() - new Date(t.created_at).getTime() > TICKET_TTL_MS) {
         drop.push(t.ticket_id)
       }
