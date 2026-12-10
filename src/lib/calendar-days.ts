@@ -186,7 +186,8 @@ export function dayAriaLabel(
   return `${when}: ${entries.map((e) => `${names[e.habitId] ?? 'Hábito'} ${statusPhrase(e)}`).join(', ')}`
 }
 
-export type OverviewCell = { date: LocalDate; inMonth: boolean; future: boolean; level: 0 | 1 | 2 | 3 | 4 }
+/** `beforeStart`: a past day of the month before any habit existed and with nothing done (not "missed"). */
+export type OverviewCell = { date: LocalDate; inMonth: boolean; future: boolean; beforeStart: boolean; level: 0 | 1 | 2 | 3 | 4 }
 export type MonthOverview = { month: MonthKey; daysDone: number; bestRun: number; cells: OverviewCell[][] }
 
 /**
@@ -207,11 +208,14 @@ export function monthOverview(
     const ratio = done / active
     return ratio >= 1 ? 4 : ratio >= 2 / 3 ? 3 : ratio >= 1 / 3 ? 2 : 1
   }
+  const firstSince = habits.reduce<LocalDate | null>((min, h) => (min === null || h.since < min ? h.since : min), null)
   const cells = monthGrid(month).map((week) =>
     week.map((d) => ({
       date: d.date,
       inMonth: d.inMonth,
       future: d.date > today,
+      beforeStart:
+        d.inMonth && d.date <= today && firstSince !== null && d.date < firstSince && (doneByDay[d.date] ?? 0) <= 0,
       level: d.inMonth && d.date <= today ? level(d.date) : (0 as const),
     })),
   )

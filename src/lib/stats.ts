@@ -143,8 +143,10 @@ export function profileStreaks(
   today: LocalDate,
 ): { current: { value: number; unit: 'days' | 'weeks' }; best: { value: number; unit: 'days' | 'weeks' } } {
   type Streak = { value: number; unit: 'days' | 'weeks' }
-  let current: Streak = { value: 0, unit: 'days' }
-  let best: Streak = { value: 0, unit: 'days' }
+  // with only weekly habits a zero streak is "0 semanas", never "0 días"
+  const zeroUnit = habits.length > 0 && habits.every((h) => h.frequency_type === 'weekly') ? 'weeks' : 'days'
+  let current: Streak = { value: 0, unit: zeroUnit }
+  let best: Streak = { value: 0, unit: zeroUnit }
   const days = (x: { value: number; unit: 'days' | 'weeks' }) => (x.unit === 'weeks' ? x.value * 7 : x.value)
   for (const h of habits) {
     const weekly = h.frequency_type === 'weekly'

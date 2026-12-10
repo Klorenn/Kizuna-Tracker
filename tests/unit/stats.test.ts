@@ -80,6 +80,17 @@ describe('profileStreaks', () => {
   test('sin hábitos es 0 días', () => {
     expect(profileStreaks([], today).current).toEqual({ value: 0, unit: 'days' })
   })
+  test('solo hábitos semanales sin racha: 0 semanas, no 0 días', () => {
+    const weekly = { frequency_type: 'weekly', target_per_week: 2, dates: [] as string[] }
+    const r = profileStreaks([weekly], today)
+    expect(r.current).toEqual({ value: 0, unit: 'weeks' })
+    expect(r.best).toEqual({ value: 0, unit: 'weeks' })
+  })
+  test('con algún hábito diario, el cero se sigue contando en días', () => {
+    const daily = { frequency_type: 'daily', target_per_week: null, dates: [] as string[] }
+    const weekly = { frequency_type: 'weekly', target_per_week: 1, dates: [] as string[] }
+    expect(profileStreaks([daily, weekly], today).current).toEqual({ value: 0, unit: 'days' })
+  })
 })
 
 describe('stackRows', () => {

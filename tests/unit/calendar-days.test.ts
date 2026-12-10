@@ -291,6 +291,16 @@ describe('monthOverview', () => {
     expect(level('2026-10-06')).toBe(3)
     expect(level('2026-10-07')).toBe(4)
   })
+  test('los días antes de que existiera algún hábito no cuentan como no hechos', () => {
+    const o = monthOverview('2026-10', { '2026-10-03': 1 }, [{ since: '2026-10-10' }, { since: '2026-10-20' }], '2026-10-25')
+    const cell = (date: string) => o.cells.flat().find((c) => c.date === date && c.inMonth)
+    expect(cell('2026-10-01')?.beforeStart).toBe(true)
+    expect(cell('2026-10-09')?.beforeStart).toBe(true)
+    expect(cell('2026-10-03')?.beforeStart).toBe(false) // a check-in that day: it counts
+    expect(cell('2026-10-10')?.beforeStart).toBe(false)
+    expect(cell('2026-10-12')?.beforeStart).toBe(false) // missed, not n/a
+    expect(cell('2026-10-28')?.beforeStart).toBe(false) // future, its own look
+  })
   test('cuenta solo los hábitos que ya existían ese día', () => {
     const habits = [{ since: '2026-10-01' }, { since: '2026-10-20' }]
     const o = monthOverview('2026-10', { '2026-10-05': 1 }, habits, '2026-11-25')

@@ -15,6 +15,8 @@ const ALL_LEVEL = [
 function cellClass(c: OverviewCell, mode: "single" | "all") {
   if (!c.inMonth) return "";
   if (c.future) return "ring-1 ring-inset ring-line";
+  // before the habit existed: not applicable, so it must not read as a missed (grey) day
+  if (c.beforeStart) return "border border-dashed border-line";
   if (mode === "single") return c.level > 0 ? "bg-(--habit)" : "bg-line";
   return ALL_LEVEL[c.level];
 }
