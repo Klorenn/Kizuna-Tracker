@@ -11,6 +11,7 @@ const profileUsername = vi.fn();
 const serverSignOut = vi.fn();
 const cookieDelete = vi.fn();
 const cookieJar = vi.fn();
+const signupsOpen = vi.fn();
 
 class Redirect extends Error {
   constructor(public to: string) {
@@ -34,6 +35,7 @@ vi.mock("next/navigation", () => ({
     throw new Redirect(to);
   },
 }));
+vi.mock("@/lib/app-settings.server", () => ({ readSignupsOpen: async () => signupsOpen() }));
 vi.mock("@/lib/rate-limit-mode", () => ({ skipRateLimit: () => skip() }));
 vi.mock("@/lib/supabase/env.server", () => ({ supabaseServiceKey: () => serviceKey() }));
 vi.mock("@/lib/supabase/admin", () => ({
@@ -90,6 +92,8 @@ async function run() {
 
 beforeEach(() => {
   for (const m of [adminRpc, createUser, signUp, signInWithPassword, serviceKey, skip, profileUsername, serverSignOut, cookieDelete, cookieJar]) m.mockReset();
+  signupsOpen.mockReset();
+  signupsOpen.mockReturnValue(true);
   order.length = 0;
   redirectReturns = false;
   redirected.length = 0;
@@ -107,6 +111,22 @@ beforeEach(() => {
   signInWithPassword.mockImplementation(async () => {
     order.push("signIn");
     return { error: null };
+  });
+});
+
+describe("signUp while sign-ups are closed", () => {
+  it("refuses before rate limiting or creating anything", async () => {
+    signupsOpen.mockReturnValue(false);
+    expect(await run()).toEqual({ ok: false, error: "Los registros están cerrados por ahora." });
+    expect(adminRpc).not.toHaveBeenCalled();
+    expect(createUser).not.toHaveBeenCalled();
+    expect(signUp).not.toHaveBeenCalled();
+  });
+  it("also refuses without a service key", async () => {
+    signupsOpen.mockReturnValue(false);
+    serviceKey.mockReturnValue("");
+    expect(await run()).toEqual({ ok: false, error: "Los registros están cerrados por ahora." });
+    expect(signUp).not.toHaveBeenCalled();
   });
 });
 

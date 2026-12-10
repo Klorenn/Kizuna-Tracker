@@ -4,6 +4,8 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { loginAfterSignupHref, postSignupPath } from "@/lib/auth-return";
 import { localDate } from "@/domain/dates";
+import { SIGNUPS_CLOSED_ERROR } from "@/lib/app-settings";
+import { readSignupsOpen } from "@/lib/app-settings.server";
 import { isAvatarPreset } from "@/lib/avatar-presets";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { skipRateLimit } from "@/lib/rate-limit-mode";
@@ -78,6 +80,8 @@ export async function signUp(
   next?: string | null,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!isSignupInput(input)) return { ok: false, error: GENERIC_SIGNUP_ERROR };
+  // Owner switch (admin Ajustes). The database also refuses new auth users while closed.
+  if (!(await readSignupsOpen())) return { ok: false, error: SIGNUPS_CLOSED_ERROR };
   const clean: SignupInput = {
     ...input,
     firstName: input.firstName.trim(),
