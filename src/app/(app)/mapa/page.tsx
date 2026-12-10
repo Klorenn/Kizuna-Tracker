@@ -20,6 +20,7 @@ import { RepeatOuting } from "@/components/map/RepeatOuting";
 import { bondStat, distinctPlaces } from "@/domain/outing-memory";
 import { markOutingWentFromForm, respondInviteFromForm } from "@/app/(app)/mapa/actions";
 import { loadMyMap, loadMyMonth, loadMyOutingInvite, type MapPinView, type OutingInviteView, type Rpc, type UpcomingPlan } from "@/lib/outings-data";
+import { signOutingPhotos } from "@/lib/outing-photo-urls";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerClient } from "@/lib/supabase/server";
 import { cityZones } from "@/lib/places";
@@ -94,22 +95,20 @@ async function signedPhotos(
   supabase: Awaited<ReturnType<typeof createServerClient>>,
   ids: string[],
 ): Promise<Map<string, string>> {
-  if (ids.length === 0) return new Map();
-  try {
-    const admin = createAdminClient();
-    const pairs = await Promise.all(
-      ids.map(async (id) => {
+  return signOutingPhotos(
+    {
+      photoPath: async (id) => {
         const { data, error } = await supabase.rpc("outing_photo_path", { p_id: id });
-        if (error || typeof data !== "string" || data.length === 0) return null;
-        const signed = await admin.storage.from("outing-photos").createSignedUrl(data, 300);
-        if (signed.error || !signed.data?.signedUrl) return null;
-        return [id, signed.data.signedUrl] as const;
-      }),
-    );
-    return new Map(pairs.filter((pair): pair is readonly [string, string] => pair !== null));
-  } catch {
-    return new Map();
-  }
+        return error || typeof data !== "string" ? null : data;
+      },
+      signMany: async (paths) => {
+        const { data, error } = await createAdminClient().storage.from("outing-photos").createSignedUrls(paths, 300);
+        if (error) throw error;
+        return (data ?? []).map((row) => ({ path: row.path, signedUrl: row.error ? null : row.signedUrl }));
+      },
+    },
+    ids,
+  );
 }
 
 function Shell({ children }: { children: ReactNode }) {
