@@ -1,4 +1,4 @@
-export type AdminSection = "resumen" | "usuarios" | "suscripciones" | "reportes" | "errores";
+export type AdminSection = "resumen" | "usuarios" | "suscripciones" | "reportes" | "errores" | "ajustes";
 
 export const ADMIN_NAV: readonly { section: AdminSection; href: string; label: string }[] = [
   { section: "resumen", href: "/admin", label: "Resumen" },
@@ -6,6 +6,7 @@ export const ADMIN_NAV: readonly { section: AdminSection; href: string; label: s
   { section: "suscripciones", href: "/admin/suscripciones", label: "Suscripciones" },
   { section: "reportes", href: "/admin/reportes", label: "Reportes" },
   { section: "errores", href: "/admin/errores", label: "Errores" },
+  { section: "ajustes", href: "/admin/ajustes", label: "Ajustes" },
 ];
 
 /** Which admin section is lit for a path; nested pages (/admin/usuarios/<id>) keep their section. */

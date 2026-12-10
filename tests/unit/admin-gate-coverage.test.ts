@@ -19,9 +19,11 @@ const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|
 
 describe("admin gate coverage", () => {
   it("finds admin pages and actions", () => {
-    // 6 pages + 2 action files today; a wrong ROOT must not pass with an empty list
-    expect(files.length).toBeGreaterThanOrEqual(8);
+    // 7 pages + 3 action files today; a wrong ROOT must not pass with an empty list
+    expect(files.length).toBeGreaterThanOrEqual(10);
     expect(files.some((f) => f.endsWith("/usuarios/actions.ts"))).toBe(true);
+    expect(files.some((f) => f.endsWith("/ajustes/page.tsx"))).toBe(true);
+    expect(files.some((f) => f.endsWith("/ajustes/actions.ts"))).toBe(true);
   });
   it("admin no longer lives inside the app shell group", () => {
     expect(existsSync(join(process.cwd(), "src/app/(app)/admin"))).toBe(false);

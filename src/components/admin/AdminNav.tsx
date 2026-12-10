@@ -1,4 +1,4 @@
-import { Bug, ChartBar, ChatCircleText, CreditCard, UsersThree } from "@phosphor-icons/react/dist/ssr";
+import { Bug, ChartBar, ChatCircleText, CreditCard, GearSix, UsersThree } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import type { ComponentType } from "react";
 import { ADMIN_NAV, type AdminSection } from "@/lib/admin/nav";
@@ -11,10 +11,11 @@ const ICON: Record<AdminSection, ComponentType<{ size?: number; weight?: "light"
   suscripciones: CreditCard,
   reportes: ChatCircleText,
   errores: Bug,
+  ajustes: GearSix,
 };
 
 /**
- * The five admin sections. `sidebar`: vertical list for the desktop rail.
+ * The six admin sections. `sidebar`: vertical list for the desktop rail.
  * `tabs`: segmented bar that scrolls sideways on narrow screens. The current one is bold, filled and aria-current.
  */
 export function AdminNavList({ current, variant }: { current: AdminSection | null; variant: "sidebar" | "tabs" }) {

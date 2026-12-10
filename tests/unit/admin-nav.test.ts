@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { AdminNavList } from '@/components/admin/AdminNav'
 import { adminSectionFor } from '@/lib/admin/nav'
 
-const HREFS = ['/admin"', '/admin/usuarios"', '/admin/suscripciones"', '/admin/reportes"', '/admin/errores"']
+const HREFS = ['/admin"', '/admin/usuarios"', '/admin/suscripciones"', '/admin/reportes"', '/admin/errores"', '/admin/ajustes"']
 
 describe.each(['sidebar', 'tabs'] as const)('AdminNavList (%s)', (variant) => {
   const html = renderToStaticMarkup(AdminNavList({ current: 'usuarios', variant }))
-  it('lists the five sections in order', () => {
+  it('lists the six sections in order (Ajustes last)', () => {
     const idx = HREFS.map((h) => html.indexOf(`href="${h}`))
     expect(idx.every((i) => i >= 0)).toBe(true)
     expect([...idx].sort((a, b) => a - b)).toEqual(idx)
@@ -36,6 +36,7 @@ describe('adminSectionFor', () => {
     expect(adminSectionFor('/admin/suscripciones')).toBe('suscripciones')
     expect(adminSectionFor('/admin/reportes')).toBe('reportes')
     expect(adminSectionFor('/admin/errores')).toBe('errores')
+    expect(adminSectionFor('/admin/ajustes')).toBe('ajustes')
   })
   it('keeps the section lit on nested pages', () => {
     expect(adminSectionFor('/admin/usuarios/33333333-3333-4333-8333-333333333333')).toBe('usuarios')

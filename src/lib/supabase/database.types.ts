@@ -61,6 +61,45 @@ export type Database = {
         }
         Relationships: []
       }
+      app_settings: {
+        Row: {
+          announcement_active: boolean
+          announcement_text: string | null
+          announcement_tone: string
+          id: boolean
+          maintenance: boolean
+          maintenance_message: string | null
+          min_android_version: string | null
+          signups_open: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          announcement_active?: boolean
+          announcement_text?: string | null
+          announcement_tone?: string
+          id?: boolean
+          maintenance?: boolean
+          maintenance_message?: string | null
+          min_android_version?: string | null
+          signups_open?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          announcement_active?: boolean
+          announcement_text?: string | null
+          announcement_tone?: string
+          id?: boolean
+          maintenance?: boolean
+          maintenance_message?: string | null
+          min_android_version?: string | null
+          signups_open?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       body_weights: {
         Row: {
           created_at: string
@@ -3485,6 +3524,18 @@ export type Database = {
           rejected_at: string
           rejected_by: string
           user_id: string
+        }[]
+      }
+      get_app_settings: {
+        Args: never
+        Returns: {
+          announcement_active: boolean
+          announcement_text: string
+          announcement_tone: string
+          maintenance: boolean
+          maintenance_message: string
+          min_android_version: string
+          signups_open: boolean
         }[]
       }
       grant_plus: {

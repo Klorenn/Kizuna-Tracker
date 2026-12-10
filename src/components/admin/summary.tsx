@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, ArrowUUpLeft, Gift, Prohibit, Lightning, Trash } from "@phosphor-icons/react/dist/ssr";
+import { ArrowCounterClockwise, ArrowUUpLeft, GearSix, Gift, Prohibit, Lightning, Trash } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { When } from "@/components/admin/ui";
@@ -102,6 +102,7 @@ const ACTION_ICON: Record<AdminAction, ReactNode> = {
   suspend: <Prohibit size={16} weight="bold" />,
   unsuspend: <ArrowUUpLeft size={16} weight="bold" />,
   delete_habit: <Trash size={16} weight="bold" />,
+  update_settings: <GearSix size={16} weight="fill" />,
 };
 
 export type TimelineItem = {
@@ -135,7 +136,7 @@ export function ActionTimeline({ items, now }: { items: TimelineItem[]; now: num
               <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <p className="text-body text-ink">
                   <span className="font-semibold">{known ? ACTION_LABEL[a.action as AdminAction] : a.action}</span>
-                  {a.target ? (
+                  {a.target && a.action !== "update_settings" ? (
                     <>
                       {" a "}
                       <Link href={`/admin/usuarios/${a.target.id}`} className="font-medium text-accent underline-offset-2 hover:underline">
