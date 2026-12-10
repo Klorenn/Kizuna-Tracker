@@ -58,6 +58,8 @@ function habitRow(draft: HabitDraft) {
     quantity_target: q?.target ?? null,
     quantity_step: q?.step ?? null,
     ...(q ? { quantity_display: q.display, glass_ml: q.glassMl } : { quantity_display: "base", glass_ml: 250 }),
+    // the form always sends it (null clears it); a draft without the field keeps what is stored
+    ...(draft.reminderTime !== undefined ? { reminder_time: draft.reminderTime } : {}),
   };
 }
 

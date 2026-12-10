@@ -42,6 +42,13 @@ describe('presets', () => {
 
 describe('validateHabitDraft', () => {
   const item = (label: string) => ({ label, requiresPhoto: false })
+  it('accepts an optional reminder time as HH:MM (or none)', () => {
+    expect(validateHabitDraft({ ...customDraft(), name: 'Leer', reminderTime: '07:30' }).ok).toBe(true)
+    expect(validateHabitDraft({ ...customDraft(), name: 'Leer', reminderTime: null }).ok).toBe(true)
+    expect(validateHabitDraft({ ...customDraft(), name: 'Leer' }).ok).toBe(true)
+    expect(validateHabitDraft({ ...customDraft(), name: 'Leer', reminderTime: '24:00' })).toEqual({ ok: false, error: 'Elige una hora válida para el recordatorio.' })
+    expect(validateHabitDraft({ ...customDraft(), name: 'Leer', reminderTime: '7:30; drop' }).ok).toBe(false)
+  })
   it('rejects a blank name', () => {
     expect(validateHabitDraft({ ...customDraft(), name: ' ' }).ok).toBe(false)
   })

@@ -74,3 +74,13 @@ describe('nudge', () => {
     expect(notificationView('nudge', {}).title).toBe('Alguien te dio un empujón: aún te falta un hábito hoy')
   })
 })
+
+describe('habit_reminder', () => {
+  it('"Te falta Leer hoy", opens Hoy', () => {
+    const v = notificationView('habit_reminder', { habit_name: 'Leer', habit_id: 'h1' })
+    expect(v.title).toBe('Te falta Leer hoy')
+    expect(v.body).toBe('Márcalo antes de que termine el día.')
+    expect(v.url).toBe('/')
+    expect(notificationView('habit_reminder', {}).title).toBe('Aún te falta un hábito hoy')
+  })
+})

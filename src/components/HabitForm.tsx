@@ -29,6 +29,7 @@ import { Input } from "./ui/Input";
 import { Segmented } from "./ui/Segmented";
 import { Toggle } from "./ui/Toggle";
 import { QuantityFields } from "./logs/QuantityFields";
+import { ReminderTimeField } from "./ReminderTimeField";
 
 const CHIP_LABEL: Partial<Record<PresetKey, string>> = { gym: "Gym" };
 const FREQUENCY = [
@@ -86,7 +87,8 @@ export function HabitForm({
   }
   function pick(key: PresetKey | "other") {
     setChosen(key);
-    setDraft(key === "other" ? customDraft() : presetDraft(key));
+    // a picked reminder time survives switching presets
+    setDraft((d) => ({ ...(key === "other" ? customDraft() : presetDraft(key)), reminderTime: d.reminderTime ?? null }));
     setError(null);
   }
   // a locked quantity habit keeps its type (the database refuses leaving it)
@@ -342,6 +344,8 @@ export function HabitForm({
           />
         ) : null}
       </div>
+
+      <ReminderTimeField value={draft.reminderTime ?? null} onChange={(reminderTime) => patch({ reminderTime })} />
 
       <VisibilityPicker value={draft.visibility} onChange={(visibility) => patch({ visibility })} />
 

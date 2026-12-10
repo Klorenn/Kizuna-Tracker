@@ -30,6 +30,7 @@ export type NotificationType =
   | 'outing_month_nudge'
   | 'checkin_reaction'
   | 'nudge'
+  | 'habit_reminder'
 
 export type NotificationView = { title: string; body: string; url: string }
 
@@ -157,6 +158,14 @@ export function notificationView(type: string, payload: Record<string, unknown>)
         body: 'Marca lo que ya hiciste antes de que termine el día.',
         url: '/',
       }
+    case 'habit_reminder': {
+      const habit = str(payload.habit_name)
+      return {
+        title: habit ? `Te falta ${habit} hoy` : 'Aún te falta un hábito hoy',
+        body: 'Márcalo antes de que termine el día.',
+        url: '/',
+      }
+    }
     case 'streak_risk': {
       const name = str(payload.habit_name)
       const streak = typeof payload.streak === 'number' && Number.isInteger(payload.streak) && payload.streak > 0 ? payload.streak : null

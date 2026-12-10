@@ -51,6 +51,11 @@ export type HabitDraft = {
   logType: LogType
   /** Daily goal of a `quantity` habit; null for every other log type. */
   quantity: QuantityConfig | null
+  /**
+   * Optional own reminder ("HH:MM", owner's local time): "Te falta Leer hoy" at that time instead of the
+   * daily reminder. Null clears it; absent (presets, older callers) leaves the stored value alone.
+   */
+  reminderTime?: string | null
 }
 
 export const MAX_ITEMS = 12
@@ -183,6 +188,9 @@ export function validateHabitDraft(d: HabitDraft): { ok: true } | { ok: false; e
   if (!['private', 'friends', 'public'].includes(d.visibility)) return fail('Elige quién puede ver el hábito.')
   if (d.preset !== null && !(d.preset in PRESETS)) return fail('Hábito predefinido no válido.')
   if (!isHabitColor(d.color)) return fail('Elige un color.')
+  if (d.reminderTime != null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(d.reminderTime)) {
+    return fail('Elige una hora válida para el recordatorio.')
+  }
   if (d.frequency.type === 'weekly') {
     const t = d.frequency.target
     if (!Number.isInteger(t) || t < 1 || t > 7) return fail('Elige entre 1 y 7 veces por semana.')

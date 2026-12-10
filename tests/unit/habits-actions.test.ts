@@ -131,6 +131,20 @@ describe('habit actions', () => {
     expect(calls).toHaveLength(0)
   })
 
+  it('createHabit stores the optional reminder time; a draft without the field leaves the column alone', async () => {
+    await createHabit({ ...presetDraft('read'), reminderTime: '07:30' })
+    expect(calls.find((c) => c.table === 'habits')!.payload).toMatchObject({ reminder_time: '07:30' })
+    calls.length = 0
+    await createHabit(presetDraft('read'))
+    expect(calls.find((c) => c.table === 'habits')!.payload).not.toHaveProperty('reminder_time')
+  })
+
+  it('updateHabit clears the reminder time with null', async () => {
+    reads['habit_items.select'] = { data: [], error: null }
+    await updateHabit('h1', { ...presetDraft('walk'), reminderTime: null })
+    expect(calls.find((c) => c.table === 'habits' && c.op === 'update')!.payload).toMatchObject({ reminder_time: null })
+  })
+
   it('updateHabit sends the color with the rest of the habit', async () => {
     reads['habit_items.select'] = { data: [], error: null }
     await expect(updateHabit('h1', { ...presetDraft('walk'), color: 'cielo' })).resolves.toEqual({ ok: true })

@@ -8,6 +8,10 @@
 --  2. nudges: "Darle un empujón" to a friend with a habit still pending in their local today. One per
 --     sender -> receiver per receiver-local day (primary key). send_nudge() names only a habit the
 --     sender can see (not private); nudge_state() drives the button. Clients only read their own rows.
+--  3. habits.reminder_time (optional): the reminders cron sends "Te falta Leer hoy" at that local time
+--     when the habit is still pending (habit_reminder_candidates(), service_role only), deduped in
+--     notification_log with kind 'habit_reminder:<habit id>'. reminder_candidates() (same signature)
+--     leaves those habits out of the daily reminder. notify_reminder off still means no reminders.
 -- Idempotent: safe to run twice.
 begin;
 
@@ -270,5 +274,121 @@ end;
 $$;
 revoke execute on function public.send_nudge(uuid) from public, anon;
 grant execute on function public.send_nudge(uuid) to authenticated;
+
+-- ============================================================ 3. per-habit reminder time
+alter table public.habits add column if not exists reminder_time time;
+grant insert (reminder_time), update (reminder_time) on public.habits to authenticated;
+
+-- notification_log dedupes a habit reminder per habit and local day: kind 'habit_reminder:<habit id>'
+do $$
+declare
+  cname text;
+begin
+  select c.conname into cname
+  from pg_constraint c
+  where c.conrelid = 'public.notification_log'::regclass
+    and c.contype = 'c'
+    and pg_get_constraintdef(c.oid) ilike '%kind%';
+  if cname is not null then
+    execute format('alter table public.notification_log drop constraint %I', cname);
+  end if;
+end $$;
+alter table public.notification_log
+  add constraint notification_log_kind_check
+  check (
+    kind in ('streak_risk', 'weekly_summary', 'outing_month_nudge')
+    or kind ~ '^habit_reminder:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+  );
+
+-- Live habits with their own reminder time that are still pending in the owner's local today, for
+-- the reminders cron to match against the local time in code. Same gates as the daily reminder:
+-- reminders on (notify_reminder off = no reminders at all), not banned, a push channel.
+create or replace function public.habit_reminder_candidates()
+returns table (user_id uuid, timezone text, habit_id uuid, habit_name text, reminder_time time)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with u as (
+    select p.id, p.timezone, (pg_catalog.now() at time zone p.timezone)::date as today
+    from public.profiles p
+    where p.deleted_at is null
+      and p.notify_reminder
+      and not exists (select 1 from auth.users au where au.id = p.id and au.banned_until > pg_catalog.now())
+      and (
+        exists (select 1 from public.push_subscriptions s where s.user_id = p.id)
+        or exists (select 1 from public.device_push_tokens d where d.user_id = p.id)
+      )
+  )
+  select u.id, u.timezone, h.id, h.name, h.reminder_time
+  from u
+  join public.habits h on h.user_id = u.id
+  where h.archived_at is null
+    and h.reminder_time is not null
+    and not exists (
+      select 1 from public.checkins c
+      where c.habit_id = h.id and c.local_date = u.today and c.rejected_at is null
+    )
+    and (
+      h.frequency_type <> 'weekly'
+      or (
+        select count(*) from public.checkins c
+        where c.habit_id = h.id and c.rejected_at is null
+          and c.local_date between u.today - (extract(isodow from u.today)::int - 1)
+                               and u.today - (extract(isodow from u.today)::int - 1) + 6
+      ) < coalesce(h.target_per_week, 1)
+    )
+  order by h.id;
+$$;
+revoke execute on function public.habit_reminder_candidates() from public, anon, authenticated;
+grant execute on function public.habit_reminder_candidates() to service_role;
+
+-- The daily reminder only counts habits without their own time (same signature as 20261210030000).
+create or replace function public.reminder_candidates()
+returns table (user_id uuid, timezone text, reminder_time time, pending_today boolean)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with u as (
+    select p.id, p.timezone, p.reminder_time, (pg_catalog.now() at time zone p.timezone)::date as today
+    from public.profiles p
+    where p.deleted_at is null
+      and p.notify_reminder
+      -- a banned account (admin panel) gets no reminders while the ban lasts
+      and not exists (select 1 from auth.users au where au.id = p.id and au.banned_until > pg_catalog.now())
+      and (
+        exists (select 1 from public.push_subscriptions s where s.user_id = p.id)
+        or exists (select 1 from public.device_push_tokens d where d.user_id = p.id)
+      )
+  )
+  select u.id, u.timezone, u.reminder_time,
+    exists (
+      select 1 from public.habits h
+      where h.user_id = u.id
+        and h.archived_at is null
+        -- a habit with its own reminder time gets its own push instead
+        and h.reminder_time is null
+        and not exists (
+          select 1 from public.checkins c
+          where c.habit_id = h.id and c.local_date = u.today and c.rejected_at is null
+        )
+        and (
+          h.frequency_type <> 'weekly'
+          or (
+            select count(*) from public.checkins c
+            where c.habit_id = h.id and c.rejected_at is null
+              and c.local_date between u.today - (extract(isodow from u.today)::int - 1)
+                                   and u.today - (extract(isodow from u.today)::int - 1) + 6
+          ) < coalesce(h.target_per_week, 1)
+        )
+    )
+  from u
+  order by u.id;
+$$;
+revoke execute on function public.reminder_candidates() from public, anon, authenticated;
+grant execute on function public.reminder_candidates() to service_role;
 
 commit;

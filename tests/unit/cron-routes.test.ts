@@ -22,6 +22,8 @@ describe.each(routes)('POST /api/cron/$name authentication', ({ name, load }) =>
     vi.doMock('@/lib/reminders', () => ({ dueReminderEntries: () => [], remindersAfterStreakRisk: (d: unknown[]) => d }))
     vi.doMock('@/lib/reminders-repo', () => ({ loadReminderCandidates: async () => [], claimReminders: async () => [] }))
     vi.doMock('@/lib/notification-log-repo', () => ({ loadSentNotifications: async () => [] }))
+    vi.doMock('@/lib/habit-reminders-repo', () => ({ habitReminderDeps: () => ({}) }))
+    vi.doMock('@/lib/habit-reminders', () => ({ runHabitReminders: async () => 0 }))
     vi.doMock('@/lib/scheduled-notifications', () => ({ runScheduledNotifications: async () => ({ streakRisk: 0, weeklySummary: 0 }) }))
     process.env.CRON_SECRET = 'env-secret'
   })
@@ -80,6 +82,8 @@ describe('POST /api/cron/reminders: Expo receipts', () => {
     vi.doMock('@/lib/reminders', () => ({ dueReminderEntries: () => [], remindersAfterStreakRisk: (d: unknown[]) => d }))
     vi.doMock('@/lib/reminders-repo', () => ({ loadReminderCandidates: async () => [], claimReminders: async () => [] }))
     vi.doMock('@/lib/notification-log-repo', () => ({ loadSentNotifications: async () => [] }))
+    vi.doMock('@/lib/habit-reminders-repo', () => ({ habitReminderDeps: () => ({}) }))
+    vi.doMock('@/lib/habit-reminders', () => ({ runHabitReminders: async () => 0 }))
     vi.doMock('@/lib/scheduled-notifications', () => ({ runScheduledNotifications: async () => ({ streakRisk: 0, weeklySummary: 0 }) }))
     process.env.CRON_SECRET = 'env-secret'
   })

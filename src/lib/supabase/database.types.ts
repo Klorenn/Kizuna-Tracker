@@ -1931,6 +1931,7 @@ export type Database = {
           quantity_step: number | null
           quantity_target: number | null
           quantity_unit: string | null
+          reminder_time: string | null
           requires_photo: boolean
           target_per_week: number | null
           user_id: string
@@ -1952,6 +1953,7 @@ export type Database = {
           quantity_step?: number | null
           quantity_target?: number | null
           quantity_unit?: string | null
+          reminder_time?: string | null
           requires_photo?: boolean
           target_per_week?: number | null
           user_id: string
@@ -1973,6 +1975,7 @@ export type Database = {
           quantity_step?: number | null
           quantity_target?: number | null
           quantity_unit?: string | null
+          reminder_time?: string | null
           requires_photo?: boolean
           target_per_week?: number | null
           user_id?: string
@@ -3901,6 +3904,16 @@ export type Database = {
       next_item_start: {
         Args: { c: Database["public"]["Tables"]["challenges"]["Row"] }
         Returns: string
+      }
+      habit_reminder_candidates: {
+        Args: never
+        Returns: {
+          habit_id: string
+          habit_name: string
+          reminder_time: string
+          timezone: string
+          user_id: string
+        }[]
       }
       nudge_state: { Args: { p_receiver: string }; Returns: string }
       notification_targets: {

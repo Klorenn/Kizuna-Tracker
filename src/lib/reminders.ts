@@ -25,12 +25,21 @@ export function dueReminderEntries(users: ReminderCandidate[], now: Date, window
   const out: DueReminder[] = []
   for (const u of users) {
     if (!u.pendingToday) continue
-    const local = new TZDate(now, u.timezone)
-    const elapsed = (((local.getHours() * 60 + local.getMinutes() - minutesOfDay(u.reminderTime)) % 1440) + 1440) % 1440
-    if (elapsed >= windowMinutes) continue
-    out.push({ id: u.id, localDate: format(new TZDate(now.getTime() - elapsed * 60_000, u.timezone), 'yyyy-MM-dd') })
+    const localDate = reminderSlot(u.timezone, u.reminderTime, now, windowMinutes)
+    if (localDate) out.push({ id: u.id, localDate })
   }
   return out
+}
+
+/**
+ * The local date a reminder at `hhmm` (in `timeZone`) belongs to when it fell in the last `windowMinutes`
+ * (modular: 23:55 still fires at 00:05, for the day before); null when it is not due now.
+ */
+export function reminderSlot(timeZone: string, hhmm: string, now: Date, windowMinutes = 15): string | null {
+  const local = new TZDate(now, timeZone)
+  const elapsed = (((local.getHours() * 60 + local.getMinutes() - minutesOfDay(hhmm)) % 1440) + 1440) % 1440
+  if (elapsed >= windowMinutes) return null
+  return format(new TZDate(now.getTime() - elapsed * 60_000, timeZone), 'yyyy-MM-dd')
 }
 
 export function dueReminders(users: ReminderCandidate[], now: Date, windowMinutes = 15): string[] {

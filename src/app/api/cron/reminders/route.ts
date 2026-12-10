@@ -4,6 +4,8 @@ import { notify, pushPendingNotifications } from '@/lib/notify'
 import { checkPushReceipts, supabaseReceiptDeps } from '@/lib/push-receipts'
 import { dueReminderEntries, remindersAfterStreakRisk } from '@/lib/reminders'
 import { claimReminders, loadReminderCandidates } from '@/lib/reminders-repo'
+import { runHabitReminders } from '@/lib/habit-reminders'
+import { habitReminderDeps } from '@/lib/habit-reminders-repo'
 import { loadSentNotifications } from '@/lib/notification-log-repo'
 import { outingNudgeDeps } from '@/lib/outing-nudge-repo'
 import { runOutingMonthNudge } from '@/lib/outing-nudge'
@@ -31,6 +33,14 @@ export async function POST(request: Request) {
     for (let i = 0; i < targets.length; i += 10) {
       await Promise.all(targets.slice(i, i + 10).map((id) => notify(id, 'reminder', {})))
     }
+    // 3b) per-habit reminders at each habit's own local time ("Te falta Leer hoy"); the daily one above
+    //     already skips habits with their own time. Never fails the cron.
+    let habitReminders: number | null = null
+    try {
+      habitReminders = await runHabitReminders(habitReminderDeps(db), now)
+    } catch (e) {
+      console.error('habit reminders failed', e)
+    }
     let monthNudges: number | null = null
     try {
       monthNudges = await runOutingMonthNudge(outingNudgeDeps(db), now)
@@ -50,7 +60,7 @@ export async function POST(request: Request) {
     } catch (e) {
       console.error('client_errors purge failed', e)
     }
-    return NextResponse.json({ swept, reminded: targets.length, ...scheduled, monthNudges, receipts, purgedErrors })
+    return NextResponse.json({ swept, reminded: targets.length, habitReminders, ...scheduled, monthNudges, receipts, purgedErrors })
   } catch (e) {
     console.error('reminders failed', e)
     return NextResponse.json({ error: 'failed' }, { status: 500 })

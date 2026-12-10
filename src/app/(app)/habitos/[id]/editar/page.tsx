@@ -23,7 +23,7 @@ export default async function EditarHabitoPage({ params }: { params: Promise<{ i
   const habit = read(await supabase
     .from("habits")
     .select(
-      "id,name,icon,visibility,requires_photo,frequency_type,target_per_week,preset,color,log_type,quantity_unit,quantity_label,quantity_target,quantity_step,quantity_display,glass_ml",
+      "id,name,icon,visibility,requires_photo,frequency_type,target_per_week,preset,color,log_type,quantity_unit,quantity_label,quantity_target,quantity_step,quantity_display,glass_ml,reminder_time",
     )
     .eq("id", id)
     .eq("user_id", user.id)
@@ -55,6 +55,8 @@ export default async function EditarHabitoPage({ params }: { params: Promise<{ i
     preset: habit.preset as PresetKey | null,
     color: toHabitColor(habit.color),
     quantity: quantityConfigOf(habit),
+    // "HH:MM:SS" from the database, "HH:MM" in the form
+    reminderTime: habit.reminder_time ? habit.reminder_time.slice(0, 5) : null,
   };
 
   return (
