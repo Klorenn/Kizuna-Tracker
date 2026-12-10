@@ -2,16 +2,16 @@ import { ChatCircleText, ClockCounterClockwise, Gift, ListChecks, Prohibit } fro
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { adminDeleteHabit, revokePlusGrant, grantPlus, suspendUser, unsuspendUser } from "@/app/(admin)/admin/usuarios/actions";
+import { ConfirmSubmit } from "@/components/admin/ConfirmSubmit";
 import { ActionTimeline } from "@/components/admin/summary";
 import { AdminShell, Alert, Badge, Empty, Panel, UserAvatar, When } from "@/components/admin/ui";
-import { Checkbox } from "@/components/ui/Checkbox";
 import { Input } from "@/components/ui/Input";
 import { adminMessage, canSuspend } from "@/lib/admin/actions";
 import { formatUtc } from "@/lib/admin/format";
 import { fetchAvatarSrcs } from "@/lib/admin/avatars";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { ACCOUNT_STATE_LABEL, accountState, detailOutcome, isUuid } from "@/lib/admin/users";
-import { accountStateTone, entitlementTone, feedbackStatusTone, formatDay, planLabel } from "@/lib/admin/view";
+import { accountStateTone, entitlementTone, feedbackStatusTone, formatDay, giftEnd, planLabel } from "@/lib/admin/view";
 import { ENTITLEMENT_STATUS_LABEL, type EntitlementStatus } from "@/lib/admin/subscriptions";
 import { FEEDBACK_KIND_LABEL, FEEDBACK_STATUS_LABEL, type FeedbackKind, type FeedbackStatus } from "@/lib/feedback/feedback";
 import { habitKindLabel } from "@/lib/challenge-accept";
@@ -166,13 +166,15 @@ export default async function UsuarioPage({
                     <p className="mt-1 text-small text-muted">
                       {habitKindLabel(h.log_type)} · <span className="font-mono">{h.checkins?.[0]?.count ?? 0}</span> check-ins
                     </p>
-                    <form action={adminDeleteHabit} className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <form action={adminDeleteHabit} className="mt-2">
                       <input type="hidden" name="userId" value={id} />
                       <input type="hidden" name="habitId" value={h.id} />
-                      <Checkbox required name="confirm" label="Confirmo" className="sm:w-auto" />
-                      <button type="submit" className={btnDanger}>
-                        Eliminar hábito
-                      </button>
+                      <ConfirmSubmit
+                        trigger="Eliminar hábito"
+                        question={`¿Eliminar «${h.name}» para siempre?`}
+                        detail="Se borran sus check-ins y fotos."
+                        confirmLabel="Sí, eliminar"
+                      />
                     </form>
                   </li>
                 ))}
@@ -205,7 +207,11 @@ export default async function UsuarioPage({
                     value: (
                       <span className="inline-flex flex-wrap items-center justify-end gap-2 sm:justify-start">
                         <Badge tone={access.hasPlus ? "accent" : "neutral"}>{access.hasPlus ? "Sí" : "No"}</Badge>
-                        {access.giftedUntil ? <span className="text-small text-muted">Plus hasta {formatUtc(access.giftedUntil)}</span> : null}
+                        {access.giftedUntil ? (
+                          <span className="text-small text-muted" title={formatUtc(access.giftedUntil)}>
+                            Regalo {giftEnd(access.giftedUntil)}
+                          </span>
+                        ) : null}
                       </span>
                     ),
                   },
@@ -226,23 +232,24 @@ export default async function UsuarioPage({
                       <li key={g.id} className="rounded-md border border-line p-3">
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge tone="accent">Activo</Badge>
-                          <span className="text-small text-ink">hasta {formatUtc(g.expires_at)}</span>
+                          <span className="text-small text-ink" title={formatUtc(g.expires_at)}>
+                            {giftEnd(g.expires_at)}
+                          </span>
                         </div>
                         <p className="mt-1.5 break-words text-body text-ink">{g.reason}</p>
-                        <form action={revokePlusGrant} className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                        <form action={revokePlusGrant} className="mt-2">
                           <input type="hidden" name="userId" value={id} />
                           <input type="hidden" name="grantId" value={g.id} />
-                          <Checkbox required label="Confirmo" className="sm:w-auto" />
-                          <button type="submit" className={btnSecondary}>
-                            Revocar
-                          </button>
+                          <ConfirmSubmit trigger="Revocar" triggerTone="secondary" question={`¿Quitarle Plus a ${handle}?`} confirmLabel="Sí, revocar" />
                         </form>
                       </li>
                     ))}
                     {pastGrants.map((g) => (
                       <li key={g.id} className="flex flex-wrap items-center gap-2 rounded-md bg-field px-3 py-2.5">
                         <Badge tone="neutral">{g.revoked_at ? "Revocado" : "Vencido"}</Badge>
-                        <span className="text-small text-muted">{formatUtc(g.revoked_at ?? g.expires_at)}</span>
+                        <span className="text-small text-muted" title={formatUtc(g.revoked_at ?? g.expires_at)}>
+                          {formatDay(g.revoked_at ?? g.expires_at)}
+                        </span>
                         <span className="min-w-0 basis-full break-words text-small text-ink sm:basis-auto">{g.reason}</span>
                       </li>
                     ))}
@@ -330,10 +337,12 @@ export default async function UsuarioPage({
               <p className="text-small text-ink">Bloquea el acceso y cierra sus sesiones. Puedes reactivarla después.</p>
               <input type="hidden" name="userId" value={id} />
               <Input id="suspend-reason" label="Motivo" type="text" name="reason" maxLength={200} required />
-              <Checkbox required label="Confirmo" />
-              <button type="submit" className={btnDanger}>
-                Suspender
-              </button>
+              <ConfirmSubmit
+                trigger="Suspender"
+                question={`¿Suspender a ${handle}?`}
+                detail="Se cierran sus sesiones y no podrá entrar hasta que la reactives."
+                confirmLabel="Sí, suspender"
+              />
             </form>
           ) : null}
         </section>

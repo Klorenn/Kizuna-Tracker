@@ -5,7 +5,9 @@ import {
   entitlementTone,
   feedbackStatusTone,
   formatDay,
+  giftEnd,
   initialOf,
+  isActiveGift,
   percentOf,
   planLabel,
   relativeTime,
@@ -131,4 +133,15 @@ describe("greetingFor", () => {
 
 describe("longDay", () => {
   it("writes weekday, day and month in Spanish (UTC)", () => expect(longDay(Date.UTC(2026, 11, 9, 12))).toBe("miércoles 9 de diciembre"));
+});
+
+describe("gift helpers", () => {
+  it("shows a friendly end date", () => expect(giftEnd("2027-03-09T20:00:00.000Z")).toBe("hasta el 9 mar 2027"));
+  it("says Sin vencimiento for a forever gift", () => expect(giftEnd(null)).toBe("Sin vencimiento"));
+  it("treats unrevoked forever and future gifts as active", () => {
+    expect(isActiveGift({ expires_at: null, revoked_at: null }, NOW)).toBe(true);
+    expect(isActiveGift({ expires_at: "2027-01-01T00:00:00.000Z", revoked_at: null }, NOW)).toBe(true);
+    expect(isActiveGift({ expires_at: "2026-12-01T00:00:00.000Z", revoked_at: null }, NOW)).toBe(false);
+    expect(isActiveGift({ expires_at: null, revoked_at: "2026-12-01T00:00:00.000Z" }, NOW)).toBe(false);
+  });
 });

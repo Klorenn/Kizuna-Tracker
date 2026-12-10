@@ -22,6 +22,17 @@ export function formatDay(v: string | null | undefined): string {
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
 
+/** End of an owner gift: "hasta el 9 mar 2027" (UTC day), or "Sin vencimiento" when it never expires (null). */
+export function giftEnd(expiresAt: string | null): string {
+  return expiresAt === null ? "Sin vencimiento" : `hasta el ${formatDay(expiresAt)}`;
+}
+
+/** Unrevoked and either never-expiring (null) or still in the future. */
+export function isActiveGift(g: { expires_at: string | null; revoked_at: string | null }, now = Date.now()): boolean {
+  if (g.revoked_at) return false;
+  return g.expires_at === null || Date.parse(g.expires_at) > now;
+}
+
 /** "ahora", "hace 5 min", "hace 3 h", "ayer", "hace 4 días", then the plain date. */
 export function relativeTime(v: string | null | undefined, now = Date.now()): string {
   const d = parse(v);
