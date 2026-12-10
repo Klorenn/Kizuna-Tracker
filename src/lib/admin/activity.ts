@@ -124,6 +124,8 @@ export type AdminChallenge = {
   startsOn: string | null;
   endsOn: string | null;
   createdAt: string;
+  /** "Multa" for money or nothing, "Si no cumples" for a free-text stake (like the app's ChallengeCard). */
+  stakeLabel: string;
   stake: string;
   /** Unpaid debts in this reto: what the user owes / is owed. */
   owes: number;
@@ -186,7 +188,7 @@ export function mapChallenges(
       startsOn: r.starts_on,
       endsOn: endsOn(r.starts_on, r.weeks),
       createdAt: r.created_at,
-      stake: r.fine_amount > 0 ? `multa ${formatCLP(r.fine_amount)}` : r.stake_note?.trim() || "sin multa",
+      ...stakeOf(r.fine_amount, r.stake_note),
       owes: sum((d) => d.debtor_id === userId),
       owed: sum((d) => d.creditor_id === userId),
     };
@@ -250,4 +252,10 @@ export function mapMemberships(
       habitName: r.habit_id ? (habitNames.get(r.habit_id) ?? GONE_HABIT) : null,
     };
   });
+}
+
+function stakeOf(fine: number, note: string | null): { stakeLabel: string; stake: string } {
+  if (fine > 0) return { stakeLabel: "Multa", stake: formatCLP(fine) };
+  const text = note?.trim();
+  return text ? { stakeLabel: "Si no cumples", stake: text } : { stakeLabel: "Multa", stake: "ninguna" };
 }

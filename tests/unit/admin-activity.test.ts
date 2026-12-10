@@ -123,7 +123,8 @@ describe('challenges', () => {
         startsOn: '2026-11-02',
         endsOn: '2026-11-29',
         createdAt: '2026-11-01T00:00:00Z',
-        stake: 'multa $5.000',
+        stakeLabel: 'Multa',
+        stake: '$5.000',
         owes: 5000,
         owed: 2000,
       },
@@ -141,6 +142,7 @@ describe('challenges', () => {
       tone: 'neutral',
       startsOn: null,
       endsOn: null,
+      stakeLabel: 'Si no cumples',
       stake: 'una cena',
       owes: 0,
       owed: 0,
@@ -155,8 +157,15 @@ describe('challenges', () => {
     expect(label('raro')).toBe('raro')
   })
 
-  it('says sin multa when there is no fine or note', () => {
-    expect(mapChallenges([{ ...row, fine_amount: 0 }], ME, names, [])[0].stake).toBe('sin multa')
+  it('says Multa: ninguna when there is no fine or note (no repeated word)', () => {
+    expect(mapChallenges([{ ...row, fine_amount: 0 }], ME, names, [])[0]).toMatchObject({ stakeLabel: 'Multa', stake: 'ninguna' })
+  })
+
+  it('never repeats the label word in the value', () => {
+    for (const r of [row, { ...row, fine_amount: 0 }, { ...row, fine_amount: 0, stake_note: 'una cena' }]) {
+      const c = mapChallenges([r], ME, names, [])[0]
+      expect(c.stake.toLowerCase()).not.toContain(c.stakeLabel.toLowerCase())
+    }
   })
 })
 

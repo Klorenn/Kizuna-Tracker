@@ -167,7 +167,7 @@ export function ChallengesPanel({
                     </dd>
                   </div>
                   <div className="flex gap-1.5">
-                    <dt className="text-muted">Multa:</dt>
+                    <dt className="text-muted">{c.stakeLabel}:</dt>
                     <dd className="min-w-0 break-words text-ink">{c.stake}</dd>
                   </div>
                   {c.owes > 0 || c.owed > 0 ? (

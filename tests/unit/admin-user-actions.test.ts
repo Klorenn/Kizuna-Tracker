@@ -56,8 +56,8 @@ function form(o: Record<string, string>) {
   return fd
 }
 const grantForm = () => form({ userId: ID, months: '3', reason: 'beta' })
-const revokeForm = () => form({ userId: ID, grantId: GRANT })
-const suspendForm = (userId = ID) => form({ userId, reason: 'abuso' })
+const revokeForm = () => form({ userId: ID, grantId: GRANT, confirm: 'on' })
+const suspendForm = (userId = ID) => form({ userId, reason: 'abuso', confirm: 'on' })
 const unsuspendForm = () => form({ userId: ID })
 const to = (q: string) => `NEXT_REDIRECT:/admin/usuarios/${ID}?${q}`
 
@@ -145,8 +145,17 @@ describe('grantPlus', () => {
 })
 
 describe('revokePlusGrant', () => {
+  it.each([['missing', null], ['not on', 'yes']])('confirm %s -> invalid, nothing read or written', async (_n, value) => {
+    const fd = revokeForm()
+    if (value === null) fd.delete('confirm')
+    else fd.set('confirm', value)
+    await expect(revokePlusGrant(fd)).rejects.toThrow(to('error=invalid'))
+    expect(m.grant).not.toHaveBeenCalled()
+    expect(m.rpc).not.toHaveBeenCalled()
+    expect(m.insert).not.toHaveBeenCalled()
+  })
   it('canonicalizes uppercase ids', async () => {
-    const fd = form({ userId: ID.toUpperCase(), grantId: GRANT.toUpperCase() })
+    const fd = form({ userId: ID.toUpperCase(), grantId: GRANT.toUpperCase(), confirm: 'on' })
     await expect(revokePlusGrant(fd)).rejects.toThrow(to('ok=revoked'))
     expect(m.rpc).toHaveBeenCalledWith('revoke_plus_grant', { p_id: GRANT })
   })
@@ -173,6 +182,16 @@ describe('revokePlusGrant', () => {
 })
 
 describe('suspendUser', () => {
+  it.each([['missing', null], ['not on', 'yes']])('confirm %s -> invalid, no ban, no audit', async (_n, value) => {
+    const fd = suspendForm()
+    if (value === null) fd.delete('confirm')
+    else fd.set('confirm', value)
+    await expect(suspendUser(fd)).rejects.toThrow(to('error=invalid'))
+    expect(m.profile).not.toHaveBeenCalled()
+    expect(m.updateUserById).not.toHaveBeenCalled()
+    expect(m.rpc).not.toHaveBeenCalled()
+    expect(m.insert).not.toHaveBeenCalled()
+  })
   it('blocks self', async () => {
     await expect(suspendUser(suspendForm(ADMIN))).rejects.toThrow(`NEXT_REDIRECT:/admin/usuarios/${ADMIN}?error=self`)
     expect(m.updateUserById).not.toHaveBeenCalled()
@@ -223,6 +242,9 @@ describe('suspendUser', () => {
 })
 
 describe('unsuspendUser', () => {
+  it('does not need a confirm field', async () => {
+    await expect(unsuspendUser(form({ userId: ID }))).rejects.toThrow(to('ok=unsuspended'))
+  })
   it('blocks deleted without a GoTrue call', async () => {
     m.profile.mockResolvedValue({ data: { username: 'pau', deleted_at: 'x' }, error: null })
     await expect(unsuspendUser(unsuspendForm())).rejects.toThrow(to('error=deleted'))

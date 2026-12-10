@@ -60,7 +60,7 @@ export async function revokePlusGrant(fd: FormData): Promise<never> {
   const userId = parseId(fd, 'userId')
   const grantId = parseId(fd, 'grantId')
   if (!userId) bad()
-  if (!grantId) done(userId, 'invalid', false)
+  if (!grantId || fd.get('confirm') !== 'on') done(userId, 'invalid', false)
 
   const admin = createAdminClient()
   const { data: grant, error } = await admin
@@ -87,6 +87,8 @@ export async function suspendUser(fd: FormData): Promise<never> {
     if (id) done(id, 'invalid', false)
     bad()
   }
+  // Destructive: the two-step ConfirmSubmit sends confirm=on; a bare POST without it does nothing.
+  if (fd.get('confirm') !== 'on') done(p.userId, 'invalid', false)
   const guard = canSuspend(adminId, p.userId, process.env.ADMIN_USER_IDS)
   if (guard) done(p.userId, guard, false)
 
