@@ -29,6 +29,7 @@ export type NotificationType =
   | 'outing_cancelled'
   | 'outing_month_nudge'
   | 'checkin_reaction'
+  | 'nudge'
 
 export type NotificationView = { title: string; body: string; url: string }
 
@@ -295,6 +296,15 @@ export function notificationView(type: string, payload: Record<string, unknown>)
         title: `${name ?? 'Alguien'} reaccionó${emoji ? ` ${emoji}` : ''} a tu ${habit ?? 'hábito'}`,
         body: username ? `@${username}` : 'Mira tu actividad en Amigos.',
         url: '/amigos',
+      }
+    }
+    case 'nudge': {
+      const name = str(payload.from_name)
+      const habit = str(payload.habit_name)
+      return {
+        title: `${name ?? 'Alguien'} te dio un empujón: aún te falta ${habit ?? 'un hábito'} hoy`,
+        body: 'Márcalo cuando lo hagas.',
+        url: '/',
       }
     }
     case 'outing_month_nudge':

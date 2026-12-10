@@ -64,3 +64,13 @@ describe('checkin_reaction', () => {
     expect(notificationView('checkin_reaction', {}).title).toBe('Alguien reaccionó a tu hábito')
   })
 })
+
+describe('nudge', () => {
+  it('"X te dio un empujón: aún te falta Gimnasio hoy", opens Hoy', () => {
+    const v = notificationView('nudge', { from_name: 'Ana', habit_name: 'Gimnasio' })
+    expect(v.title).toBe('Ana te dio un empujón: aún te falta Gimnasio hoy')
+    expect(v.body).toBe('Márcalo cuando lo hagas.')
+    expect(v.url).toBe('/')
+    expect(notificationView('nudge', {}).title).toBe('Alguien te dio un empujón: aún te falta un hábito hoy')
+  })
+})

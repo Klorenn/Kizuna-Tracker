@@ -9,11 +9,13 @@ import { Avatar } from "@/components/ui/Avatar";
 import type { FriendKind } from "@/domain/friend-kind";
 import { firstName } from "@/lib/challenge-view";
 import type { FriendProfileData } from "@/lib/friend-profile-data";
+import type { NudgeState } from "@/lib/nudge";
 import { balanceCopy } from "@/lib/friend-view";
 import { streakText, type activityGrid } from "@/lib/profile-view";
 import { ActivityDays } from "./ActivityItem";
 import { FriendHabitList } from "./FriendHabitList";
 import { FriendOverflow } from "./FriendOverflow";
+import { NudgeButton } from "./NudgeButton";
 import { RetarAction } from "./RetarAction";
 import { SectionRetry } from "./SectionRetry";
 
@@ -45,6 +47,7 @@ export function FriendProfileView({
   today,
   kind,
   ownActivity,
+  nudge = "none",
 }: {
   friend: { id: string; username: string; name: string; avatar: string | null; avatarPreset?: number | null };
   data: FriendProfileData;
@@ -53,6 +56,8 @@ export function FriendProfileView({
   kind: FriendKind | null;
   /** The viewer's own 12-week map. Null when that read failed. */
   ownActivity: ReturnType<typeof activityGrid> | null;
+  /** "Darle un empujón": shown while they still have a habit you can see pending today. */
+  nudge?: NudgeState;
 }) {
   const first = firstName(friend.name, friend.name);
   const balance = balanceCopy(data.record.balance, first);
@@ -90,6 +95,7 @@ export function FriendProfileView({
           <RetarAction friendId={friend.id} openChallenge={challengesFailed || !open[0] ? null : { id: open[0].id, canAdd: open[0].canAdd }} />
           <FriendOverflow userId={friend.id} firstName={first} />
         </div>
+        <NudgeButton friendId={friend.id} firstName={first} initial={nudge} />
       </header>
 
       <section aria-label={`Progreso de ${first}`}>

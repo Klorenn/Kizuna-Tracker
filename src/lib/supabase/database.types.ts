@@ -2109,6 +2109,30 @@ export type Database = {
           },
         ]
       }
+      nudges: {
+        Row: {
+          created_at: string
+          habit_id: string | null
+          local_date: string
+          receiver_id: string
+          sender_id: string
+        }
+        Insert: {
+          created_at?: string
+          habit_id?: string | null
+          local_date: string
+          receiver_id: string
+          sender_id: string
+        }
+        Update: {
+          created_at?: string
+          habit_id?: string | null
+          local_date?: string
+          receiver_id?: string
+          sender_id?: string
+        }
+        Relationships: []
+      }
       notification_log: {
         Row: {
           created_at: string
@@ -3878,6 +3902,7 @@ export type Database = {
         Args: { c: Database["public"]["Tables"]["challenges"]["Row"] }
         Returns: string
       }
+      nudge_state: { Args: { p_receiver: string }; Returns: string }
       notification_targets: {
         Args: { p_kind: string }
         Returns: {
@@ -3969,6 +3994,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      send_nudge: { Args: { p_receiver: string }; Returns: string }
       remove_friend: { Args: { p_other: string }; Returns: boolean }
       remove_group_member: {
         Args: { p_group_id: string; p_user_id: string }

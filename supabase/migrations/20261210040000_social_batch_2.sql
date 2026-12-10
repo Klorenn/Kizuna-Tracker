@@ -5,6 +5,9 @@
 --     checkin_reaction notification at most once per reactor and check-in (partial unique index on
 --     notifications), never for your own check-in. profiles.notify_social (default true) is the
 --     opt-out of social pushes: with it off the row is stored already pushed (in-app only).
+--  2. nudges: "Darle un empujón" to a friend with a habit still pending in their local today. One per
+--     sender -> receiver per receiver-local day (primary key). send_nudge() names only a habit the
+--     sender can see (not private); nudge_state() drives the button. Clients only read their own rows.
 -- Idempotent: safe to run twice.
 begin;
 
@@ -128,5 +131,144 @@ as $$
 $$;
 revoke execute on function public.checkin_reactions_for(uuid[]) from public, anon;
 grant execute on function public.checkin_reactions_for(uuid[]) to authenticated;
+
+-- ============================================================ 2. nudges
+create table if not exists public.nudges (
+  sender_id uuid not null references public.profiles (id) on delete cascade,
+  receiver_id uuid not null references public.profiles (id) on delete cascade,
+  -- the receiver's local day: one nudge per sender and receiver per day, server-enforced
+  local_date date not null,
+  habit_id uuid references public.habits (id) on delete set null,
+  created_at timestamptz not null default now(),
+  primary key (sender_id, receiver_id, local_date),
+  check (sender_id <> receiver_id)
+);
+create index if not exists nudges_receiver_idx on public.nudges (receiver_id, local_date);
+create index if not exists nudges_habit_idx on public.nudges (habit_id);
+alter table public.nudges enable row level security;
+revoke all on public.nudges from public, anon, authenticated;
+-- written only by send_nudge(): reading is for the two people involved
+grant select on public.nudges to authenticated;
+grant select, insert, update, delete on public.nudges to service_role;
+drop policy if exists nudges_select_party on public.nudges;
+create policy nudges_select_party on public.nudges
+  for select to authenticated
+  using ((select auth.uid()) in (sender_id, receiver_id));
+drop trigger if exists nudges_forbid_deleted_actor on public.nudges;
+create trigger nudges_forbid_deleted_actor before insert or update or delete on public.nudges
+  for each statement execute function public.forbid_deleted_actor();
+
+-- The first habit of `p_receiver` still pending on `p_day` that a friend can see (not private, not
+-- archived; a weekly habit only while its week target is not met). Internal: no client grant.
+create or replace function public.nudge_pending_habit(p_receiver uuid, p_day date)
+returns table (id uuid, name text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select h.id, h.name
+  from public.habits h
+  where h.user_id = p_receiver
+    and h.archived_at is null
+    and h.visibility <> 'private'
+    and not exists (
+      select 1 from public.checkins c
+      where c.habit_id = h.id and c.local_date = p_day and c.rejected_at is null
+    )
+    and (
+      h.frequency_type <> 'weekly'
+      or (
+        select count(*) from public.checkins c
+        where c.habit_id = h.id and c.rejected_at is null
+          and c.local_date between p_day - (extract(isodow from p_day)::int - 1)
+                               and p_day - (extract(isodow from p_day)::int - 1) + 6
+      ) < coalesce(h.target_per_week, 1)
+    )
+  order by h.created_at, h.id
+  limit 1;
+$$;
+revoke execute on function public.nudge_pending_habit(uuid, date) from public, anon, authenticated;
+
+-- 'sent' (already nudged today), 'available' (a visible habit is pending today) or 'none'.
+create or replace function public.nudge_state(p_receiver uuid)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := (select auth.uid());
+  v_day date;
+begin
+  if v_uid is null or p_receiver is null or p_receiver = v_uid or not public.is_friend(v_uid, p_receiver) then
+    return 'none';
+  end if;
+  select (pg_catalog.now() at time zone p.timezone)::date into v_day
+  from public.profiles p where p.id = p_receiver and p.deleted_at is null;
+  if v_day is null then
+    return 'none';
+  end if;
+  if exists (select 1 from public.nudges n where n.sender_id = v_uid and n.receiver_id = p_receiver and n.local_date = v_day) then
+    return 'sent';
+  end if;
+  if exists (select 1 from public.nudge_pending_habit(p_receiver, v_day)) then
+    return 'available';
+  end if;
+  return 'none';
+end;
+$$;
+revoke execute on function public.nudge_state(uuid) from public, anon;
+grant execute on function public.nudge_state(uuid) to authenticated;
+
+-- Nudges a friend about a habit still pending in their local today; returns that habit's name. Stores
+-- the receiver's nudge notification (already pushed when they turned social pushes off).
+create or replace function public.send_nudge(p_receiver uuid)
+returns text
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := (select auth.uid());
+  v_receiver public.profiles%rowtype;
+  v_day date;
+  v_habit_id uuid;
+  v_habit text;
+begin
+  if v_uid is null then
+    raise exception 'not_authenticated' using errcode = '42501';
+  end if;
+  if p_receiver is null or p_receiver = v_uid or not public.is_friend(v_uid, p_receiver) then
+    raise exception 'not_friends';
+  end if;
+  select p.* into v_receiver from public.profiles p where p.id = p_receiver and p.deleted_at is null;
+  if not found then
+    raise exception 'not_friends';
+  end if;
+  v_day := (pg_catalog.now() at time zone v_receiver.timezone)::date;
+  select x.id, x.name into v_habit_id, v_habit from public.nudge_pending_habit(p_receiver, v_day) x;
+  if v_habit_id is null then
+    raise exception 'nothing_pending';
+  end if;
+  insert into public.nudges (sender_id, receiver_id, local_date, habit_id)
+  values (v_uid, p_receiver, v_day, v_habit_id)
+  on conflict do nothing;
+  if not found then
+    raise exception 'already_nudged';
+  end if;
+  insert into public.notifications (user_id, type, payload, pushed_at)
+  select p_receiver, 'nudge',
+    pg_catalog.jsonb_build_object('from_id', me.id, 'from_username', me.username::text, 'from_name', me.display_name, 'habit_name', v_habit),
+    case when v_receiver.notify_social then null else pg_catalog.now() end
+  from public.profiles me
+  where me.id = v_uid;
+  return v_habit;
+end;
+$$;
+revoke execute on function public.send_nudge(uuid) from public, anon;
+grant execute on function public.send_nudge(uuid) to authenticated;
 
 commit;

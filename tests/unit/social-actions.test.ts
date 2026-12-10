@@ -25,7 +25,7 @@ const pushUnsent = vi.fn(async (...args: unknown[]) => void args)
 vi.mock('@/lib/notify', () => ({ notify: vi.fn(), pushUnsent: (...a: unknown[]) => pushUnsent(...a) }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
-const { reactToCheckin } = await import('@/app/(app)/amigos/social-actions')
+const { nudgeFriend, reactToCheckin } = await import('@/app/(app)/amigos/social-actions')
 
 beforeEach(() => {
   rpc.mockReset()
@@ -71,6 +71,31 @@ describe('reactToCheckin', () => {
   it('needs a session', async () => {
     signedIn = false
     expect((await reactToCheckin(CHECKIN, '🔥')).ok).toBe(false)
+    expect(rpc).not.toHaveBeenCalled()
+  })
+})
+
+describe('nudgeFriend', () => {
+  it('sends through the RPC and pushes the friend right away (deferred)', async () => {
+    rpc.mockResolvedValue({ data: 'Gimnasio', error: null })
+    expect(await nudgeFriend(OWNER)).toEqual({ ok: true })
+    expect(rpc).toHaveBeenCalledWith('send_nudge', { p_receiver: OWNER })
+    expect(pushUnsent).toHaveBeenCalledWith(OWNER, 'nudge', { defer: true })
+  })
+
+  it('already nudged today: says so, and the button can switch to its sent state', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'already_nudged' } })
+    expect(await nudgeFriend(OWNER)).toEqual({ ok: false, error: 'Ya le diste un empujón hoy', state: 'sent' })
+    expect(pushUnsent).not.toHaveBeenCalled()
+  })
+
+  it('nothing pending any more', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'nothing_pending' } })
+    expect(await nudgeFriend(OWNER)).toEqual({ ok: false, error: 'Ya no le queda nada pendiente hoy.', state: 'none' })
+  })
+
+  it('a bad id never reaches the database', async () => {
+    expect((await nudgeFriend('x')).ok).toBe(false)
     expect(rpc).not.toHaveBeenCalled()
   })
 })

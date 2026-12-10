@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { BottomNav } from "@/components/BottomNav";
 import { AddFriendButton } from "@/components/FriendActions";
 import { FriendProfileView } from "@/components/friends/FriendProfileView";
+import { nudgeStateOf } from "@/lib/nudge";
 import { RequestButtons } from "@/components/friends/RequestButtons";
 import { HabitIcon } from "@/components/habit-icon";
 import { ShareProfileButton } from "@/components/ShareProfileButton";
@@ -100,10 +101,12 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
       friendshipId = f?.id ?? null;
       if (state === "friend") {
         const today = localDate(new Date(), timezone);
-        const [data, label, own] = await Promise.all([
+        const [data, label, own, nudge] = await Promise.all([
           loadFriendProfile(supabase, viewer.id, target.id, today, timezone),
           supabase.from("friend_labels").select("kind").eq("user_id", viewer.id).eq("friend_id", target.id).maybeSingle(),
           loadOwnActivity(supabase, viewer.id, today),
+          // "Darle un empujón": decoration, a failed read hides the button
+          supabase.rpc("nudge_state", { p_receiver: target.id }),
         ]);
         return (
           <InAppShell>
@@ -119,6 +122,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
               today={today}
               kind={label.error ? null : friendKindFromStored(label.data?.kind)}
               ownActivity={own.ok ? own.grid : null}
+              nudge={nudgeStateOf(nudge.error ? null : nudge.data)}
             />
           </InAppShell>
         );
