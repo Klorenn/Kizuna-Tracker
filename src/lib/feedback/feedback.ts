@@ -13,6 +13,8 @@ export const FEEDBACK_STATUS_LABEL: Record<FeedbackStatus, string> = {
   descartado: 'Descartado',
 }
 
+export type ReportTab = 'pendientes' | 'solucionados'
+
 const FEEDBACK_KINDS = Object.keys(FEEDBACK_KIND_LABEL) as FeedbackKind[]
 const FEEDBACK_STATUSES = Object.keys(FEEDBACK_STATUS_LABEL) as FeedbackStatus[]
 
@@ -54,10 +56,12 @@ function firstValue(v: string | string[] | undefined): string | undefined {
 export function parseReportFilters(sp: Record<string, string | string[] | undefined>): {
   kind: FeedbackKind | null
   status: FeedbackStatus | null
+  tab: ReportTab
 } {
   const kind = firstValue(sp.kind)
   const status = firstValue(sp.status)
   return {
+    tab: firstValue(sp.tab) === 'solucionados' ? 'solucionados' : 'pendientes',
     kind: FEEDBACK_KINDS.includes(kind as FeedbackKind) ? (kind as FeedbackKind) : null,
     status: isFeedbackStatus(status) ? status : null,
   }

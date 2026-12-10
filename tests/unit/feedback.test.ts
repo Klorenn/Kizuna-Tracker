@@ -51,15 +51,15 @@ describe('feedbackErrorMessage', () => {
 
 describe('parseReportFilters', () => {
   it('descarta valores inválidos y conserva los válidos', () => {
-    expect(parseReportFilters({ kind: 'idea', status: 'x' })).toEqual({ kind: 'idea', status: null })
+    expect(parseReportFilters({ kind: 'idea', status: 'x' })).toEqual({ kind: 'idea', status: null, tab: 'pendientes' })
   })
 
   it('toma el primer valor cuando llega un arreglo', () => {
-    expect(parseReportFilters({ kind: ['bug', 'idea'], status: ['hecho'] })).toEqual({ kind: 'bug', status: 'hecho' })
+    expect(parseReportFilters({ kind: ['bug', 'idea'], status: ['hecho'] })).toEqual({ kind: 'bug', status: 'hecho', tab: 'pendientes' })
   })
 
   it('devuelve nulls cuando no hay filtros', () => {
-    expect(parseReportFilters({})).toEqual({ kind: null, status: null })
+    expect(parseReportFilters({})).toEqual({ kind: null, status: null, tab: 'pendientes' })
   })
 })
 

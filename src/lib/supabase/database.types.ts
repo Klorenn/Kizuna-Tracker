@@ -966,6 +966,8 @@ export type Database = {
           id: string
           kind: string
           release: string | null
+          resolved_at: string | null
+          resolved_by: string | null
           status: string
           updated_at: string
           user_id: string
@@ -977,6 +979,8 @@ export type Database = {
           id?: string
           kind: string
           release?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
           status?: string
           updated_at?: string
           user_id: string
@@ -988,6 +992,8 @@ export type Database = {
           id?: string
           kind?: string
           release?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
           status?: string
           updated_at?: string
           user_id?: string
