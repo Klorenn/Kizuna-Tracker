@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, BackHandler, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useIAP, type Purchase } from "expo-iap";
 import * as FileSystem from "expo-file-system/legacy";
@@ -10,6 +10,7 @@ import { supabase } from "../../src/lib/supabase";
 import { env } from "../../src/lib/env";
 import { useTheme } from "../../src/theme/ThemeProvider";
 import { hasPlusAccess } from "../../../src/lib/subscription-access";
+import { leavePremium } from "../../src/lib/premium-back";
 import { offerForPlan, PLUS_PRODUCT_ID, priceCopy, type PlusPlan } from "../../src/lib/plus-offer";
 
 type Plan = PlusPlan;
@@ -78,6 +79,15 @@ export default function PremiumScreen() {
     void supabase().from("subscription_entitlements").select("plan,status,expires_at").maybeSingle().then(({ data }) => setEntitlement(data ?? null));
   }, []);
 
+  // the web opened this screen with replace: "‹ Perfil" and Android back reopen the web instead of doing nothing / exiting
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      leavePremium(router);
+      return true;
+    });
+    return () => sub.remove();
+  }, [router]);
+
   const buy = async () => {
     if (!offer?.offerTokenAndroid || !session?.user.id || busy) return;
     setBusy(true);
@@ -135,7 +145,7 @@ export default function PremiumScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ width: "100%", maxWidth: 480, alignSelf: "center", padding: space.lg, gap: space.md }}>
-      <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
+      <Pressable accessibilityRole="button" onPress={() => leavePremium(router)} style={styles.back}>
         <Text style={{ color: colors.accent, fontSize: 16 }}>‹  Perfil</Text>
       </Pressable>
       <View style={{ gap: 8 }}>
