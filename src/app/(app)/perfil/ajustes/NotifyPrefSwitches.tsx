@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarCheck, Fire, Warning } from "@phosphor-icons/react";
+import { BellRinging, CalendarCheck, Fire, Warning } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { setNotifyPref } from "@/app/(app)/perfil/actions";
 import { Toggle } from "@/components/ui/Toggle";
@@ -62,6 +62,19 @@ function PrefRow({
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** Ajustes > Preferencias, next to the reminder time: turns the daily reminder on or off. */
+export function ReminderSwitch({ initial }: { initial: boolean }) {
+  return (
+    <PrefRow
+      kind="reminder"
+      initial={initial}
+      label="Recordatorio diario"
+      hint="Un aviso a tu hora si aún te queda algo pendiente."
+      icon={<BellRinging size={20} weight="light" />}
+    />
   );
 }
 

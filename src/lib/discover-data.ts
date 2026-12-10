@@ -1,4 +1,5 @@
 import { avatarUrl } from "@/lib/avatar";
+import type { NotifyPrefs } from "@/lib/notify-prefs";
 import { createServerClient } from "@/lib/supabase/server";
 
 type Supabase = Awaited<ReturnType<typeof createServerClient>>;
@@ -111,9 +112,13 @@ export async function loadDiscoverable(supabase: Supabase, userId: string): Prom
   return data.discoverable;
 }
 
-/** Ajustes > Notificaciones: the two opt-out switches (null = the read failed). */
-export async function loadNotifyPrefs(supabase: Supabase, userId: string): Promise<{ streakRisk: boolean; weeklySummary: boolean } | null> {
-  const { data, error } = await supabase.from("profiles").select("notify_streak_risk,notify_weekly_summary").eq("id", userId).maybeSingle();
+/** Ajustes: the opt-out switches (null = the read failed). */
+export async function loadNotifyPrefs(supabase: Supabase, userId: string): Promise<NotifyPrefs | null> {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("notify_streak_risk,notify_weekly_summary,notify_reminder")
+    .eq("id", userId)
+    .maybeSingle();
   if (error || !data) return null;
-  return { streakRisk: data.notify_streak_risk, weeklySummary: data.notify_weekly_summary };
+  return { streakRisk: data.notify_streak_risk, weeklySummary: data.notify_weekly_summary, reminder: data.notify_reminder };
 }

@@ -5,7 +5,7 @@ import { deleteAccountWith } from "@/lib/delete-account";
 import { supabaseDeleteDeps } from "@/lib/delete-account-deps";
 import { processAvatar } from "@/lib/avatar";
 import { isUuid } from "@/domain/groups";
-import { parseNotifyPref } from "@/lib/notify-prefs";
+import { notifyPrefColumn, parseNotifyPref } from "@/lib/notify-prefs";
 import { requireUser } from "@/lib/require-user";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerClient } from "@/lib/supabase/server";
@@ -98,7 +98,7 @@ export async function setDiscoverable(value: boolean): Promise<Result> {
   return { ok: true };
 }
 
-/** Ajustes > Notificaciones: opt in or out of the streak-at-risk or weekly-summary push. */
+/** Ajustes: opt in or out of the daily reminder, the streak-at-risk or the weekly-summary push. */
 export async function setNotifyPref(kind: string, value: boolean): Promise<Result> {
   const auth = await requireUser();
   if (!auth.ok) return { ok: false, error: auth.error };
@@ -106,7 +106,7 @@ export async function setNotifyPref(kind: string, value: boolean): Promise<Resul
   if (!pref || typeof value !== "boolean") return { ok: false, error: GENERIC };
   const { data, error } = await auth.supabase
     .from("profiles")
-    .update(pref === "streak_risk" ? { notify_streak_risk: value } : { notify_weekly_summary: value })
+    .update({ [notifyPrefColumn(pref)]: value } as Partial<Record<ReturnType<typeof notifyPrefColumn>, boolean>>)
     .eq("id", auth.userId)
     .select("id");
   if (error || !data || data.length === 0) return { ok: false, error: GENERIC };

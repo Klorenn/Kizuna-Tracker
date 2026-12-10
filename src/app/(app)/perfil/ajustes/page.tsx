@@ -94,6 +94,7 @@ export default async function AjustesPage() {
           color={color}
           hasPlus={plus?.hasPlus ?? false}
           tzLock={tzLock}
+          reminderOn={notifyPrefs?.reminder ?? null}
         />
       </ListSection>
 

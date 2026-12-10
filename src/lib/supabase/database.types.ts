@@ -2448,6 +2448,7 @@ export type Database = {
           height_cm: number | null
           id: string
           last_name: string
+          notify_reminder: boolean
           notify_streak_risk: boolean
           notify_weekly_summary: boolean
           reminder_time: string
@@ -2469,6 +2470,7 @@ export type Database = {
           height_cm?: number | null
           id: string
           last_name: string
+          notify_reminder?: boolean
           notify_streak_risk?: boolean
           notify_weekly_summary?: boolean
           reminder_time?: string
@@ -2490,6 +2492,7 @@ export type Database = {
           height_cm?: number | null
           id?: string
           last_name?: string
+          notify_reminder?: boolean
           notify_streak_risk?: boolean
           notify_weekly_summary?: boolean
           reminder_time?: string

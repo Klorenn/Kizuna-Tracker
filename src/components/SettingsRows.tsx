@@ -4,6 +4,7 @@ import { At, Bell, Camera, Copy, EnvelopeSimple, Globe, Palette, User, Warning }
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { setTimezone, updateSettings } from "@/app/(app)/perfil/actions";
+import { ReminderSwitch } from "@/app/(app)/perfil/ajustes/NotifyPrefSwitches";
 import { removeAvatar, setAvatarPreset } from "@/app/(app)/perfil/avatar-actions";
 import { ColorRow } from "@/components/ColorRow";
 import { AvatarPicker } from "@/components/avatars/AvatarPicker";
@@ -289,10 +290,13 @@ export function PreferenceRows({
   color,
   hasPlus = false,
   tzLock,
+  reminderOn = null,
 }: {
   firstName: string;
   lastName: string;
   reminderTime: string; // HH:MM
+  /** notify_reminder; null when the read failed (the switch is hidden instead of guessing). */
+  reminderOn?: boolean | null;
   timezone: string;
   theme: Theme;
   color: Color;
@@ -314,6 +318,7 @@ export function PreferenceRows({
     <>
       <ThemeRow initial={theme} />
       <ColorRow initial={color} hasPlus={hasPlus} />
+      {reminderOn === null ? null : <ReminderSwitch initial={reminderOn} />}
       <ListRow
         icon={<Bell size={20} weight="light" />}
         label="Hora de recordatorio"
