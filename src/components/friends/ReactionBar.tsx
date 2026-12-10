@@ -1,34 +1,51 @@
 "use client";
 
 import { Warning } from "@phosphor-icons/react";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { reactToCheckin } from "@/app/(app)/amigos/social-actions";
-import { applyReaction, REACTIONS, reactionsLabel, reactorsLine, type ReactionEmoji, type ReactionSummary } from "@/lib/reactions";
+import {
+  applyReaction,
+  REACTIONS,
+  reactionsLabel,
+  reactorsLine,
+  settleReaction,
+  type ReactionEmoji,
+  type ReactionSummary,
+  type ReactionSync,
+} from "@/lib/reactions";
 import { safeAction } from "@/lib/safe-action";
 
 const RETRY = "No pudimos guardar tu reacción. Inténtalo de nuevo.";
 
 /**
  * The four fixed reactions under a friend's check-in. One per viewer: tapping another switches it,
- * tapping yours again removes it. Optimistic: the count moves at once and goes back when the save fails.
+ * tapping yours again removes it. Optimistic: the count moves at once. Only the latest tap's result
+ * counts (quick taps never roll back to a stale state); when it fails the bar goes back to the last
+ * reaction the server confirmed.
  */
 export function ReactionBar({ checkinId, initial }: { checkinId: string; initial: ReactionSummary }) {
   const [summary, setSummary] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [, start] = useTransition();
 
+  const sync = useRef<ReactionSync>({ seq: 0, confirmed: initial.mine });
+
   function pick(emoji: ReactionEmoji) {
-    const before = summary;
     const next = summary.mine === emoji ? null : emoji;
+    const seq = sync.current.seq + 1;
+    sync.current = { ...sync.current, seq };
     setSummary(applyReaction(summary, next));
     setError(null);
     start(async () => {
       const call = await safeAction(() => reactToCheckin(checkinId, next));
       const r = call.ok ? call.value : call;
-      if (!r.ok) {
-        setSummary(before);
-        setError(r.error || RETRY);
+      const settled = settleReaction(sync.current, seq, r);
+      sync.current = settled.sync;
+      if (settled.show !== undefined) {
+        const show = settled.show;
+        setSummary((s) => (s.mine === show ? s : applyReaction(s, show)));
       }
+      if (settled.failed) setError((!r.ok && r.error) || RETRY);
     });
   }
 

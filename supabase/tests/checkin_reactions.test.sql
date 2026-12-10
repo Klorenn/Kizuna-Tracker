@@ -4,7 +4,7 @@ begin;
 truncate public.profiles cascade;
 delete from auth.users where email like '%@example.com';
 create extension if not exists pgtap with schema extensions;
-select plan(33);
+select plan(35);
 
 -- Fixtures:
 --   01 owner   two check-ins: Leer (friends) and Diario (private)
@@ -115,6 +115,28 @@ select is((select count(*)::int from public.notifications where type = 'checkin_
   and user_id = 'c1000000-0000-0000-0000-000000000001'), 1, 'no notification for your own check-in');
 select ok((select pushed_at is not null from public.notifications where type = 'checkin_reaction'
   and user_id = 'c1000000-0000-0000-0000-000000000004'), 'social pushes off: the row is stored but never pushed');
+
+-- a rejected check-in takes no reactions
+insert into public.checkins (id, habit_id, user_id, local_date, rejected_at, rejected_by, reject_reason) values
+  ('c3000000-0000-0000-0000-000000000005', 'c2000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-000000000001',
+   current_date - 1, now(), 'c1000000-0000-0000-0000-000000000002', 'unclear');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"c1000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+select throws_ok($$ select public.react_to_checkin('c3000000-0000-0000-0000-000000000005', '🔥') $$, 'P0001', 'checkin_not_found',
+  'a rejected check-in cannot be reacted to');
+reset role;
+
+-- a banned owner (social pushes on) gets the in-app row, never a push
+update public.profiles set notify_social = true where id = 'c1000000-0000-0000-0000-000000000004';
+update auth.users set banned_until = now() + interval '1 day' where id = 'c1000000-0000-0000-0000-000000000004';
+insert into public.checkins (id, habit_id, user_id, local_date) values
+  ('c3000000-0000-0000-0000-000000000006', 'c2000000-0000-0000-0000-000000000004', 'c1000000-0000-0000-0000-000000000004', current_date - 1);
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"c1000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select public.react_to_checkin('c3000000-0000-0000-0000-000000000006', '💪');
+reset role;
+select ok((select pushed_at is not null from public.notifications where type = 'checkin_reaction'
+  and payload->>'checkin_id' = 'c3000000-0000-0000-0000-000000000006'), 'a banned owner is never pushed');
 
 select * from finish();
 rollback;

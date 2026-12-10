@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyReaction, emptyReactions, parseReaction, REACTIONS, reactionsLabel, reactorsLine, summarizeReactions } from '@/lib/reactions'
+import { applyReaction, emptyReactions, parseReaction, REACTIONS, reactionsLabel, reactorsLine, settleReaction, summarizeReactions } from '@/lib/reactions'
 
 const ME = 'me'
 const row = (checkin_id: string, user_id: string, emoji: string, display_name: string | null = user_id) => ({
@@ -84,3 +84,35 @@ describe('reactorsLine', () => {
     ).toBe('Ana, Beto y 3 más reaccionaron')
   })
 })
+
+describe('settleReaction', () => {
+  it('the latest tap saved: shows what the server stored and remembers it', () => {
+    expect(settleReaction({ seq: 2, confirmed: null }, 2, { ok: true, mine: '🔥' })).toEqual({
+      sync: { seq: 2, confirmed: '🔥' },
+      show: '🔥',
+      failed: false,
+    })
+  })
+  it('a superseded tap that saved: remembered, but the screen keeps the newer tap', () => {
+    expect(settleReaction({ seq: 3, confirmed: null }, 2, { ok: true, mine: '🔥' })).toEqual({
+      sync: { seq: 3, confirmed: '🔥' },
+      show: undefined,
+      failed: false,
+    })
+  })
+  it('a superseded tap that failed is ignored: no rollback to a stale state', () => {
+    expect(settleReaction({ seq: 3, confirmed: '💪' }, 2, { ok: false, error: 'x' })).toEqual({
+      sync: { seq: 3, confirmed: '💪' },
+      show: undefined,
+      failed: false,
+    })
+  })
+  it('the latest tap failed: back to the last reaction the server confirmed', () => {
+    expect(settleReaction({ seq: 3, confirmed: '👏' }, 3, { ok: false, error: 'x' })).toEqual({
+      sync: { seq: 3, confirmed: '👏' },
+      show: '👏',
+      failed: true,
+    })
+  })
+})
+

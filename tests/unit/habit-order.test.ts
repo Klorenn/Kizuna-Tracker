@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { movedAnnouncement, moveInList } from '@/lib/habit-order'
+import { focusAfterMove, movedAnnouncement, moveInList } from '@/lib/habit-order'
 
 vi.mock('@/app/(app)/habitos/actions', () => ({ moveHabit: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
@@ -44,13 +44,36 @@ describe('OrderableHabits', () => {
     expect(html).not.toContain('Ordenar')
   })
 
-  it('ordering mode: up/down buttons named after each habit, disabled at the ends', () => {
+  it('ordering mode: up/down buttons named after each habit, aria-disabled (never disabled) at the ends', () => {
     const html = renderToStaticMarkup(createElement(OrderableHabits, { items, initialOrdering: true }, createElement('p', null, 'ROWS')))
     expect(html).not.toContain('ROWS')
     expect(html).toContain('aria-label="Subir Correr"')
     expect(html).toContain('aria-label="Bajar Correr"')
-    expect(html).toMatch(/aria-label="Subir Leer"[^>]*disabled=""|disabled=""[^>]*aria-label="Subir Leer"/)
-    expect(html).toMatch(/aria-label="Bajar Agua"[^>]*disabled=""|disabled=""[^>]*aria-label="Bajar Agua"/)
+    // a disabled button drops keyboard focus; aria-disabled keeps it where it is
+    expect(html).not.toContain('disabled=""')
+    expect(html).toMatch(/aria-label="Subir Leer"[^>]*aria-disabled="true"|aria-disabled="true"[^>]*aria-label="Subir Leer"/)
+    expect(html).toMatch(/aria-label="Bajar Agua"[^>]*aria-disabled="true"|aria-disabled="true"[^>]*aria-label="Bajar Agua"/)
+    expect(html).toMatch(/aria-label="Subir Correr"[^>]*aria-disabled="false"|aria-disabled="false"[^>]*aria-label="Subir Correr"/)
     expect(html).toContain('Listo')
+  })
+})
+
+describe('focusAfterMove', () => {
+  const list = [
+    { id: 'a', name: 'Leer' },
+    { id: 'b', name: 'Correr' },
+    { id: 'c', name: 'Agua' },
+    { id: 'd', name: 'Yoga' },
+  ]
+  it('keeps focus on the pressed button while it can still move', () => {
+    expect(focusAfterMove(list, 'c', 'up')).toBe('up')
+    expect(focusAfterMove(list, 'b', 'down')).toBe('down')
+  })
+  it('moves focus to the other button of the row once the pressed one reaches its end', () => {
+    expect(focusAfterMove(list, 'b', 'up')).toBe('down')
+    expect(focusAfterMove(list, 'd', 'down')).toBe('up')
+  })
+  it('a one-item list keeps the pressed button', () => {
+    expect(focusAfterMove([{ id: 'a' }], 'a', 'up')).toBe('up')
   })
 })

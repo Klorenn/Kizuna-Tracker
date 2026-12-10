@@ -15,3 +15,16 @@ export function movedAnnouncement(items: OrderItem[], id: string): string {
   const at = items.findIndex((i) => i.id === id)
   return at < 0 ? '' : `${items[at].name} ahora va en el lugar ${at + 1} de ${items.length}.`
 }
+
+/**
+ * Which button of the moved row keeps focus: the pressed one, unless the move took the row to that end
+ * (Subir on the new first row, Bajar on the new last one), then its sibling, which can still act.
+ */
+export function focusAfterMove(items: { id: string }[], id: string, dir: 'up' | 'down'): 'up' | 'down' {
+  if (items.length < 2) return dir
+  const at = items.findIndex((i) => i.id === id)
+  const to = Math.min(Math.max(dir === 'up' ? at - 1 : at + 1, 0), items.length - 1)
+  if (dir === 'up' && to === 0) return 'down'
+  if (dir === 'down' && to === items.length - 1) return 'up'
+  return dir
+}

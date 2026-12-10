@@ -83,4 +83,11 @@ describe('habit_reminder', () => {
     expect(v.url).toBe('/')
     expect(notificationView('habit_reminder', {}).title).toBe('Aún te falta un hábito hoy')
   })
+
+  it('groups the habits due together', () => {
+    expect(notificationView('habit_reminder', { habit_names: ['Leer'] }).title).toBe('Te falta Leer hoy')
+    expect(notificationView('habit_reminder', { habit_names: ['Leer', 'Agua'] }).title).toBe('Te faltan Leer y Agua hoy')
+    expect(notificationView('habit_reminder', { habit_names: ['Leer', 'Agua', 'Correr'] }).title).toBe('Te faltan 3 hábitos hoy')
+    expect(notificationView('habit_reminder', { habit_names: [1, null] }).title).toBe('Aún te falta un hábito hoy')
+  })
 })

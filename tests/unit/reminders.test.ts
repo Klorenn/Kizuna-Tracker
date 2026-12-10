@@ -35,18 +35,20 @@ describe('dueReminders', () => {
     const tokyo = user({ id: 'u2', timezone: 'Asia/Tokyo' }) // 20:07 JST = 11:07Z
     expect(dueReminders([user(), tokyo], at('11:07'))).toEqual(['u2'])
   })
-  it('handles windows that cross midnight', () => {
+  it('skips a slot of the previous day once past local midnight (pending is computed for the new day)', () => {
     const late = user({ reminderTime: '23:55' })
-    // 00:05 Santiago on the 23rd = 03:05Z
-    expect(dueReminders([late], new Date('2026-11-23T03:05:00Z'))).toEqual(['u1'])
-    expect(dueReminders([late], new Date('2026-11-23T03:15:00Z'))).toEqual([])
+    // 00:05 Santiago on the 23rd = 03:05Z: the 23:55 slot belonged to the 22nd
+    expect(dueReminders([late], new Date('2026-11-23T03:05:00Z'))).toEqual([])
+    // still fires before midnight: 23:58 Santiago = 02:58Z
+    expect(dueReminders([late], new Date('2026-11-23T02:58:00Z'))).toEqual(['u1'])
   })
 })
 
 describe('dueReminderEntries', () => {
-  it('stamps the local date the reminder belongs to, even after midnight', () => {
+  it('stamps the local date the reminder belongs to, and never one from before midnight', () => {
     const late = user({ reminderTime: '23:55' })
-    expect(dueReminderEntries([late], new Date('2026-11-23T03:05:00Z'))).toEqual([{ id: 'u1', localDate: '2026-11-22' }])
+    expect(dueReminderEntries([late], new Date('2026-11-23T03:05:00Z'))).toEqual([])
+    expect(dueReminderEntries([late], new Date('2026-11-23T02:58:00Z'))).toEqual([{ id: 'u1', localDate: '2026-11-22' }])
     expect(dueReminderEntries([user()], new Date('2026-11-22T23:07:00Z'))).toEqual([{ id: 'u1', localDate: '2026-11-22' }])
   })
 })

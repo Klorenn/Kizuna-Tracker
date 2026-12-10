@@ -33,9 +33,9 @@ describe('dueHabitReminders', () => {
     expect(due.map((d) => d.habitId)).toEqual(['h1', 'h2'])
   })
 
-  it('a 23:55 reminder checked at 00:05 belongs to the day before', () => {
-    const at = new Date('2026-12-11T03:05:00Z') // 00:05 in Santiago
-    expect(dueHabitReminders([cand({ reminderTime: '23:55' })], at)).toEqual([
+  it('a 23:55 reminder is skipped at 00:05: "pending" was computed for the new day, not the 10th', () => {
+    expect(dueHabitReminders([cand({ reminderTime: '23:55' })], new Date('2026-12-11T03:05:00Z'))).toEqual([])
+    expect(dueHabitReminders([cand({ reminderTime: '23:55' })], new Date('2026-12-11T02:58:00Z'))).toEqual([
       { userId: 'u1', habitId: 'h1', habitName: 'Leer', localDate: '2026-12-10' },
     ])
   })
@@ -54,7 +54,22 @@ describe('runHabitReminders', () => {
     )
     expect(sent).toBe(1)
     expect(notify).toHaveBeenCalledTimes(1)
-    expect(notify).toHaveBeenCalledWith('u1', { habit_id: 'h2', habit_name: 'Correr' })
+    expect(notify).toHaveBeenCalledWith('u1', { habit_names: ['Correr'] })
+  })
+
+  it('groups the habits of one user due in the same run into one push', async () => {
+    const notify = vi.fn(async (...args: unknown[]) => void args)
+    const sent = await runHabitReminders(
+      {
+        load: async () => [cand(), cand({ habitId: 'h2', habitName: 'Agua' }), cand({ userId: 'u2', habitId: 'h3', habitName: 'Correr' })],
+        claim: async (due) => due,
+        notify,
+      },
+      NOW,
+    )
+    expect(sent).toBe(2)
+    expect(notify).toHaveBeenCalledWith('u1', { habit_names: ['Leer', 'Agua'] })
+    expect(notify).toHaveBeenCalledWith('u2', { habit_names: ['Correr'] })
   })
 
   it('nothing due: no claim at all', async () => {

@@ -2,12 +2,15 @@
 
 import { ArrowDown, ArrowsDownUp, ArrowUp, Warning } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { moveHabit } from "@/app/(app)/habitos/actions";
-import { movedAnnouncement, moveInList, type OrderItem } from "@/lib/habit-order";
+import { focusAfterMove, movedAnnouncement, moveInList, type OrderItem } from "@/lib/habit-order";
 import { safeAction } from "@/lib/safe-action";
 
 const RETRY = "No pudimos cambiar el orden. Inténtalo de nuevo.";
+// aria-disabled, never disabled: a disabled button drops keyboard focus mid-reorder
+const ARROW =
+  "flex size-11 items-center justify-center rounded-md text-ink transition-colors duration-[120ms] hover:bg-field aria-disabled:cursor-default aria-disabled:text-muted aria-disabled:opacity-40 aria-disabled:hover:bg-transparent";
 
 /**
  * Hoy's habit rows with an "Ordenar" mode: each habit gets "Subir" / "Bajar" buttons (no drag needed,
@@ -30,14 +33,25 @@ export function OrderableHabits({
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const [moved, setMoved] = useState(false);
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const [focusTo, setFocusTo] = useState<string | null>(null);
+
+  // after a move the pressed button keeps focus, or hands it to its sibling once it reached its end
+  useEffect(() => {
+    if (!focusTo) return;
+    buttons.current.get(focusTo)?.focus();
+    setFocusTo(null);
+  }, [focusTo, list]);
 
   if (items.length < 2) return <>{children}</>;
 
   function move(id: string, dir: "up" | "down") {
+    if (busy) return;
     const before = list;
     const next = moveInList(list, id, dir);
     if (next === list) return;
     setList(next);
+    setFocusTo(`${id}:${focusAfterMove(list, id, dir)}`);
     setSaid(movedAnnouncement(next, id));
     setError(null);
     start(async () => {
@@ -51,6 +65,11 @@ export function OrderableHabits({
       }
       setMoved(true);
     });
+  }
+
+  function track(key: string, el: HTMLButtonElement | null) {
+    if (el) buttons.current.set(key, el);
+    else buttons.current.delete(key);
   }
 
   function toggle() {
@@ -72,18 +91,20 @@ export function OrderableHabits({
               <button
                 type="button"
                 aria-label={`Subir ${h.name}`}
-                disabled={i === 0 || busy}
+                aria-disabled={i === 0 || busy}
+                ref={(el) => track(`${h.id}:up`, el)}
                 onClick={() => move(h.id, "up")}
-                className="flex size-11 items-center justify-center rounded-md text-ink transition-colors duration-[120ms] hover:bg-field disabled:text-muted disabled:opacity-40 disabled:hover:bg-transparent"
+                className={ARROW}
               >
                 <ArrowUp size={20} weight="light" aria-hidden />
               </button>
               <button
                 type="button"
                 aria-label={`Bajar ${h.name}`}
-                disabled={i === list.length - 1 || busy}
+                aria-disabled={i === list.length - 1 || busy}
+                ref={(el) => track(`${h.id}:down`, el)}
                 onClick={() => move(h.id, "down")}
-                className="flex size-11 items-center justify-center rounded-md text-ink transition-colors duration-[120ms] hover:bg-field disabled:text-muted disabled:opacity-40 disabled:hover:bg-transparent"
+                className={ARROW}
               >
                 <ArrowDown size={20} weight="light" aria-hidden />
               </button>

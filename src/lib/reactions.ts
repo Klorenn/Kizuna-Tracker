@@ -73,3 +73,21 @@ export function reactorsLine(s: ReactionSummary): string | null {
   if (names.length === 2) return `${names[0]} y ${names[1]} reaccionaron`
   return `${names[0]}, ${names[1]} y ${names.length - 2} más reaccionaron`
 }
+
+/** The bar's request bookkeeping: the latest tap's number and the last reaction the server confirmed. */
+export type ReactionSync = { seq: number; confirmed: ReactionEmoji | null }
+
+/**
+ * What a finished save (tap number `seq`) does to the bar. Only the latest tap may change the screen:
+ * a superseded result is ignored (a success is still remembered as confirmed). A failed latest tap goes
+ * back to the last confirmed reaction, never to the state before that one tap. `show` undefined = no change.
+ */
+export function settleReaction(
+  sync: ReactionSync,
+  seq: number,
+  r: { ok: true; mine: ReactionEmoji | null } | { ok: false; error?: string },
+): { sync: ReactionSync; show: ReactionEmoji | null | undefined; failed: boolean } {
+  const next = r.ok ? { ...sync, confirmed: r.mine } : sync
+  if (seq !== sync.seq) return { sync: next, show: undefined, failed: false }
+  return { sync: next, show: next.confirmed, failed: !r.ok }
+}

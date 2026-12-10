@@ -159,9 +159,17 @@ export function notificationView(type: string, payload: Record<string, unknown>)
         url: '/',
       }
     case 'habit_reminder': {
-      const habit = str(payload.habit_name)
+      const names = Array.isArray(payload.habit_names) ? payload.habit_names.map(str).filter((n): n is string => n !== null) : []
+      if (names.length === 0 && str(payload.habit_name)) names.push(str(payload.habit_name) as string)
       return {
-        title: habit ? `Te falta ${habit} hoy` : 'Aún te falta un hábito hoy',
+        title:
+          names.length === 0
+            ? 'Aún te falta un hábito hoy'
+            : names.length === 1
+              ? `Te falta ${names[0]} hoy`
+              : names.length === 2
+                ? `Te faltan ${names[0]} y ${names[1]} hoy`
+                : `Te faltan ${names.length} hábitos hoy`,
         body: 'Márcalo antes de que termine el día.',
         url: '/',
       }

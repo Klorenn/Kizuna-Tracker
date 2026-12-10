@@ -4,7 +4,7 @@ begin;
 truncate public.profiles cascade;
 delete from auth.users where email like '%@example.com';
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(26);
 
 -- Fixtures:
 --   01 sender     friend of 02 and 04
@@ -85,6 +85,22 @@ select public.send_nudge('d1000000-0000-0000-0000-000000000004');
 reset role;
 select ok((select pushed_at is not null from public.notifications where type = 'nudge' and user_id = 'd1000000-0000-0000-0000-000000000004'),
   'social pushes off: in-app only');
+
+-- 05: friend, banned, social pushes on; their Hoy order puts Meditar (newer) before Agua (older)
+insert into auth.users (id, banned_until) values ('d1000000-0000-0000-0000-000000000005', now() + interval '1 day');
+insert into public.profiles (id, username, first_name, last_name, birth_date, terms_accepted_at, timezone) values
+  ('d1000000-0000-0000-0000-000000000005', 'nudge_ban', 'Beto', 'Ban', '1990-01-01', now(), 'America/Santiago');
+insert into public.friendships (requester_id, addressee_id, status) values
+  ('d1000000-0000-0000-0000-000000000001', 'd1000000-0000-0000-0000-000000000005', 'accepted');
+insert into public.habits (user_id, name, icon, frequency_type, requires_photo, visibility, created_at, position) values
+  ('d1000000-0000-0000-0000-000000000005', 'Agua', 'drop', 'daily', false, 'friends', now() - interval '2 days', 1),
+  ('d1000000-0000-0000-0000-000000000005', 'Meditar', 'moon', 'daily', false, 'friends', now(), 0);
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"d1000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select is(public.send_nudge('d1000000-0000-0000-0000-000000000005'), 'Meditar', 'the nudge names the first pending habit in the friend''s own order');
+reset role;
+select ok((select pushed_at is not null from public.notifications where type = 'nudge' and user_id = 'd1000000-0000-0000-0000-000000000005'),
+  'a banned receiver is never pushed (stored in-app only)');
 
 select * from finish();
 rollback;

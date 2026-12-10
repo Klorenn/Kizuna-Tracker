@@ -4,10 +4,12 @@
 --     through the policy's subquery). Written through react_to_checkin(), which also stores the owner's
 --     checkin_reaction notification at most once per reactor and check-in (partial unique index on
 --     notifications), never for your own check-in. profiles.notify_social (default true) is the
---     opt-out of social pushes: with it off the row is stored already pushed (in-app only).
+--     opt-out of social pushes: with it off (or the owner banned) the row is stored already pushed
+--     (in-app only). Rejected check-ins take no reactions.
 --  2. nudges: "Darle un empujón" to a friend with a habit still pending in their local today. One per
 --     sender -> receiver per receiver-local day (primary key). send_nudge() names only a habit the
---     sender can see (not private); nudge_state() drives the button. Clients only read their own rows.
+--     sender can see (not private), the first in the receiver's own order; nudge_state() drives the
+--     button. A banned receiver gets it in-app only. Clients only read their own rows.
 --  3. habits.reminder_time (optional): the reminders cron sends "Te falta Leer hoy" at that local time
 --     when the habit is still pending (habit_reminder_candidates(), service_role only), deduped in
 --     notification_log with kind 'habit_reminder:<habit id>'. reminder_candidates() (same signature)
@@ -22,6 +24,18 @@ begin;
 -- ============================================================ social pushes opt-out
 alter table public.profiles add column if not exists notify_social boolean not null default true;
 grant update (notify_social) on public.profiles to authenticated;
+
+-- A banned account gets no pushes (like the scheduled ones): social rows are stored already pushed.
+create or replace function public.is_banned(p_user uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from auth.users au where au.id = p_user and au.banned_until > pg_catalog.now());
+$$;
+revoke execute on function public.is_banned(uuid) from public, anon, authenticated;
 
 -- ============================================================ 1. reactions
 create table if not exists public.checkin_reactions (
@@ -90,7 +104,7 @@ begin
   from public.checkins c
   join public.habits h on h.id = c.habit_id
   join public.profiles p on p.id = c.user_id and p.deleted_at is null
-  where c.id = p_checkin;
+  where c.id = p_checkin and c.rejected_at is null;
   if not found or not (v_owner = v_uid or (v_visibility <> 'private' and public.is_friend(v_uid, v_owner))) then
     raise exception 'checkin_not_found';
   end if;
@@ -110,7 +124,7 @@ begin
       pg_catalog.jsonb_build_object(
         'from_id', me.id, 'from_username', me.username::text, 'from_name', me.display_name,
         'checkin_id', p_checkin, 'habit_name', v_habit, 'emoji', p_emoji),
-      case when owner.notify_social then null else pg_catalog.now() end
+      case when owner.notify_social and not public.is_banned(v_owner) then null else pg_catalog.now() end
     from public.profiles me, public.profiles owner
     where me.id = v_uid and owner.id = v_owner
     on conflict (user_id, (payload ->> 'checkin_id'), (payload ->> 'from_id')) where type = 'checkin_reaction' do nothing;
@@ -166,7 +180,19 @@ drop trigger if exists nudges_forbid_deleted_actor on public.nudges;
 create trigger nudges_forbid_deleted_actor before insert or update or delete on public.nudges
   for each statement execute function public.forbid_deleted_actor();
 
--- The first habit of `p_receiver` still pending on `p_day` that a friend can see (not private, not
+-- habits.position (see 4. habit order); declared here because nudge_pending_habit orders by it
+alter table public.habits add column if not exists position integer;
+-- existing habits keep their creation order
+update public.habits h set position = o.rn
+from (
+  select id, (row_number() over (partition by user_id order by created_at, id) - 1)::int as rn
+  from public.habits
+) o
+where h.id = o.id and h.position is null;
+alter table public.habits alter column position set not null;
+create index if not exists habits_user_position_idx on public.habits (user_id, position, created_at);
+
+-- The first habit (in the receiver's own order) of `p_receiver` still pending on `p_day` that a friend can see (not private, not
 -- archived; a weekly habit only while its week target is not met). Internal: no client grant.
 create or replace function public.nudge_pending_habit(p_receiver uuid, p_day date)
 returns table (id uuid, name text)
@@ -193,7 +219,7 @@ as $$
                                and p_day - (extract(isodow from p_day)::int - 1) + 6
       ) < coalesce(h.target_per_week, 1)
     )
-  order by h.created_at, h.id
+  order by h.position, h.created_at, h.id
   limit 1;
 $$;
 revoke execute on function public.nudge_pending_habit(uuid, date) from public, anon, authenticated;
@@ -270,7 +296,7 @@ begin
   insert into public.notifications (user_id, type, payload, pushed_at)
   select p_receiver, 'nudge',
     pg_catalog.jsonb_build_object('from_id', me.id, 'from_username', me.username::text, 'from_name', me.display_name, 'habit_name', v_habit),
-    case when v_receiver.notify_social then null else pg_catalog.now() end
+    case when v_receiver.notify_social and not public.is_banned(p_receiver) then null else pg_catalog.now() end
   from public.profiles me
   where me.id = v_uid;
   return v_habit;
@@ -396,16 +422,7 @@ revoke execute on function public.reminder_candidates() from public, anon, authe
 grant execute on function public.reminder_candidates() to service_role;
 
 -- ============================================================ 4. habit order
-alter table public.habits add column if not exists position integer;
--- existing habits keep their creation order
-update public.habits h set position = o.rn
-from (
-  select id, (row_number() over (partition by user_id order by created_at, id) - 1)::int as rn
-  from public.habits
-) o
-where h.id = o.id and h.position is null;
-alter table public.habits alter column position set not null;
-create index if not exists habits_user_position_idx on public.habits (user_id, position, created_at);
+-- (habits.position itself is declared in section 2: nudge_pending_habit orders by it)
 
 -- a new habit goes last among its owner's habits (clients never write position directly)
 create or replace function public.habits_position_last()

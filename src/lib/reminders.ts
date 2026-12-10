@@ -17,8 +17,8 @@ function minutesOfDay(hhmm: string): number {
 export type DueReminder = { id: string; localDate: string }
 
 /**
- * Users whose local reminder time falls in the last `windowMinutes` (modular, so a 23:55 reminder
- * still fires at 00:05) and who still have something to do. `localDate` is the local day the
+ * Users whose local reminder time falls in the last `windowMinutes` of their local today and who still
+ * have something to do (see reminderSlot for the midnight rule). `localDate` is the local day the
  * reminder belongs to, used as the once-per-day marker.
  */
 export function dueReminderEntries(users: ReminderCandidate[], now: Date, windowMinutes = 15): DueReminder[] {
@@ -32,14 +32,16 @@ export function dueReminderEntries(users: ReminderCandidate[], now: Date, window
 }
 
 /**
- * The local date a reminder at `hhmm` (in `timeZone`) belongs to when it fell in the last `windowMinutes`
- * (modular: 23:55 still fires at 00:05, for the day before); null when it is not due now.
+ * The local date a reminder at `hhmm` (in `timeZone`) belongs to when it fell in the last `windowMinutes`;
+ * null when it is not due now. A slot of the previous day (23:55 seen at 00:05) is skipped: whether
+ * something is pending is computed in SQL for the local today, so it would describe the wrong day.
  */
 export function reminderSlot(timeZone: string, hhmm: string, now: Date, windowMinutes = 15): string | null {
   const local = new TZDate(now, timeZone)
   const elapsed = (((local.getHours() * 60 + local.getMinutes() - minutesOfDay(hhmm)) % 1440) + 1440) % 1440
   if (elapsed >= windowMinutes) return null
-  return format(new TZDate(now.getTime() - elapsed * 60_000, timeZone), 'yyyy-MM-dd')
+  const slot = format(new TZDate(now.getTime() - elapsed * 60_000, timeZone), 'yyyy-MM-dd')
+  return slot === format(local, 'yyyy-MM-dd') ? slot : null
 }
 
 export function dueReminders(users: ReminderCandidate[], now: Date, windowMinutes = 15): string[] {

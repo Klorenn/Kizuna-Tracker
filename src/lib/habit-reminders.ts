@@ -26,16 +26,22 @@ export type HabitReminderDeps = {
   load: () => Promise<HabitReminderCandidate[]>
   /** Claims the (habit, local day) slots; returns only the ones this call won. */
   claim: (due: DueHabitReminder[]) => Promise<DueHabitReminder[]>
-  notify: (userId: string, payload: { habit_id: string; habit_name: string }) => Promise<void>
+  notify: (userId: string, payload: { habit_names: string[] }) => Promise<void>
 }
 
-/** "Te falta Leer hoy" at each habit's own local time. Returns how many were sent. */
+/**
+ * "Te falta Leer hoy" at each habit's own local time; habits of one user due in the same run go in one
+ * push ("Te faltan Leer y Agua hoy"). Returns how many pushes were sent.
+ */
 export async function runHabitReminders(deps: HabitReminderDeps, now: Date): Promise<number> {
   const due = dueHabitReminders(await deps.load(), now)
   if (due.length === 0) return 0
   const won = await deps.claim(due)
-  for (let i = 0; i < won.length; i += 10) {
-    await Promise.all(won.slice(i, i + 10).map((d) => deps.notify(d.userId, { habit_id: d.habitId, habit_name: d.habitName })))
+  const byUser = new Map<string, string[]>()
+  for (const d of won) byUser.set(d.userId, [...(byUser.get(d.userId) ?? []), d.habitName])
+  const users = [...byUser]
+  for (let i = 0; i < users.length; i += 10) {
+    await Promise.all(users.slice(i, i + 10).map(([userId, names]) => deps.notify(userId, { habit_names: names })))
   }
-  return won.length
+  return users.length
 }
