@@ -31,16 +31,16 @@ export function scheduledDeps(db: ReturnType<typeof createAdminClient>): Schedul
 
 const SEND_BATCH = 10
 
-/** Shared shape: due users -> payload per user -> claim the day -> notify the winners. */
+/** Shared shape: due users -> payload per user -> claim the day -> notify the winners (returned). */
 async function run(
   deps: ScheduledDeps,
   now: Date,
   kind: ScheduledKind,
   slot: LocalSlot,
   buildPayloads: (due: { id: string; timezone: string; localDate: string }[]) => Promise<Map<string, Record<string, unknown>>>,
-): Promise<number> {
+): Promise<string[]> {
   const due = dueUsersForSlot(await deps.loadTargets(kind), now, slot)
-  if (due.length === 0) return 0
+  if (due.length === 0) return []
   const payloads = await buildPayloads(due)
   const entries = due.filter((u) => payloads.has(u.id)).map((u) => ({ id: u.id, localDate: u.localDate }))
   const won = entries.length === 0 ? [] : await deps.claim(kind, entries) // once per user per local date
@@ -48,11 +48,16 @@ async function run(
   for (let i = 0; i < won.length; i += SEND_BATCH) {
     await Promise.all(won.slice(i, i + SEND_BATCH).map((id) => deps.notify(id, kind, payloads.get(id) ?? {}, { defer: true })))
   }
-  return won.length
+  return won
 }
 
 /** 20:00 local: one push per user per day naming the biggest streak about to break. */
-export function runStreakRisk(deps: ScheduledDeps, now: Date): Promise<number> {
+export async function runStreakRisk(deps: ScheduledDeps, now: Date): Promise<number> {
+  return (await runStreakRiskUsers(deps, now)).length
+}
+
+/** runStreakRisk, returning the users that got the push (the cron skips their daily reminder). */
+export function runStreakRiskUsers(deps: ScheduledDeps, now: Date): Promise<string[]> {
   return run(deps, now, 'streak_risk', STREAK_RISK_SLOT, async (due) => {
     const habits = await deps.loadHabits(due.map((u) => u.id), 'streak-risk')
     const out = new Map<string, Record<string, unknown>>()
@@ -65,8 +70,8 @@ export function runStreakRisk(deps: ScheduledDeps, now: Date): Promise<number> {
 }
 
 /** Sunday 21:00 local: one push per user with the summary of the ISO week that is ending. */
-export function runWeeklySummary(deps: ScheduledDeps, now: Date): Promise<number> {
-  return run(deps, now, 'weekly_summary', WEEKLY_SUMMARY_SLOT, async (due) => {
+export async function runWeeklySummary(deps: ScheduledDeps, now: Date): Promise<number> {
+  const won = await run(deps, now, 'weekly_summary', WEEKLY_SUMMARY_SLOT, async (due) => {
     const ids = due.map((u) => u.id)
     const [habits, debts] = await Promise.all([deps.loadHabits(ids, 'summary'), deps.loadDebts(ids, now)])
     const out = new Map<string, Record<string, unknown>>()
@@ -86,18 +91,24 @@ export function runWeeklySummary(deps: ScheduledDeps, now: Date): Promise<number
     }
     return out
   })
+  return won.length
 }
 
 /** Both scheduled pushes; one failing never stops the other. */
-export async function runScheduledNotifications(db: ReturnType<typeof createAdminClient>, now: Date): Promise<{ streakRisk: number; weeklySummary: number }> {
+export async function runScheduledNotifications(
+  db: ReturnType<typeof createAdminClient>,
+  now: Date,
+): Promise<{ streakRisk: number; weeklySummary: number; streakRiskUserIds: string[] }> {
   const deps = scheduledDeps(db)
-  const safe = (name: string, job: Promise<number>) =>
+  const safe = <T,>(name: string, job: Promise<T>, fallback: T) =>
     job.catch((e) => {
       console.error(`${name} failed`, e)
-      return 0
+      return fallback
     })
+  const streakRiskUserIds = await safe('streak risk', runStreakRiskUsers(deps, now), [] as string[])
   return {
-    streakRisk: await safe('streak risk', runStreakRisk(deps, now)),
-    weeklySummary: await safe('weekly summary', runWeeklySummary(deps, now)),
+    streakRisk: streakRiskUserIds.length,
+    weeklySummary: await safe('weekly summary', runWeeklySummary(deps, now), 0),
+    streakRiskUserIds,
   }
 }

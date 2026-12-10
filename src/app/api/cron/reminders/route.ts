@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { authorizeCronRequest } from '@/lib/cron-auth'
 import { notify, pushPendingNotifications } from '@/lib/notify'
 import { checkPushReceipts, supabaseReceiptDeps } from '@/lib/push-receipts'
-import { dueReminderEntries } from '@/lib/reminders'
+import { dueReminderEntries, remindersAfterStreakRisk } from '@/lib/reminders'
 import { claimReminders, loadReminderCandidates } from '@/lib/reminders-repo'
 import { outingNudgeDeps } from '@/lib/outing-nudge-repo'
 import { runOutingMonthNudge } from '@/lib/outing-nudge'
@@ -20,14 +20,14 @@ export async function POST(request: Request) {
     const now = new Date()
     // 1) push notifications inserted by SQL (photo_rejected) or by the debts cron (new_debt)
     const swept = await pushPendingNotifications()
-    // 2) daily reminders
-    const due = dueReminderEntries(await loadReminderCandidates(db), now)
+    // 2) evening pushes: streak at risk (daily 20:00 local) and weekly summary (Sunday 21:00 local)
+    const { streakRiskUserIds, ...scheduled } = await runScheduledNotifications(db, now)
+    // 3) daily reminders, minus users that just got streak_risk (both default to 20:00 local)
+    const due = remindersAfterStreakRisk(dueReminderEntries(await loadReminderCandidates(db), now), streakRiskUserIds)
     const targets = await claimReminders(db, due) // once per user per local date
     for (let i = 0; i < targets.length; i += 10) {
       await Promise.all(targets.slice(i, i + 10).map((id) => notify(id, 'reminder', {})))
     }
-    // 3) evening pushes: streak at risk (daily 20:00 local) and weekly summary (Sunday 21:00 local)
-    const scheduled = await runScheduledNotifications(db, now)
     let monthNudges: number | null = null
     try {
       monthNudges = await runOutingMonthNudge(outingNudgeDeps(db), now)

@@ -36,3 +36,12 @@ export function dueReminderEntries(users: ReminderCandidate[], now: Date, window
 export function dueReminders(users: ReminderCandidate[], now: Date, windowMinutes = 15): string[] {
   return dueReminderEntries(users, now, windowMinutes).map((d) => d.id)
 }
+
+/**
+ * The daily reminder defaults to 20:00, the same slot as the streak-at-risk push. A user that got
+ * streak_risk in this cron run already heard from us tonight: drop their generic reminder.
+ */
+export function remindersAfterStreakRisk(due: DueReminder[], streakRiskUserIds: Iterable<string>): DueReminder[] {
+  const covered = new Set(streakRiskUserIds)
+  return covered.size === 0 ? due : due.filter((d) => !covered.has(d.id))
+}

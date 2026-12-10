@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dueReminderEntries, dueReminders } from '@/lib/reminders'
+import { dueReminderEntries, dueReminders, remindersAfterStreakRisk } from '@/lib/reminders'
 
 const user = (over: Record<string, unknown> = {}) => ({
   id: 'u1',
@@ -48,5 +48,18 @@ describe('dueReminderEntries', () => {
     const late = user({ reminderTime: '23:55' })
     expect(dueReminderEntries([late], new Date('2026-11-23T03:05:00Z'))).toEqual([{ id: 'u1', localDate: '2026-11-22' }])
     expect(dueReminderEntries([user()], new Date('2026-11-22T23:07:00Z'))).toEqual([{ id: 'u1', localDate: '2026-11-22' }])
+  })
+})
+
+describe('remindersAfterStreakRisk', () => {
+  const due = [
+    { id: 'u1', localDate: '2026-11-22' },
+    { id: 'u2', localDate: '2026-11-22' },
+  ]
+  it('drops the generic reminder for users that already got a streak-at-risk push this run', () => {
+    expect(remindersAfterStreakRisk(due, ['u1'])).toEqual([{ id: 'u2', localDate: '2026-11-22' }])
+  })
+  it('keeps everyone when nobody got a streak push', () => {
+    expect(remindersAfterStreakRisk(due, [])).toEqual(due)
   })
 })

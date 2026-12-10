@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('server-only', () => ({}))
 
-import { runStreakRisk, runWeeklySummary, type ScheduledDeps, type UserHabit } from '@/lib/scheduled-notifications'
+import { runStreakRisk, runStreakRiskUsers, runWeeklySummary, type ScheduledDeps, type UserHabit } from '@/lib/scheduled-notifications'
 
 const daysBack = (n: number, from: string) => {
   const out: string[] = []
@@ -47,6 +47,12 @@ function deps(over: Partial<ScheduledDeps> & { habits?: Record<string, UserHabit
 const EVENING = new Date('2026-11-22T23:05:00Z')
 
 describe('runStreakRisk', () => {
+  it('runStreakRiskUsers returns who actually got the push (for the reminder dedupe)', async () => {
+    const { d } = deps()
+    expect(await runStreakRiskUsers(d, EVENING)).toEqual(['cl'])
+    const lost = deps({ claim: vi.fn(async () => []) })
+    expect(await runStreakRiskUsers(lost.d, EVENING)).toEqual([])
+  })
   it('sends one push with the biggest streak to a user inside the 20:00 window', async () => {
     const { d, sent, claims } = deps()
     expect(await runStreakRisk(d, EVENING)).toBe(1)

@@ -19,9 +19,9 @@ describe.each(routes)('POST /api/cron/$name authentication', ({ name, load }) =>
     vi.doMock('@/lib/close-periods-repo', () => ({ createClosePeriodsRepo: () => ({}) }))
     vi.doMock('@/lib/close-periods', () => ({ closeDuePeriods: async () => ({ closed: 0, debtsCreated: 0 }), closeGroupWeeks: async () => ({ closed: 0 }) }))
     vi.doMock('@/lib/notify', () => ({ notify: async () => {}, pushPendingNotifications: async () => 0 }))
-    vi.doMock('@/lib/reminders', () => ({ dueReminderEntries: () => [] }))
+    vi.doMock('@/lib/reminders', () => ({ dueReminderEntries: () => [], remindersAfterStreakRisk: (d: unknown[]) => d }))
     vi.doMock('@/lib/reminders-repo', () => ({ loadReminderCandidates: async () => [], claimReminders: async () => [] }))
-    vi.doMock('@/lib/scheduled-notifications', () => ({ runScheduledNotifications: async () => ({ streakRisk: 0, weeklySummary: 0 }) }))
+    vi.doMock('@/lib/scheduled-notifications', () => ({ runScheduledNotifications: async () => ({ streakRisk: 0, weeklySummary: 0, streakRiskUserIds: [] }) }))
     process.env.CRON_SECRET = 'env-secret'
   })
 
@@ -76,9 +76,9 @@ describe('POST /api/cron/reminders: Expo receipts', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.doMock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ rpc }) }))
     vi.doMock('@/lib/notify', () => ({ notify: async () => {}, pushPendingNotifications: async () => 0 }))
-    vi.doMock('@/lib/reminders', () => ({ dueReminderEntries: () => [] }))
+    vi.doMock('@/lib/reminders', () => ({ dueReminderEntries: () => [], remindersAfterStreakRisk: (d: unknown[]) => d }))
     vi.doMock('@/lib/reminders-repo', () => ({ loadReminderCandidates: async () => [], claimReminders: async () => [] }))
-    vi.doMock('@/lib/scheduled-notifications', () => ({ runScheduledNotifications: async () => ({ streakRisk: 0, weeklySummary: 0 }) }))
+    vi.doMock('@/lib/scheduled-notifications', () => ({ runScheduledNotifications: async () => ({ streakRisk: 0, weeklySummary: 0, streakRiskUserIds: [] }) }))
     process.env.CRON_SECRET = 'env-secret'
   })
   const call = async () => {
@@ -98,5 +98,36 @@ describe('POST /api/cron/reminders: Expo receipts', () => {
     const res = await call()
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ receipts: null })
+  })
+})
+
+describe('POST /api/cron/reminders: one evening push per user', () => {
+  it('skips the daily reminder of a user that got streak_risk in the same run', async () => {
+    vi.resetModules()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const claim = vi.fn(async (_db: unknown, due: { id: string }[]) => due.map((d) => d.id))
+    const sent: string[] = []
+    vi.doMock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ rpc }) }))
+    vi.doMock('@/lib/notify', () => ({ notify: async (id: string) => void sent.push(id), pushPendingNotifications: async () => 0 }))
+    vi.doMock('@/lib/reminders-repo', () => ({ loadReminderCandidates: async () => [], claimReminders: claim }))
+    vi.doMock('@/lib/reminders', async (orig) => ({
+      ...(await orig<typeof import('@/lib/reminders')>()),
+      dueReminderEntries: () => [
+        { id: 'u1', localDate: '2026-11-22' },
+        { id: 'u2', localDate: '2026-11-22' },
+      ],
+    }))
+    vi.doMock('@/lib/scheduled-notifications', () => ({
+      runScheduledNotifications: async () => ({ streakRisk: 1, weeklySummary: 0, streakRiskUserIds: ['u1'] }),
+    }))
+    vi.doMock('@/lib/push-receipts', () => ({ checkPushReceipts: async () => null, supabaseReceiptDeps: () => ({}) }))
+    process.env.CRON_SECRET = 'env-secret'
+    const { POST } = await import('@/app/api/cron/reminders/route')
+    const res = await POST(new Request('http://x/api/cron/reminders', { method: 'POST', headers: { authorization: 'Bearer env-secret' } }))
+    const body = await res.json()
+    expect(claim.mock.calls[0][1]).toEqual([{ id: 'u2', localDate: '2026-11-22' }])
+    expect(sent).toEqual(['u2'])
+    expect(body).toMatchObject({ reminded: 1, streakRisk: 1 })
+    expect(body).not.toHaveProperty('streakRiskUserIds')
   })
 })
