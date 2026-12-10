@@ -9,7 +9,7 @@ import { obfuscatedPlayAccountId } from "../../src/lib/play-account-id";
 import { supabase } from "../../src/lib/supabase";
 import { env } from "../../src/lib/env";
 import { useTheme } from "../../src/theme/ThemeProvider";
-import { giftCopy, loadPremiumState, premiumState, type PremiumState } from "../../src/lib/plus-status";
+import { applyPremiumResult, formatLocalDay, giftCopy, loadPremiumState, type PremiumState } from "../../src/lib/plus-status";
 import { leavePremium } from "../../src/lib/premium-back";
 import { offerForPlan, PLUS_PRODUCT_ID, priceCopy, type PlusPlan } from "../../src/lib/plus-offer";
 
@@ -24,6 +24,8 @@ export default function PremiumScreen() {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [premium, setPremium] = useState<PremiumState | null>(null);
+  const [statusFailed, setStatusFailed] = useState(false);
+  const premiumRef = useRef<PremiumState | null>(null);
   const seen = useRef(new Set<string>());
   const verifyRef = useRef<(purchase: Purchase) => Promise<void>>(async () => undefined);
 
@@ -42,12 +44,19 @@ export default function PremiumScreen() {
   const gift = premium?.gift ?? null;
   const canPurchase = premium?.canPurchase ?? false;
   const refreshPremium = useCallback(async () => {
+    let result: Awaited<ReturnType<typeof loadPremiumState>> | null = null;
     try {
-      setPremium((await loadPremiumState(supabase())).state);
+      result = await loadPremiumState(supabase());
     } catch {
-      setPremium((current) => current ?? premiumState(null, []));
+      result = null;
     }
+    // fail safe: on a failed read keep the last known state; with none, never offer a purchase
+    const next = applyPremiumResult(premiumRef.current, result);
+    if (!next.failed) premiumRef.current = next.state;
+    setPremium(next.state);
+    setStatusFailed(next.failed);
   }, []);
+  const playUntil = premium?.source === "play" && premium.playExpiresAt ? formatLocalDay(premium.playExpiresAt) : null;
 
   const syncPurchase = useCallback(async (purchase: Purchase) => {
     const token = purchase.purchaseToken;
@@ -190,8 +199,14 @@ export default function PremiumScreen() {
           <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>{priceCopy(offer, plan)}</Text>
         </>
       )}
-      {premium?.source === "play" && premium.playExpiresAt ? (
-        <Text style={{ color: colors.text, fontWeight: "600" }}>Plus activo hasta {new Date(premium.playExpiresAt).toLocaleDateString()}.</Text>
+      {playUntil ? <Text style={{ color: colors.text, fontWeight: "600" }}>Plus activo hasta el {playUntil}.</Text> : null}
+      {statusFailed ? (
+        <View accessibilityRole="alert" style={{ gap: 6, alignItems: "center" }}>
+          <Text style={{ color: colors.muted, textAlign: "center", lineHeight: 19 }}>No pudimos revisar tu Plus. Reintenta.</Text>
+          <Pressable accessibilityRole="button" onPress={() => void refreshPremium()} style={[styles.secondary, { borderRadius: radius.md, borderColor: colors.line }]}>
+            <Text style={{ color: colors.accent, fontWeight: "600" }}>Reintentar</Text>
+          </Pressable>
+        </View>
       ) : null}
       {plusActive ? (
         <View style={[styles.exportBox, { borderColor: colors.line, borderRadius: radius.md, backgroundColor: colors.surface }]}>
@@ -202,7 +217,7 @@ export default function PremiumScreen() {
           </Pressable>
         </View>
       ) : null}
-      {gift ? null : (
+      {gift || !premium || (statusFailed && !premium.plus && !premium.canPurchase) ? null : (
         <Pressable accessibilityRole="button" disabled={!connected || !offer?.offerTokenAndroid || busy || !canPurchase} onPress={() => void buy()} style={[styles.primary, { backgroundColor: colors.accent, borderRadius: radius.md, opacity: !connected || !offer?.offerTokenAndroid || busy || !canPurchase ? 0.55 : 1 }]}>
           {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={{ color: colors.onAccent, fontSize: 16, fontWeight: "700" }}>{plusActive ? "Kizuna Plus activo" : offer ? "Continuar con Google Play" : "Planes no disponibles"}</Text>}
         </Pressable>

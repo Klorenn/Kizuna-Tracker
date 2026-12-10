@@ -1,4 +1,4 @@
-import { giftCopy, loadPremiumState, premiumState } from "./plus-status";
+import { applyPremiumResult, formatLocalDay, giftCopy, loadPremiumState, parseTimestamp, premiumState } from "./plus-status";
 
 const NOW = Date.parse("2026-12-09T12:00:00Z");
 const play = { plan: "monthly", status: "active", expires_at: "2027-01-09T12:00:00Z" };
@@ -75,10 +75,65 @@ describe("loadPremiumState", () => {
     expect(r.state).toMatchObject({ plus: true, source: "gift", canPurchase: false });
   });
 
+  it("normalises Postgres timestamps before the shared rule parses them", async () => {
+    const c = client({ entitlement: { ...play, expires_at: "2027-01-09 12:00:00.654321+00" }, grants: [{ expires_at: "2027-03-09 20:00:00.123456+00", revoked_at: null }] });
+    const r = await loadPremiumState(c as never, NOW);
+    expect(r.state).toMatchObject({ playActive: true, playExpiresAt: "2027-01-09T12:00:00.654Z", gift: { forever: false, expiresAt: "2027-03-09T20:00:00.123Z" } });
+  });
+
   it("flags an error when the grants read fails (and does not invent a gift)", async () => {
     const c = client({ entitlement: play, grants: null, grantError: { message: "boom" } });
     const r = await loadPremiumState(c as never, NOW);
     expect(r.error).toBe(true);
     expect(r.state).toMatchObject({ plus: true, source: "play", gift: null });
+  });
+});
+
+describe("parseTimestamp (Postgres timestamptz text, Hermes-safe)", () => {
+  it("trims microseconds, uses T and a full offset", () => {
+    expect(parseTimestamp("2027-03-09 20:00:00.123456+00")).toBe(Date.parse("2027-03-09T20:00:00.123Z"));
+  });
+  it("handles ISO with Z, short offsets with minutes, and no fraction", () => {
+    expect(parseTimestamp("2027-03-09T20:00:00Z")).toBe(Date.parse("2027-03-09T20:00:00Z"));
+    expect(parseTimestamp("2027-03-09 20:00:00+0530")).toBe(Date.parse("2027-03-09T14:30:00Z"));
+    expect(parseTimestamp("2027-03-09T20:00:00.5-03:00")).toBe(Date.parse("2027-03-09T23:00:00.500Z"));
+  });
+  it("returns NaN for garbage", () => {
+    expect(parseTimestamp("nope")).toBeNaN();
+  });
+});
+
+describe("formatLocalDay", () => {
+  it("uses the device's local calendar day with a Spanish short month", () => {
+    const d = new Date(Date.parse("2027-03-09T12:00:00Z"));
+    const months = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+    expect(formatLocalDay("2027-03-09 12:00:00.123456+00")).toBe(`${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`);
+  });
+  it("gift copy and Play copy share the same local day", () => {
+    const iso = "2027-03-09 12:00:00.5+00";
+    expect(giftCopy({ forever: false, expiresAt: iso }).detail).toBe(`hasta el ${formatLocalDay(iso)}`);
+  });
+  it("returns null when unparseable", () => {
+    expect(formatLocalDay("nope")).toBeNull();
+  });
+});
+
+describe("applyPremiumResult (fail safe)", () => {
+  const ok = premiumState(null, [{ expires_at: null, revoked_at: null }], NOW);
+  const fresh = premiumState(null, [], NOW);
+
+  it("takes the fresh state when the read succeeded", () => {
+    expect(applyPremiumResult(ok, { state: fresh, error: false })).toEqual({ state: fresh, failed: false });
+  });
+  it("keeps the previous state when the read failed", () => {
+    expect(applyPremiumResult(ok, { state: fresh, error: true })).toEqual({ state: ok, failed: true });
+  });
+  it("with no previous state, a failed read never offers a purchase", () => {
+    const r = applyPremiumResult(null, { state: fresh, error: true });
+    expect(r.failed).toBe(true);
+    expect(r.state).toMatchObject({ plus: false, canPurchase: false, gift: null });
+  });
+  it("a thrown read (no result) is a failure too", () => {
+    expect(applyPremiumResult(null, null)).toMatchObject({ failed: true, state: { canPurchase: false } });
   });
 });
