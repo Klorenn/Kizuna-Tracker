@@ -20,6 +20,8 @@ type RowContent = {
 
 type RowProps = RowContent & {
   href?: string;
+  /** With `href`: a plain `<a download>` (a file from an API route), never a client navigation. */
+  download?: boolean;
   onClick?: () => void;
   type?: "button" | "submit";
   disabled?: boolean;
@@ -64,7 +66,14 @@ function Content({ icon, label, hint, value, mono, trailing, chevron, tone }: Ro
  * One row of a grouped list (Ajustes, Perfil): icon, label (+ hint), right-aligned value, chevron.
  * A link with `href`, a button with `onClick` or `type="submit"`, otherwise static.
  */
-export function ListRow({ href, onClick, type, disabled, "aria-label": ariaLabel, ...content }: RowProps) {
+export function ListRow({ href, download, onClick, type, disabled, "aria-label": ariaLabel, ...content }: RowProps) {
+  if (href && download) {
+    return (
+      <a href={href} download aria-label={ariaLabel} className={`${base} ${pressable}`}>
+        <Content {...content} />
+      </a>
+    );
+  }
   if (href) {
     return (
       <Link href={href} aria-label={ariaLabel} className={`${base} ${pressable}`}>

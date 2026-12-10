@@ -10,3 +10,10 @@ export function checkinExportCsv(rows: CheckinExportRow[]): string {
   const data = [["fecha", "hábito", "registrado_en"], ...rows.map((row) => [row.date, row.habit, row.recordedAt])];
   return `\uFEFF${data.map((row) => row.map(csvCell).join(",")).join("\r\n")}`;
 }
+
+/** Response headers of the CSV download (web and app routes). */
+export const CSV_HEADERS = {
+  "Content-Type": "text/csv; charset=utf-8",
+  "Content-Disposition": 'attachment; filename="kizuna-registros.csv"',
+  "Cache-Control": "private, no-store",
+} as const;

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/mobile-auth";
-import { fetchAll } from "@/lib/paginate";
-import { checkinExportCsv } from "@/lib/checkin-export";
+import { CSV_HEADERS } from "@/lib/checkin-export";
+import { loadCheckinExportCsv } from "@/lib/checkin-export-data";
 import { loadPlusAccess } from "@/lib/subscription-access";
 import { createBearerClient, verifyJwt } from "@/lib/supabase/bearer";
 
@@ -21,28 +21,7 @@ export async function GET(request: Request) {
   if (!plus.hasPlus) return NextResponse.json({ error: "plus_required" }, { status: 403 });
 
   try {
-    const [habits, checkins] = await Promise.all([
-      fetchAll<{ id: string; name: string }>((from, to) =>
-        db.from("habits").select("id,name").eq("user_id", auth.userId).order("id").range(from, to),
-      ),
-      fetchAll<{ id: string; habit_id: string; local_date: string; created_at: string }>((from, to) =>
-        db.from("checkins").select("id,habit_id,local_date,created_at").eq("user_id", auth.userId).is("rejected_at", null).order("local_date").order("id").range(from, to),
-      ),
-    ]);
-    const names = new Map(habits.map((habit) => [habit.id, habit.name]));
-    const csv = checkinExportCsv(checkins.map((item) => ({
-      date: item.local_date,
-      habit: names.get(item.habit_id) ?? "Hábito eliminado",
-      recordedAt: item.created_at,
-    })));
-    return new Response(csv, {
-      status: 200,
-      headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": 'attachment; filename="kizuna-registros.csv"',
-        "Cache-Control": "private, no-store",
-      },
-    });
+    return new Response(await loadCheckinExportCsv(db, auth.userId), { status: 200, headers: CSV_HEADERS });
   } catch {
     return NextResponse.json({ error: "unavailable" }, { status: 503 });
   }

@@ -21,6 +21,7 @@ import { timezoneLock } from "@/lib/profile-view";
 import { getSessionUser, getViewerProfile, viewerMissingDestination } from "@/lib/viewer";
 import { COLOR_COOKIE, THEME_COOKIE, parseColor, parseTheme } from "@/lib/theme";
 import { DiscoverableSwitch } from "./DiscoverableSwitch";
+import { ExportDataRow } from "./ExportDataRow";
 import { NotifyPrefSwitches } from "./NotifyPrefSwitches";
 import { WidgetSection } from "./WidgetSection";
 
@@ -150,6 +151,12 @@ export default async function AjustesPage() {
           chevron
         />
       </ListSection>
+
+      <HideInNative>
+        <ListSection id="ajustes-datos" label="Tus datos">
+          <ExportDataRow />
+        </ListSection>
+      </HideInNative>
 
       <ListSection id="ajustes-habitos" label="Hábitos">
         <ListRow href="/habitos/archivados" icon={<Archive size={20} weight="light" />} label="Hábitos archivados" chevron />
