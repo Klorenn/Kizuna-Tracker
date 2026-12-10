@@ -75,3 +75,44 @@ export function frequencyFromRow(row: {
   const days = normalizeWeekdays(row.weekdays)
   return days.length > 0 && days.length < 7 ? { type: 'daily', weekdays: days } : { type: 'daily' }
 }
+
+/**
+ * A habit's weekday history, oldest first: each entry is in force from `from` (a local date) until
+ * the next one. `weekdays` null = every day. Built from `habit_schedules`.
+ */
+export type Schedule = { from: LocalDate; weekdays: Weekday[] | null }[]
+
+/**
+ * The days in force on `d`: the latest entry from that day or before; before the first entry, the
+ * first one. Undefined when there is no history (callers then use the habit's current days).
+ */
+export function weekdaysOn(schedule: Schedule | undefined, d: LocalDate): Weekday[] | null | undefined {
+  if (!schedule || schedule.length === 0) return undefined
+  let found = schedule[0].weekdays
+  for (const s of schedule) {
+    if (s.from <= d) found = s.weekdays
+    else break
+  }
+  return found
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+
+/** `[{from, weekdays}]` from the database, sorted; malformed entries dropped. */
+export function parseSchedule(raw: unknown): Schedule {
+  if (!Array.isArray(raw)) return []
+  const out: Schedule = []
+  for (const r of raw) {
+    const row = (r ?? {}) as Record<string, unknown>
+    if (typeof row.from !== 'string' || !DATE_RE.test(row.from)) continue
+    const days = Array.isArray(row.weekdays) ? normalizeWeekdays(row.weekdays) : []
+    out.push({ from: row.from, weekdays: days.length > 0 && days.length < 7 ? days : null })
+  }
+  return out.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0))
+}
+
+/** Due on `d`: by the schedule in force that day when there is a history, else by `weekdays`. */
+export function isDueOn(d: LocalDate, weekdays: readonly number[] | null | undefined, schedule?: Schedule): boolean {
+  const then = weekdaysOn(schedule, d)
+  return isScheduled(then === undefined ? weekdays : then, d)
+}

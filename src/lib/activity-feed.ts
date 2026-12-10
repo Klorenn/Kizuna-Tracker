@@ -1,3 +1,4 @@
+import { loadStreakExtras } from "@/lib/streak-extras";
 import "server-only";
 import { addDays } from "@/domain/dates";
 import { toHabitColor } from "@/domain/habit-colors";
@@ -82,7 +83,7 @@ export async function loadFeedPage(
   const photoPaths = rows.flatMap((r) => (r.photo_path ? [r.photo_path] : []));
 
   // everything the page needs besides the rows, in one parallel batch
-  const [{ data: people }, history, { data: items }, { data: done }, { data: reviewRows }, signed, { data: reactionRows }] = await Promise.all([
+  const [{ data: people }, history, { data: items }, { data: done }, { data: reviewRows }, signed, { data: reactionRows }, extras] = await Promise.all([
     supabase.from("public_profiles").select("id,username,display_name,avatar_path,avatar_preset").in("id", userIds),
     // streak context: one row per habit with its dates since `from` (no row cap to page past)
     loadCheckinDates(supabase, habitIds, from),
@@ -106,6 +107,8 @@ export async function loadFeedPage(
       : Promise.resolve({ data: [] }),
     // every reaction of the page with its reactor's name, in one read (reactions are decoration: a failed read is none)
     supabase.rpc("checkin_reactions_for", { p_checkins: rows.map((r) => r.id) }),
+    // the owners' freezes and day history: the streak shown is the one each owner sees (empty on failure)
+    loadStreakExtras(supabase, habitIds),
   ]);
   if (!history.ok) throw new Error("checkin_dates failed");
 
@@ -167,6 +170,7 @@ export async function loadFeedPage(
               r.local_date,
               challengeFrequency({ frequency_type: r.habit_frequency_type ?? "daily", target_per_week: r.habit_target_per_week }),
               from,
+              { frozen: extras.frozen.get(r.habit_id), schedule: extras.schedules.get(r.habit_id) },
             ),
       status: reviewStatus(r, me, reviewItemsOf(reviewItems), now),
       reactions: reactions.get(r.id) ?? emptyReactions(),

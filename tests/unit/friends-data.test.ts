@@ -101,3 +101,20 @@ describe('friendStreaks', () => {
     expect(f.queries).toHaveLength(0)
   })
 })
+
+describe('friendStreaks: the same streak the owner sees', () => {
+  test('frozen days and rest days of the owner keep the run', async () => {
+    // done 22, 20, 18 (Dec); 21 frozen; 19 is a rest day (Saturday) on a Mon-Fri + Sun schedule
+    const f = fakeSupabase((q) =>
+      q.table === 'habits'
+        ? { data: [{ id: 'h1', user_id: 'f1', frequency_type: 'daily', target_per_week: null, weekdays: [1, 2, 3, 4, 5, 7] }] }
+        : q.table === 'rpc:habit_streak_extras'
+          ? { data: [{ habit_id: 'h1', frozen: ['2026-12-21'], schedules: [{ from: '2026-12-01', weekdays: [1, 2, 3, 4, 5, 7] }] }] }
+          : { data: [{ habit_id: 'h1', dates: ['2026-12-18', '2026-12-20', '2026-12-22'] }] },
+    )
+    const out = await friendStreaks(f.client, ['f1'], '2026-12-22')
+    expect(streaks(out).get('f1')!.value).toBe(3)
+    expect(f.queries.filter((q) => q.table === 'rpc:habit_streak_extras')).toHaveLength(1)
+  })
+})
+

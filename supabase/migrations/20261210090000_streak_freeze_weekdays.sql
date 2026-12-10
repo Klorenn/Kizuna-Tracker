@@ -14,20 +14,40 @@
 --     nothing); a per-user advisory lock serialises concurrent runs so the allowance cannot be
 --     overspent. A late check-in for a frozen day (yesterday before noon) refunds the freeze.
 --     Weekly habits get none. Freezes never touch retos or groups: those read checkins only.
---  3. Reminders and nudges skip a habit on its rest days (each redefined from 20261210040000).
+--     Launch floor: no freeze is ever written for a day before streak_freeze_floor() (2026-12-10,
+--     mirrored as FREEZE_LAUNCH_DATE in src/domain/streak-freeze.ts), so the first month is not
+--     spent on misses from before the feature existed. Each run first deletes freezes whose day has
+--     a counted check-in (covers a check-in racing the refund trigger) before counting usage.
+--  3. habit_schedules: the weekday history. "Due on day D" uses the schedule effective on D, so
+--     changing the days never rewrites the past (dropping a missed Tuesday does not restore a
+--     streak). A trigger writes it (effective from the owner's local today); readable like the
+--     habit; no client writes.
+--  4. habit_streak_extras / public_profile: frozen days and schedules of habits the caller can see
+--     (owner, or a friend for non-private habits; public habits on the public profile), so every
+--     viewer counts the same streak as the owner.
+--  5. Reminders and nudges skip a habit on its rest days (each redefined from 20261210040000).
 begin;
 
 -- ============================================================ 1. habits.weekdays
 alter table public.habits add column if not exists weekdays smallint[];
+-- 1..7 distinct ISO weekdays, at least one (used by the check constraint below)
+create or replace function public.weekdays_valid(p_weekdays smallint[])
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select cardinality(p_weekdays) between 1 and 7
+    and p_weekdays <@ array[1, 2, 3, 4, 5, 6, 7]::smallint[]
+    and array_position(p_weekdays, null) is null
+    and cardinality(p_weekdays) = (select count(distinct d) from unnest(p_weekdays) d);
+$$;
+revoke execute on function public.weekdays_valid(smallint[]) from public, anon;
+grant execute on function public.weekdays_valid(smallint[]) to authenticated, service_role;
+
 alter table public.habits drop constraint if exists habits_weekdays_check;
 alter table public.habits add constraint habits_weekdays_check check (
-  weekdays is null
-  or (
-    frequency_type = 'daily'
-    and cardinality(weekdays) between 1 and 7
-    and weekdays <@ array[1, 2, 3, 4, 5, 6, 7]::smallint[]
-    and array_position(weekdays, null) is null
-  )
+  weekdays is null or (frequency_type = 'daily' and public.weekdays_valid(weekdays))
 );
 grant insert (weekdays), update (weekdays) on public.habits to authenticated;
 
@@ -42,6 +62,114 @@ as $$
 $$;
 revoke execute on function public.habit_scheduled_on(smallint[], date) from public, anon;
 grant execute on function public.habit_scheduled_on(smallint[], date) to authenticated, service_role;
+
+-- ============================================================ habit_schedules (weekday history)
+create table if not exists public.habit_schedules (
+  habit_id uuid not null references public.habits (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  effective_from date not null,
+  weekdays smallint[],
+  created_at timestamptz not null default now(),
+  primary key (habit_id, effective_from)
+);
+alter table public.habit_schedules enable row level security;
+revoke all on public.habit_schedules from public, anon, authenticated;
+grant select on public.habit_schedules to authenticated;
+grant select, insert, update, delete on public.habit_schedules to service_role;
+drop policy if exists habit_schedules_read_like_habit on public.habit_schedules;
+-- readable exactly when the habit is (habits RLS: owner, or a friend for a non-private habit)
+create policy habit_schedules_read_like_habit on public.habit_schedules
+  for select to authenticated
+  using (exists (select 1 from public.habits h where h.id = habit_schedules.habit_id));
+
+-- Insert: from the habit's creation day (owner's zone). Update of the days: from the owner's local
+-- today (a same-day change overwrites that day's row). Weekly habits store null.
+create or replace function public.record_habit_schedule()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_tz text;
+  v_day date;
+begin
+  if tg_op = 'UPDATE' and new.weekdays is not distinct from old.weekdays then
+    return null;
+  end if;
+  select coalesce(p.timezone, 'UTC') into v_tz from public.profiles p where p.id = new.user_id;
+  v_tz := coalesce(v_tz, 'UTC');
+  v_day := case when tg_op = 'INSERT' then (new.created_at at time zone v_tz)::date
+                else (pg_catalog.now() at time zone v_tz)::date end;
+  insert into public.habit_schedules (habit_id, user_id, effective_from, weekdays)
+  values (new.id, new.user_id, v_day, new.weekdays)
+  on conflict (habit_id, effective_from) do update set weekdays = excluded.weekdays;
+  return null;
+end;
+$$;
+revoke execute on function public.record_habit_schedule() from public, anon, authenticated;
+drop trigger if exists habits_record_schedule on public.habits;
+create trigger habits_record_schedule
+  after insert or update of weekdays, frequency_type on public.habits
+  for each row execute function public.record_habit_schedule();
+
+-- one row per existing habit, from its creation day
+insert into public.habit_schedules (habit_id, user_id, effective_from, weekdays)
+select h.id, h.user_id, (h.created_at at time zone coalesce(p.timezone, 'UTC'))::date, h.weekdays
+from public.habits h
+left join public.profiles p on p.id = h.user_id
+on conflict (habit_id, effective_from) do nothing;
+
+-- The weekdays in force on `p_day`: the latest schedule from that day or before; a day before the
+-- first schedule uses the first one; no schedule at all uses the habit's current days. Internal.
+create or replace function public.habit_weekdays_on(p_habit uuid, p_day date)
+returns smallint[]
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v smallint[];
+begin
+  select s.weekdays into v from public.habit_schedules s
+  where s.habit_id = p_habit and s.effective_from <= p_day
+  order by s.effective_from desc limit 1;
+  if found then
+    return v;
+  end if;
+  select s.weekdays into v from public.habit_schedules s
+  where s.habit_id = p_habit order by s.effective_from limit 1;
+  if found then
+    return v;
+  end if;
+  select h.weekdays into v from public.habits h where h.id = p_habit;
+  return v;
+end;
+$$;
+revoke execute on function public.habit_weekdays_on(uuid, date) from public, anon, authenticated;
+
+create or replace function public.habit_due_on(p_habit uuid, p_day date)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.habit_scheduled_on(public.habit_weekdays_on(p_habit, p_day), p_day);
+$$;
+revoke execute on function public.habit_due_on(uuid, date) from public, anon, authenticated;
+
+-- No freeze is written for a day before the feature launched (mirror: FREEZE_LAUNCH_DATE).
+create or replace function public.streak_freeze_floor()
+returns date
+language sql
+immutable
+set search_path = ''
+as $$
+  select date '2026-12-10';
+$$;
+revoke execute on function public.streak_freeze_floor() from public, anon, authenticated;
 
 -- ============================================================ 2. streak_freezes
 create table if not exists public.streak_freezes (
@@ -98,8 +226,9 @@ revoke execute on function public.streak_freeze_allowance(uuid) from public, ano
 
 -- The habit's streak going into `p_day` (days before it): done scheduled days count, frozen days
 -- keep the run, rest days are skipped, the first missed scheduled day ends it. Capped at 400 days
--- (Hoy's history window). Internal.
-create or replace function public.habit_streak_before(p_habit uuid, p_weekdays smallint[], p_day date)
+-- (Hoy's history window). Each day is judged by the schedule in force that day. Internal.
+drop function if exists public.habit_streak_before(uuid, smallint[], date);
+create or replace function public.habit_streak_before(p_habit uuid, p_day date)
 returns int
 language plpgsql
 stable
@@ -113,7 +242,7 @@ declare
 begin
   while v_i < 400 loop
     v_i := v_i + 1;
-    if public.habit_scheduled_on(p_weekdays, v_day) then
+    if public.habit_due_on(p_habit, v_day) then
       if exists (
         select 1 from public.checkins c
         where c.habit_id = p_habit and c.local_date = v_day and c.rejected_at is null
@@ -130,7 +259,7 @@ begin
   return v_n;
 end;
 $$;
-revoke execute on function public.habit_streak_before(uuid, smallint[], date) from public, anon, authenticated;
+revoke execute on function public.habit_streak_before(uuid, date) from public, anon, authenticated;
 
 -- Spends the user's freezes on the missed days of the last 7 local days (see the header). Returns
 -- how many it wrote. Internal: clients go through claim_streak_freezes, the cron through
@@ -159,7 +288,16 @@ begin
   v_today := (pg_catalog.now() at time zone v_tz)::date;
   v_allow := public.streak_freeze_allowance(p_user);
 
+  -- refund race: a freeze on a day that has a counted check-in is pointless; give it back first
+  delete from public.streak_freezes f
+  where f.user_id = p_user
+    and exists (
+      select 1 from public.checkins c
+      where c.habit_id = f.habit_id and c.local_date = f.local_date and c.rejected_at is null
+    );
+
   for v_day in select (v_today - g)::date from pg_catalog.generate_series(7, 1, -1) g loop
+    continue when v_day < public.streak_freeze_floor();
     select count(*)::int into v_used
     from public.streak_freezes f
     where f.user_id = p_user
@@ -168,13 +306,13 @@ begin
     continue when v_used >= v_allow;
 
     for r in
-      select h.id, public.habit_streak_before(h.id, h.weekdays, v_day) as streak
+      select h.id, public.habit_streak_before(h.id, v_day) as streak
       from public.habits h
       where h.user_id = p_user
         and h.archived_at is null
         and h.frequency_type = 'daily'
         and (h.created_at at time zone v_tz)::date < v_day
-        and public.habit_scheduled_on(h.weekdays, v_day)
+        and public.habit_due_on(h.id, v_day)
         and not exists (
           select 1 from public.checkins c
           where c.habit_id = h.id and c.local_date = v_day and c.rejected_at is null
@@ -258,6 +396,12 @@ begin
       select jsonb_agg(jsonb_build_object('habit_id', f.habit_id, 'local_date', f.local_date) order by f.local_date, f.habit_id)
       from public.streak_freezes f
       where f.user_id = v_uid and f.local_date >= v_today - 400
+    ), '[]'::jsonb),
+    'schedules', coalesce((
+      select jsonb_agg(jsonb_build_object('habit_id', s.habit_id, 'from', s.effective_from, 'weekdays', s.weekdays)
+        order by s.habit_id, s.effective_from)
+      from public.habit_schedules s
+      where s.user_id = v_uid
     ), '[]'::jsonb)
   );
 end;
@@ -285,7 +429,43 @@ create trigger checkins_refund_streak_freeze
   after insert or update of rejected_at on public.checkins
   for each row execute function public.refund_streak_freeze();
 
--- ============================================================ 3. rest days: no reminders, no nudges
+-- Frozen days (last 400) and schedules of the habits the caller can see, exactly like their
+-- check-ins: the owner, or a friend for a non-private habit. Unknown or hidden ids are left out.
+create or replace function public.habit_streak_extras(p_habit_ids uuid[])
+returns table (habit_id uuid, frozen date[], schedules jsonb)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := (select auth.uid());
+begin
+  if v_uid is null then
+    raise exception 'not authenticated' using errcode = '42501';
+  end if;
+  if p_habit_ids is null or cardinality(p_habit_ids) > 500 then
+    raise exception 'between 0 and 500 habits';
+  end if;
+  return query
+  select h.id,
+    coalesce((
+      select array_agg(f.local_date order by f.local_date) from public.streak_freezes f
+      where f.habit_id = h.id and f.local_date >= current_date - 400
+    ), '{}'::date[]),
+    coalesce((
+      select jsonb_agg(jsonb_build_object('from', s.effective_from, 'weekdays', s.weekdays) order by s.effective_from)
+      from public.habit_schedules s where s.habit_id = h.id
+    ), '[]'::jsonb)
+  from public.habits h
+  where h.id = any (p_habit_ids)
+    and (h.user_id = v_uid or (h.visibility <> 'private' and public.is_friend(v_uid, h.user_id)));
+end;
+$$;
+revoke execute on function public.habit_streak_extras(uuid[]) from public, anon;
+grant execute on function public.habit_streak_extras(uuid[]) to authenticated;
+
+-- ============================================================ 5. rest days: no reminders, no nudges
 create or replace function public.nudge_pending_habit(p_receiver uuid, p_day date)
 returns table (id uuid, name text)
 language sql
@@ -407,9 +587,9 @@ $$;
 revoke execute on function public.reminder_candidates() from public, anon, authenticated;
 grant execute on function public.reminder_candidates() to service_role;
 
--- ============================================================ 4. public profile: the habit's days
--- Same as 0016_avatar_presets plus 'weekdays' (an added key: older readers ignore it), so the
--- public streak skips rest days like the owner's own. Freezes stay private (never exposed here).
+-- ============================================================ 6. public profile: days, schedules, freezes
+-- Same as 0016_avatar_presets plus 'weekdays', 'schedules' and 'frozen' (added keys: older readers
+-- ignore them), so the public streak is the owner's own. Only public habits are listed here.
 create or replace function public.public_profile(p_username text)
 returns jsonb
 language plpgsql
@@ -436,6 +616,15 @@ begin
       'frequencyType', h.frequency_type,
       'targetPerWeek', h.target_per_week,
       'weekdays', h.weekdays,
+      'frozen', coalesce((
+        select jsonb_agg(to_char(f.local_date, 'YYYY-MM-DD') order by f.local_date)
+        from public.streak_freezes f
+        where f.habit_id = h.id and f.local_date >= current_date - 182
+      ), '[]'::jsonb),
+      'schedules', coalesce((
+        select jsonb_agg(jsonb_build_object('from', to_char(s.effective_from, 'YYYY-MM-DD'), 'weekdays', s.weekdays) order by s.effective_from)
+        from public.habit_schedules s where s.habit_id = h.id
+      ), '[]'::jsonb),
       'dates', coalesce((
         select jsonb_agg(to_char(c.local_date, 'YYYY-MM-DD') order by c.local_date)
         from public.checkins c

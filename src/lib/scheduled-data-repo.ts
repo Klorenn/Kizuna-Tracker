@@ -5,7 +5,8 @@ import type { SummaryDebt } from '@/domain/weekly-summary'
 import { fetchAll } from '@/lib/paginate'
 import type { createAdminClient } from '@/lib/supabase/admin'
 import type { Frequency } from '@/domain/types'
-import { frequencyFromRow } from '@/domain/weekdays'
+import { frequencyFromRow, parseSchedule, type Schedule } from '@/domain/weekdays'
+import { FREEZE_LAUNCH_DATE } from '@/domain/streak-freeze'
 
 type Db = ReturnType<typeof createAdminClient>
 
@@ -19,6 +20,8 @@ export type UserHabit = {
   dates: string[]
   /** days a streak freeze protected */
   frozen?: string[]
+  /** weekday history (habit_schedules) */
+  schedule?: Schedule
 }
 
 /** `.in()` lists travel in the URL: keep them short. */
@@ -85,7 +88,21 @@ export async function loadUserHabits(db: Db, userIds: string[], scope: 'streak-r
     const freezes = await fetchAll((a, b) =>
       db.from('streak_freezes').select('habit_id,local_date').in('habit_id', habitIds).gte('local_date', from).order('local_date').order('id').range(a, b),
     ).catch(() => [] as { habit_id: string; local_date: string }[])
-    for (const f of freezes) owner.get(f.habit_id)?.frozen?.push(f.local_date)
+    for (const f of freezes) if (f.local_date >= FREEZE_LAUNCH_DATE) owner.get(f.habit_id)?.frozen?.push(f.local_date)
+    // weekday history: past days are judged by the days in force then (a failed read = current days)
+    const schedules = await fetchAll((a, b) =>
+      db.from('habit_schedules').select('habit_id,effective_from,weekdays').in('habit_id', habitIds).order('habit_id').order('effective_from').range(a, b),
+    ).catch(() => [] as { habit_id: string; effective_from: string; weekdays: number[] | null }[])
+    const grouped = new Map<string, { from: string; weekdays: number[] | null }[]>()
+    for (const r of schedules) {
+      const list = grouped.get(r.habit_id) ?? []
+      list.push({ from: r.effective_from, weekdays: r.weekdays })
+      grouped.set(r.habit_id, list)
+    }
+    for (const [id, rows] of grouped) {
+      const h = owner.get(id)
+      if (h) h.schedule = parseSchedule(rows)
+    }
   }
   return byUser
 }

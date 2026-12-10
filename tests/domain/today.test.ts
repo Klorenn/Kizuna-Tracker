@@ -269,3 +269,16 @@ describe('buildToday: specific weekdays and freezes', () => {
     expect(r.rows[0]).toMatchObject({ streak: 2, frozenYesterday: true })
   })
 })
+
+describe('buildToday: day history', () => {
+  it('a change today never turns a past miss into a rest day', () => {
+    // 2026-11-24 Tuesday: until today every day, from today Wed/Fri only (Monday 23 was missed)
+    const r = buildToday({
+      items: [], itemChecks: [], today: '2026-11-24', timeZone: 'UTC',
+      habits: [habit({ weekdays: [3, 5] })],
+      checkins: [{ habit_id: 'h1', local_date: '2026-11-20' }, { habit_id: 'h1', local_date: '2026-11-22' }],
+      schedules: new Map([['h1', [{ from: '2026-11-01', weekdays: null }, { from: '2026-11-24', weekdays: [3, 5] }]]]),
+    })
+    expect(r.rows[0].streak).toBe(0)
+  })
+})

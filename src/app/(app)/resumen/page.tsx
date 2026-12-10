@@ -199,6 +199,7 @@ export default async function ResumenPage({
   const habits = readRows(habitsRes).map((x) => ({
     ...x,
     frozen: freezes?.byHabit.get(x.id) ?? [],
+    schedule: freezes?.schedules.get(x.id),
     color: toHabitColor(x.color),
     logType: ((LOG_TYPES as readonly string[]).includes(x.log_type) ? x.log_type : "none") as LogType,
   }));
@@ -249,7 +250,7 @@ export default async function ResumenPage({
     : prefetchMonth(monthGuess(mes, current), (m) =>
         // weigh-ins are private: this is the owner's own calendar, read with their session
         Promise.all([
-          loadMonthDays(supabase, { userId: user.id, habits: selected, month: m, today, timezone: tz, includeLogs: true, frozen: freezes?.byHabit }),
+          loadMonthDays(supabase, { userId: user.id, habits: selected, month: m, today, timezone: tz, includeLogs: true, frozen: freezes?.byHabit, schedules: freezes?.schedules }),
           loadMonthWeights(supabase, user.id, m),
         ]),
       );
@@ -308,7 +309,7 @@ export default async function ResumenPage({
   if (monthsView) {
     const doneByDay: Record<LocalDate, number> = {};
     for (const x of history) for (const d of new Set(x.dates)) doneByDay[d] = (doneByDay[d] ?? 0) + 1;
-    const starts = selected.map((x) => ({ since: since(x), weekdays: x.weekdays }));
+    const starts = selected.map((x) => ({ since: since(x), weekdays: x.weekdays, schedule: x.schedule }));
     const months = recentMonths(current, earliest, hasPlus ? 36 : 12);
     calendarSection = (
       <>
@@ -401,7 +402,7 @@ export default async function ResumenPage({
 
   const dates = history[0].dates;
   const frequency: Frequency = frequencyFromRow(habit);
-  const { current: currentStreak, best, unit } = habitStreaks(frequency, dates, today, frozenOf(habit.id));
+  const { current: currentStreak, best, unit } = habitStreaks(frequency, dates, today, frozenOf(habit.id), habit.schedule);
   const target = frequency.type === "weekly" ? frequency.target : 7;
 
   return (

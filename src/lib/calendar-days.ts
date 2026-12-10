@@ -4,7 +4,7 @@ import { dayLabel, monthBounds, monthGrid, type MonthKey } from '@/domain/calend
 import { addDays } from '@/domain/dates'
 import { progressLabel } from '@/domain/quantity'
 import type { LocalDate } from '@/domain/types'
-import { isScheduled } from '@/domain/weekdays'
+import { isDueOn, type Schedule } from '@/domain/weekdays'
 import { REJECT_REASONS, type RejectReason } from '@/lib/challenge-form'
 import type { DayLog } from '@/lib/logs-data'
 
@@ -18,6 +18,8 @@ export type CalendarHabitInput = {
   weekdays?: readonly number[] | null
   /** days a streak freeze protected (the owner's own views only) */
   frozen?: readonly LocalDate[]
+  /** weekday history: each past day is judged by the days in force then */
+  schedule?: Schedule
 }
 
 export type CheckinRow = {
@@ -144,7 +146,7 @@ export function buildDaySummaries(input: {
         time = quantity.entries[quantity.entries.length - 1]?.time ?? null
       } else if (frozenBy.has(key(habit.id, date))) {
         status = 'frozen'
-      } else if (!isScheduled(habit.weekdays, date)) {
+      } else if (!isDueOn(date, habit.weekdays, habit.schedule)) {
         status = 'rest'
       } else {
         status = date === today ? 'pending' : 'none'
@@ -219,14 +221,14 @@ export type MonthOverview = { month: MonthKey; daysDone: number; bestRun: number
 export function monthOverview(
   month: MonthKey,
   doneByDay: Record<LocalDate, number>,
-  habits: { since: LocalDate; weekdays?: readonly number[] | null }[],
+  habits: { since: LocalDate; weekdays?: readonly number[] | null; schedule?: Schedule }[],
   today: LocalDate,
 ): MonthOverview {
   const level = (date: LocalDate): OverviewCell['level'] => {
     const done = doneByDay[date] ?? 0
     if (done <= 0) return 0
     // only habits due that day: a rest day is never a miss
-    const active = Math.max(done, habits.filter((h) => h.since <= date && isScheduled(h.weekdays, date)).length, 1)
+    const active = Math.max(done, habits.filter((h) => h.since <= date && isDueOn(date, h.weekdays, h.schedule)).length, 1)
     const ratio = done / active
     return ratio >= 1 ? 4 : ratio >= 2 / 3 ? 3 : ratio >= 1 / 3 ? 2 : 1
   }

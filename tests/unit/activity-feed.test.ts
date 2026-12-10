@@ -69,7 +69,7 @@ describe('loadFeedPage: round trips', () => {
     // no table read of the checkins feed, no per-habit or follow-up serial query
     expect(trips.filter((t) => t === 'checkins')).toEqual([])
     expect(trips.slice(1).sort()).toEqual(
-      ['challenge_items', 'checkin_items', 'habit_items', 'public_profiles', 'rpc:checkin_dates', 'rpc:checkin_reactions_for'].sort(),
+      ['challenge_items', 'checkin_items', 'habit_items', 'public_profiles', 'rpc:checkin_dates', 'rpc:checkin_reactions_for', 'rpc:habit_streak_extras'].sort(),
     )
   })
 

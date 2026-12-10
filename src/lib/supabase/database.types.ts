@@ -2829,6 +2829,38 @@ export type Database = {
         }
         Relationships: []
       }
+      habit_schedules: {
+        Row: {
+          created_at: string
+          effective_from: string
+          habit_id: string
+          user_id: string
+          weekdays: number[] | null
+        }
+        Insert: {
+          created_at?: string
+          effective_from: string
+          habit_id: string
+          user_id: string
+          weekdays?: number[] | null
+        }
+        Update: {
+          created_at?: string
+          effective_from?: string
+          habit_id?: string
+          user_id?: string
+          weekdays?: number[] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "habit_schedules_habit_id_fkey"
+            columns: ["habit_id"]
+            isOneToOne: false
+            referencedRelation: "habits"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       streak_freezes: {
         Row: {
           created_at: string
@@ -3514,6 +3546,10 @@ export type Database = {
         Returns: number
       }
       claim_streak_freezes: { Args: never; Returns: Json }
+      habit_streak_extras: {
+        Args: { p_habit_ids: string[] }
+        Returns: { frozen: string[]; habit_id: string; schedules: Json }[]
+      }
       checkin_dates: {
         Args: { p_from: string; p_habit_ids: string[] }
         Returns: {

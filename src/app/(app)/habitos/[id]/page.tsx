@@ -247,6 +247,7 @@ export default async function HabitoPage({
           // own habit detail: the owner sees the detail of every kind of log
           includeLogs: true,
           frozen: freezes?.byHabit,
+          schedules: freezes?.schedules,
         }),
       );
   const [checkinsRes, goals, firstCheckin, progress, yearCheckins] = await Promise.all([
@@ -272,7 +273,13 @@ export default async function HabitoPage({
   ]);
   const dates = readRows(checkinsRes).map((c) => c.local_date);
   const frequency: Frequency = frequencyFromRow(habit);
-  const { current, best } = habitStreaks(frequency, dates, today, freezes?.byHabit.get(habit.id) ?? []);
+  const { current, best } = habitStreaks(
+    frequency,
+    dates,
+    today,
+    freezes?.byHabit.get(habit.id) ?? [],
+    freezes?.schedules.get(habit.id),
+  );
   const unit = (n: number) =>
     frequency.type === "daily" ? (n === 1 ? "día" : "días") : n === 1 ? "semana" : "semanas";
 
@@ -304,7 +311,7 @@ export default async function HabitoPage({
           mode="single"
           color={color}
           items={months.map((m) => ({
-            overview: monthOverview(m, doneByDay, [{ since, weekdays: habit.weekdays }], today),
+            overview: monthOverview(m, doneByDay, [{ since, weekdays: habit.weekdays, schedule: freezes?.schedules.get(habit.id) }], today),
             href: monthHref(m),
             selected: m === month,
           }))}

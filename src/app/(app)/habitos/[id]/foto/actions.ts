@@ -41,7 +41,11 @@ export async function habitStreak(habitId: string): Promise<StreakInfo> {
     return { ok: true, streak, unit: streak === 1 ? "semana" : "semanas", weekly: { count, target } };
   }
   // rest days skip; freezes are counted on Hoy (claim) and match there
-  const frozen = (await claimFreezes(supabase))?.byHabit.get(habitId) ?? [];
-  const streak = dailyStreak(dates, today, { weekdays: habit.weekdays, frozen });
+  const claim = await claimFreezes(supabase);
+  const streak = dailyStreak(dates, today, {
+    weekdays: habit.weekdays,
+    frozen: claim?.byHabit.get(habitId) ?? [],
+    schedule: claim?.schedules.get(habitId),
+  });
   return { ok: true, streak, unit: streak === 1 ? "día" : "días", weekly: null };
 }

@@ -1,3 +1,4 @@
+import type { Schedule } from '@/domain/weekdays'
 import { addDays } from '@/domain/dates'
 import { dailyStreak, weeklyStreak } from '@/domain/streaks'
 import type { HabitColor } from '@/domain/habit-colors'
@@ -81,6 +82,8 @@ export function streakContext(
   at: LocalDate,
   frequency: Frequency,
   since?: LocalDate,
+  /** the owner's freezes and day history (habit_streak_extras), so a friend sees the owner's number */
+  extras: { frozen?: readonly LocalDate[]; schedule?: Schedule } = {},
 ): { text: string; milestone: boolean } | null {
   const upTo = dates.filter((d) => d <= at)
   if (frequency.type === 'weekly') {
@@ -89,7 +92,7 @@ export function streakContext(
     const capped = since !== undefined && n * 7 >= daysBetween(since, at) - 6
     return { text: `Racha de ${n}${capped ? '+' : ''} semanas`, milestone: false }
   }
-  const n = dailyStreak(upTo, at, { weekdays: frequency.weekdays })
+  const n = dailyStreak(upTo, at, { weekdays: frequency.weekdays, frozen: extras.frozen, schedule: extras.schedule })
   if (n < 3) return null
   const capped = since !== undefined && daysBetween(since, at) + 1 <= n
   return capped

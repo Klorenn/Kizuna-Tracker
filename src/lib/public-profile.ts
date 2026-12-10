@@ -3,7 +3,8 @@ import { addDays, weekStart } from "@/domain/dates";
 import { toHabitColor, type HabitColor } from "@/domain/habit-colors";
 import { habitStreaks } from "@/domain/streaks";
 import type { LocalDate, Weekday } from "@/domain/types";
-import { frequencyFromRow } from "@/domain/weekdays";
+import { frequencyFromRow, parseSchedule } from "@/domain/weekdays";
+import { parseFrozen } from "@/domain/streak-freeze";
 
 /** JSON returned by the `public_profile` RPC (already whitelisted server-side). */
 export type PublicProfileRow = {
@@ -23,6 +24,9 @@ export type PublicProfileRow = {
     color?: string;
     /** ISO weekdays of a daily habit (20261210090000); null or missing = every day. */
     weekdays?: number[] | null;
+    /** the owner's frozen days and weekday history (20261210090000); missing on older rows */
+    frozen?: unknown;
+    schedules?: unknown;
     dates: LocalDate[];
   }[];
 };
@@ -88,7 +92,7 @@ export function toPublicProfileView(row: PublicProfileRow, today: LocalDate): Pu
         targetPerWeek: h.targetPerWeek,
         weekdays: frequency.type === "daily" ? (frequency.weekdays ?? null) : null,
         color: toHabitColor(h.color),
-        streak: habitStreaks(frequency, h.dates, today).current,
+        streak: habitStreaks(frequency, h.dates, today, parseFrozen(h.frozen), parseSchedule(h.schedules)).current,
         weeks,
         monthLabels,
       };

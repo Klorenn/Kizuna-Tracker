@@ -4,6 +4,7 @@ import type { LocalDate } from "@/domain/types";
 import { loadCheckinDates } from "@/lib/checkin-dates";
 import { fetchAll } from "@/lib/paginate";
 import { profileStreaks } from "@/lib/stats";
+import { loadStreakExtras } from "@/lib/streak-extras";
 import type { createServerClient } from "@/lib/supabase/server";
 
 type Supabase = Awaited<ReturnType<typeof createServerClient>>;
@@ -32,7 +33,7 @@ export async function friendStreaks(supabase: Supabase, allIds: string[], today:
     habits = await fetchAll((a, b) =>
       supabase
         .from("habits")
-        .select("id,user_id,frequency_type,target_per_week")
+        .select("id,user_id,frequency_type,target_per_week,weekdays")
         .in("user_id", ids)
         .neq("visibility", "private")
         .is("archived_at", null)
@@ -43,10 +44,20 @@ export async function friendStreaks(supabase: Supabase, allIds: string[], today:
     return { ok: false };
   }
   // one row per habit with its dates in the window; ids go out in chunks under the database cap
-  const history = await loadCheckinDates(supabase, habits.map((h) => h.id), addDays(today, -LIST_STREAK_DAYS));
+  // with each owner's freezes and day history, so the list shows the streak the owner sees
+  const habitIds = habits.map((h) => h.id);
+  const [history, extras] = await Promise.all([
+    loadCheckinDates(supabase, habitIds, addDays(today, -LIST_STREAK_DAYS)),
+    loadStreakExtras(supabase, habitIds),
+  ]);
   if (!history.ok) return { ok: false };
   for (const id of ids) {
-    const mine = habits.filter((h) => h.user_id === id).map((h) => ({ ...h, dates: history.byHabit.get(h.id) ?? [] }));
+    const mine = habits.filter((h) => h.user_id === id).map((h) => ({
+      ...h,
+      dates: history.byHabit.get(h.id) ?? [],
+      frozen: extras.frozen.get(h.id) ?? [],
+      schedule: extras.schedules.get(h.id),
+    }));
     const { value, unit } = profileStreaks(mine, today).current;
     const full = unit === "weeks" ? Math.floor(LIST_STREAK_DAYS / 7) - 1 : LIST_STREAK_DAYS;
     streaks.set(id, { value, unit, capped: value >= full });

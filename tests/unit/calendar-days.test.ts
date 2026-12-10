@@ -392,3 +392,16 @@ describe('rest days and freezes', () => {
     expect(cell?.level).toBe(4)
   })
 })
+
+describe('day history in the calendar', () => {
+  test('a day is judged by the days in force then', () => {
+    // every day until Tue 24; from Wed 25 only Mondays
+    const habit: CalendarHabitInput = {
+      id: 'h1', since: '2026-11-01', items: [], weekdays: [1],
+      schedule: [{ from: '2026-11-01', weekdays: null }, { from: '2026-11-25', weekdays: [1] }],
+    }
+    const days = buildDaySummaries({ habits: [habit], checkins: [], checkinItems: [], dates: ['2026-11-24', '2026-11-26'], today: '2026-11-27', timezone: TZ })
+    expect(days['2026-11-24'][0].status).toBe('none')
+    expect(days['2026-11-26'][0].status).toBe('rest')
+  })
+})

@@ -68,10 +68,11 @@ export default async function PerfilPage() {
     color: toHabitColor(h.color),
     dates: datesByHabit.get(h.id) ?? [],
     frozen: freezes?.byHabit.get(h.id) ?? [],
+    schedule: freezes?.schedules.get(h.id),
   }));
   const { current, best } = profileStreaks(history, today);
   const strip = history.map((h) => {
-    const s = habitStreaks(frequencyFromRow(h), h.dates, today, h.frozen);
+    const s = habitStreaks(frequencyFromRow(h), h.dates, today, h.frozen, h.schedule);
     return {
       id: h.id,
       name: h.name,

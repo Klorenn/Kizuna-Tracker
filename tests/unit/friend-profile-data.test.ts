@@ -13,7 +13,7 @@ const PRIVATE = { id: 'h-private', name: 'Secreto', color: 'sage', frequency_typ
 
 const select = (q: Recorded) => String(q.calls.find((c) => c.method === 'select')?.args[0] ?? '')
 
-type Over = Partial<Record<'habits' | 'named' | 'challenges' | 'debts' | 'feed' | 'dates', { data: unknown; error?: { message: string } }>>
+type Over = Partial<Record<'habits' | 'named' | 'challenges' | 'debts' | 'feed' | 'dates' | 'extras', { data: unknown; error?: { message: string } }>>
 
 function load(over: Over = {}) {
   const f = fakeSupabase((q) => {
@@ -23,6 +23,7 @@ function load(over: Over = {}) {
     if (q.table === 'challenges') return over.challenges ?? { data: [] }
     if (q.table === 'debts') return over.debts ?? { data: [] }
     if (q.table === 'rpc:friend_feed') return over.feed ?? { data: [] }
+    if (q.table === 'rpc:habit_streak_extras') return over.extras ?? { data: [] }
     if (q.table === 'rpc:checkin_dates') {
       if (over.dates) return over.dates
       const ids = (q.calls[0].args[0] as { p_habit_ids: string[] }).p_habit_ids
@@ -184,5 +185,29 @@ describe('loadFriendProfile: a transient error degrades one section, not the pag
   test('the latest check-ins fail: flagged', async () => {
     const { data } = await load({ feed: { data: null, error: { message: 'boom' } } })
     expect(data.failed).toEqual(['latest'])
+  })
+})
+
+describe('loadFriendProfile: the same streak the owner sees', () => {
+  test("the owner's frozen days count (one batched habit_streak_extras call)", async () => {
+    // done 20 and 22, 21 frozen by the owner (dates after the launch floor)
+    const dates = { data: [{ habit_id: 'h-public', dates: ['2026-12-20', '2026-12-22'] }] }
+    const extras = { data: [{ habit_id: 'h-public', frozen: ['2026-12-21'], schedules: [{ from: '2026-12-01', weekdays: null }] }] }
+    const f = fakeSupabase((q) => {
+      const s = select(q)
+      if (q.table === 'habits' && s.includes('visibility')) return { data: [PUBLIC] }
+      if (q.table === 'rpc:checkin_dates') return dates
+      if (q.table === 'rpc:habit_streak_extras') return extras
+      return { data: [] }
+    })
+    const data = await loadFriendProfile(f.client, ME, FRIEND, '2026-12-22', 'UTC')
+    expect(data.habits[0].streak.value).toBe(2) // without the freeze it would be 1
+    const calls = f.queries.filter((q) => q.table === 'rpc:habit_streak_extras')
+    expect(calls).toHaveLength(1)
+    expect(calls[0].calls[0].args[0]).toEqual({ p_habit_ids: ['h-public'] })
+  })
+  test('a failed extras read degrades to the plain streak, never a failed section', async () => {
+    const { data } = await load({ extras: { data: null, error: { message: 'x' } } })
+    expect(data.habits).toHaveLength(1)
   })
 })

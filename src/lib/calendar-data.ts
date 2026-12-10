@@ -1,6 +1,7 @@
 import { monthBounds, type MonthKey } from "@/domain/calendar";
 import { addDays, localDate } from "@/domain/dates";
 import type { LocalDate } from "@/domain/types";
+import type { Schedule } from "@/domain/weekdays";
 import { buildDaySummaries, type HabitDay } from "@/lib/calendar-days";
 import { loadMonthLogs, loadWeights, quantityConfigOf, type QuantityColumns } from "@/lib/logs-data";
 import { fetchAll } from "@/lib/paginate";
@@ -46,9 +47,11 @@ export async function loadMonthDays(
     includeLogs?: boolean;
     /** Streak-freeze days by habit id: the owner's own calendar only. */
     frozen?: Map<string, LocalDate[]>;
+    /** Weekday history by habit id: past days are judged by the days in force then. */
+    schedules?: Map<string, Schedule>;
   },
 ): Promise<Record<LocalDate, HabitDay[]>> {
-  const { userId, habits, month, today, timezone, includeLogs = false, frozen } = opts;
+  const { userId, habits, month, today, timezone, includeLogs = false, frozen, schedules } = opts;
   if (habits.length === 0) return {};
   const ids = habits.map((h) => h.id);
   const { first, last } = monthBounds(month);
@@ -119,6 +122,7 @@ export async function loadMonthDays(
       since: local(h.created_at),
       weekdays: h.weekdays ?? null,
       frozen: frozen?.get(h.id) ?? [],
+      schedule: schedules?.get(h.id),
       items: items
         .filter((i) => i.habit_id === h.id)
         .map((i) => ({

@@ -8,7 +8,7 @@ import { formatDuration } from './time'
 import type { IconKey, Visibility } from './presets'
 import { dailyStreak, weeklyStreak } from './streaks'
 import type { Frequency, LocalDate } from './types'
-import { frequencyFromRow, scheduledOn, weekdaysLabel } from './weekdays'
+import { frequencyFromRow, scheduledOn, weekdaysLabel, type Schedule } from './weekdays'
 
 export type HabitInput = {
   id: string
@@ -82,6 +82,8 @@ export function buildToday(input: {
   quantity?: Record<string, { id: string; amount: number; at: string }[]>
   /** streak-freeze dates by habit_id (claim_streak_freezes); absent = none */
   frozen?: Map<string, LocalDate[]>
+  /** weekday history by habit_id: past days are judged by the days in force then */
+  schedules?: Map<string, Schedule>
   today: LocalDate
   timeZone: string
 }): { rows: TodayRow[]; doneCount: number; total: number; bestDailyStreak: number } {
@@ -98,7 +100,7 @@ export function buildToday(input: {
     const frozen = input.frozen?.get(h.id) ?? []
     const streak =
       frequency.type === 'daily'
-        ? dailyStreak(dates, today, { weekdays: frequency.weekdays, frozen })
+        ? dailyStreak(dates, today, { weekdays: frequency.weekdays, frozen, schedule: input.schedules?.get(h.id) })
         : weeklyStreak(dates, frequency.target, today)
     const weekCount = new Set(dates.filter((d) => d >= monday && d <= sunday)).size
     const items = input.items

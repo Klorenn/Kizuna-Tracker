@@ -93,6 +93,7 @@ export default async function Home() {
     logs: todayLogs.logs,
     quantity: todayLogs.quantity,
     frozen: data.freezes?.byHabit,
+    schedules: data.freezes?.schedules,
     today,
     timeZone: timeZone,
   });

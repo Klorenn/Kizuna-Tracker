@@ -1,5 +1,5 @@
-import { claimFreezes } from "@/lib/today-core";
 import "server-only";
+import { claimFreezes } from "@/lib/today-core";
 import { localDate } from "@/domain/dates";
 import { loadRecentWeights } from "@/app/(app)/perfil/body-data";
 import { clipDates, loadCheckinDates, zoneFreeFrom, type DatesResult } from "@/lib/checkin-dates";

@@ -238,3 +238,22 @@ describe('reviewItemsOf', () => {
     ).toEqual([])
   })
 })
+
+describe("streakContext with the owner freezes and day history", () => {
+  test('a frozen day keeps a friend streak exactly as the owner sees it', () => {
+    const dates = ['2026-12-11', '2026-12-12', '2026-12-14']
+    expect(streakContext(dates, '2026-12-14', { type: 'daily' })).toBeNull()
+    expect(streakContext(dates, '2026-12-14', { type: 'daily' }, undefined, { frozen: ['2026-12-13'] })).toEqual({
+      text: 'Racha de 3 días',
+      milestone: false,
+    })
+  })
+  test('rest days of the schedule do not break it', () => {
+    // Mon 14, Wed 16, Fri 18 on a Mon/Wed/Fri schedule
+    const schedule = [{ from: '2026-12-01', weekdays: [1, 3, 5] as (1 | 3 | 5)[] }]
+    expect(streakContext(['2026-12-14', '2026-12-16', '2026-12-18'], '2026-12-18', { type: 'daily' }, undefined, { schedule })).toEqual({
+      text: 'Racha de 3 días',
+      milestone: false,
+    })
+  })
+})

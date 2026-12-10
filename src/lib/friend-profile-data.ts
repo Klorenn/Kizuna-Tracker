@@ -2,6 +2,7 @@ import "server-only";
 import { toHabitColor, type HabitColor } from "@/domain/habit-colors";
 import { habitStreaks } from "@/domain/streaks";
 import { frequencyFromRow } from "@/domain/weekdays";
+import { loadStreakExtras } from "@/lib/streak-extras";
 import type { LocalDate } from "@/domain/types";
 import { loadFeedPage } from "@/lib/activity-feed";
 import {
@@ -125,10 +126,17 @@ export async function loadFriendProfile(
           .order("position").order("created_at")
           .limit(1000),
       ).filter((h) => h.visibility !== "private");
-      // history of every habit in one call (one row per habit; same date window as the own Perfil)
-      const history = await loadCheckinDates(supabase, rows.map((h) => h.id), from);
+      // history of every habit in one call (one row per habit; same date window as the own Perfil),
+      // with the owner's freezes and day history so the streak is the one the owner sees
+      const ids = rows.map((h) => h.id);
+      const [history, extras] = await Promise.all([loadCheckinDates(supabase, ids, from), loadStreakExtras(supabase, ids)]);
       if (!history.ok) throw new Error("checkin_dates failed");
-      return rows.map((h) => ({ ...h, dates: history.byHabit.get(h.id) ?? [] }));
+      return rows.map((h) => ({
+        ...h,
+        dates: history.byHabit.get(h.id) ?? [],
+        frozen: extras.frozen.get(h.id) ?? [],
+        schedule: extras.schedules.get(h.id),
+      }));
     }),
     attempt(async () => {
       const [rows, debts] = await Promise.all([
@@ -251,8 +259,7 @@ export async function loadFriendProfile(
     streaks: profileStreaks(history, today),
     record: pairRecord(me, friendId, challenges, debts),
     habits: history.map((h) => {
-      // a friend's freezes are theirs (RLS): rest days count here, freezes do not
-      const s = habitStreaks(frequencyFromRow(h), h.dates, today);
+      const s = habitStreaks(frequencyFromRow(h), h.dates, today, h.frozen, h.schedule);
       return {
         id: h.id,
         name: h.name,

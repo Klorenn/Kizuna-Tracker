@@ -1,6 +1,6 @@
 import { addDays, weekStart } from '@/domain/dates'
 import { habitStreaks } from '@/domain/streaks'
-import { frequencyFromRow } from '@/domain/weekdays'
+import { frequencyFromRow, type Schedule } from '@/domain/weekdays'
 import type { LocalDate } from '@/domain/types'
 
 /** The last `weeks` Monday-to-Sunday weeks (oldest first, current last), zeros included. Distinct dates only. */
@@ -138,8 +138,10 @@ type HabitFreq = {
   target_per_week: number | null
   /** ISO weekdays of a daily habit (absent = every day) */
   weekdays?: number[] | null
-  /** days a streak freeze protected (the owner's own views) */
+  /** days a streak freeze protected */
   frozen?: LocalDate[]
+  /** weekday history */
+  schedule?: Schedule
 }
 
 /**
@@ -157,7 +159,7 @@ export function profileStreaks(
   let best: Streak = { value: 0, unit: zeroUnit }
   const days = (x: { value: number; unit: 'days' | 'weeks' }) => (x.unit === 'weeks' ? x.value * 7 : x.value)
   for (const h of habits) {
-    const s = habitStreaks(frequencyFromRow(h), h.dates, today, h.frozen)
+    const s = habitStreaks(frequencyFromRow(h), h.dates, today, h.frozen, h.schedule)
     const c = { value: s.current, unit: s.unit }
     const b = { value: s.best, unit: s.unit }
     if (days(c) > days(current)) current = c

@@ -10,7 +10,8 @@ import {
   weekdaysForDb,
 } from '@/domain/weekdays'
 import type { Weekday } from '@/domain/types'
-import { freezesLeftCopy, parseFreezeClaim } from '@/domain/streak-freeze'
+import { FREEZE_LAUNCH_DATE, freezesLeftCopy, parseFreezeClaim, parseStreakExtras } from '@/domain/streak-freeze'
+import { weekdaysOn, type Schedule } from '@/domain/weekdays'
 
 // 2026-11-23 is a Monday
 describe('weekdays', () => {
@@ -95,16 +96,24 @@ describe('streak freeze', () => {
       allowance: 3,
       used: 1,
       freezes: [
-        { habit_id: 'a', local_date: '2026-11-02' },
-        { habit_id: 'a', local_date: '2026-11-09' },
-        { habit_id: 'b', local_date: '2026-11-09' },
+        { habit_id: 'a', local_date: '2026-12-19' },
+        { habit_id: 'a', local_date: '2026-12-12' },
+        { habit_id: 'b', local_date: '2026-12-19' },
+      ],
+      schedules: [
+        { habit_id: 'a', from: '2026-12-15', weekdays: [1, 3] },
+        { habit_id: 'a', from: '2026-11-01', weekdays: null },
       ],
     })
     expect(c).not.toBeNull()
     expect(c!.left).toBe(2)
     expect(c!.allowance).toBe(3)
-    expect(c!.byHabit.get('a')).toEqual(['2026-11-02', '2026-11-09'])
-    expect(c!.byHabit.get('b')).toEqual(['2026-11-09'])
+    expect(c!.byHabit.get('a')).toEqual(['2026-12-12', '2026-12-19'])
+    expect(c!.byHabit.get('b')).toEqual(['2026-12-19'])
+    expect(c!.schedules.get('a')).toEqual([
+      { from: '2026-11-01', weekdays: null },
+      { from: '2026-12-15', weekdays: [1, 3] },
+    ])
   })
   test('a bad answer is null, never a crash', () => {
     expect(parseFreezeClaim(null)).toBeNull()
@@ -118,5 +127,45 @@ describe('streak freeze', () => {
     expect(freezesLeftCopy(1)).toBe('Te queda 1 protector este mes')
     expect(freezesLeftCopy(3)).toBe('Te quedan 3 protectores este mes')
     expect(freezesLeftCopy(0)).toBe('No te quedan protectores este mes')
+  })
+})
+
+describe('schedule history', () => {
+  // every day until Fri 2026-11-20; from Sat 21 only Mon/Wed/Fri
+  const schedule: Schedule = [
+    { from: '2026-11-01', weekdays: null },
+    { from: '2026-11-21', weekdays: [1, 3, 5] },
+  ]
+  test('the days in force on a date', () => {
+    expect(weekdaysOn(schedule, '2026-11-20')).toBeNull()
+    expect(weekdaysOn(schedule, '2026-11-23')).toEqual([1, 3, 5])
+    expect(weekdaysOn(schedule, '2026-10-01')).toBeNull() // before the first: the first one
+    expect(weekdaysOn([], '2026-11-23')).toBeUndefined()
+  })
+  test('a change never rewrites the past: a missed Thursday under the old days still breaks', () => {
+    // done Mon 16, Tue 17, Wed 18, (Thu 19 missed), Fri 20, Mon 23; today Tue 24
+    const dates = ['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-20', '2026-11-23']
+    expect(dailyStreak(dates, '2026-11-24', { schedule })).toBe(2)
+    // with only today's days applied to the past, the miss would vanish (the cheat)
+    expect(dailyStreak(dates, '2026-11-24', { weekdays: [1, 3, 5] })).toBe(4)
+    expect(bestStreak(dates, { type: 'daily', weekdays: [1, 3, 5] }, [], schedule)).toBe(3)
+  })
+})
+
+describe('launch floor and shared extras', () => {
+  test('no frozen day before the launch is ever trusted', () => {
+    expect(FREEZE_LAUNCH_DATE).toBe('2026-12-10')
+    const c = parseFreezeClaim({ allowance: 1, used: 0, freezes: [{ habit_id: 'a', local_date: '2026-12-09' }] })
+    expect(c!.byHabit.size).toBe(0)
+  })
+  test('extras rows (habit_streak_extras / public profile) parse into maps', () => {
+    const e = parseStreakExtras([
+      { habit_id: 'a', frozen: ['2026-12-12', '2026-12-01'], schedules: [{ from: '2026-11-01', weekdays: [6, 7] }] },
+      { habit_id: 7, frozen: 'x' },
+    ])
+    expect(e.frozen.get('a')).toEqual(['2026-12-12'])
+    expect(e.schedules.get('a')).toEqual([{ from: '2026-11-01', weekdays: [6, 7] }])
+    expect(e.frozen.size).toBe(1)
+    expect(parseStreakExtras(null).frozen.size).toBe(0)
   })
 })

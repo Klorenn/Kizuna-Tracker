@@ -1,6 +1,6 @@
 import { dailyStreak } from './streaks'
 import type { Frequency, LocalDate } from './types'
-import { scheduledOn } from './weekdays'
+import { scheduledOn, type Schedule } from './weekdays'
 
 /** A streak shorter than this is not worth a push. */
 export const MIN_RISK_STREAK = 3
@@ -15,6 +15,8 @@ export type RiskHabit = {
   dates: LocalDate[]
   /** days a streak freeze protected */
   frozen?: LocalDate[]
+  /** weekday history */
+  schedule?: Schedule
 }
 
 export type StreakRisk = { habitName: string; streak: number; /** other habits at risk besides the named one */ more: number }
@@ -32,7 +34,7 @@ export function streakAtRisk(habits: RiskHabit[], today: LocalDate): StreakRisk 
     .filter((h) => scheduledOn(h.frequency, today) && !h.dates.includes(today))
     .map((h) => ({
       h,
-      streak: dailyStreak(h.dates, today, { weekdays: h.frequency.type === 'daily' ? h.frequency.weekdays : null, frozen: h.frozen }),
+      streak: dailyStreak(h.dates, today, { weekdays: h.frequency.type === 'daily' ? h.frequency.weekdays : null, frozen: h.frozen, schedule: h.schedule }),
     }))
     .filter((r) => r.streak >= MIN_RISK_STREAK)
     .sort((a, b) => b.streak - a.streak || a.h.name.localeCompare(b.h.name) || a.h.id.localeCompare(b.h.id))

@@ -1,7 +1,7 @@
 import { addDays, localDate, weekStart } from './dates'
 import { dailyStreak } from './streaks'
 import type { Frequency, LocalDate } from './types'
-import { isScheduled } from './weekdays'
+import { isDueOn, type Schedule } from './weekdays'
 
 export type SummaryHabit = {
   id: string
@@ -14,6 +14,8 @@ export type SummaryHabit = {
   dates: LocalDate[]
   /** days a streak freeze protected */
   frozen?: LocalDate[]
+  /** weekday history */
+  schedule?: Schedule
 }
 
 export type SummaryDebt = { challengeId: string; periodStart: string; debtorId: string; creditorId: string; amount: number; paidAt: string | null; createdAt: string }
@@ -58,11 +60,12 @@ export function weeklySummary(input: {
     const days = first > sunday ? 0 : daysBetween(first, sunday) + 1
     // a daily habit on some weekdays is due (and counted) on those days only: a rest-day check-in is a bonus
     const weekdays = h.frequency.type === 'daily' ? h.frequency.weekdays : null
-    const inWeek = new Set(h.dates.filter((d) => d >= first && d <= sunday && isScheduled(weekdays, d))).size
+    const dueOn = (d: LocalDate) => isDueOn(d, weekdays, h.schedule)
+    const inWeek = new Set(h.dates.filter((d) => d >= first && d <= sunday && dueOn(d))).size
     let dueDays = days
-    if (weekdays) {
+    if (weekdays || h.schedule?.length) {
       dueDays = 0
-      for (let i = 0; i < days; i++) if (isScheduled(weekdays, addDays(first, i))) dueDays++
+      for (let i = 0; i < days; i++) if (dueOn(addDays(first, i))) dueDays++
     }
     const habitDue = h.frequency.type === 'daily' ? dueDays : Math.min(h.frequency.target, days)
     due += habitDue
@@ -74,7 +77,7 @@ export function weeklySummary(input: {
     .filter((h) => h.visibility !== 'private' && h.frequency.type === 'daily')
     .map((h) => ({
       h,
-      streak: dailyStreak(h.dates, today, { weekdays: h.frequency.type === 'daily' ? h.frequency.weekdays : null, frozen: h.frozen }),
+      streak: dailyStreak(h.dates, today, { weekdays: h.frequency.type === 'daily' ? h.frequency.weekdays : null, frozen: h.frozen, schedule: h.schedule }),
     }))
     .filter((s) => s.streak > 0)
     .sort((a, b) => b.streak - a.streak || a.h.name.localeCompare(b.h.name) || a.h.id.localeCompare(b.h.id))

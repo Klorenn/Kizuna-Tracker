@@ -83,3 +83,15 @@ describe('public profile view', () => {
     expect(profileShareUrl('https://kizuna.app', 'pau_k')).toBe('https://kizuna.app/@pau_k')
   })
 })
+
+describe('public profile: the owner freezes and day history', () => {
+  it('counts the streak with them', () => {
+    const row = {
+      username: 'p', displayName: 'P', avatarPath: null,
+      habits: [{ name: 'Leer', icon: 'book', frequencyType: 'daily', targetPerWeek: null,
+        dates: ['2026-12-11', '2026-12-12', '2026-12-14'], frozen: ['2026-12-13'], schedules: [{ from: '2026-12-01', weekdays: null }] }],
+    }
+    expect(toPublicProfileView(row as never, '2026-12-14').habits[0].streak).toBe(3)
+    expect(JSON.stringify(toPublicProfileView(row as never, '2026-12-14'))).not.toMatch(/frozen|schedules/)
+  })
+})
