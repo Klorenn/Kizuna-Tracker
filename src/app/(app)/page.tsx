@@ -6,6 +6,7 @@ import { es } from "date-fns/locale";
 import { redirect } from "next/navigation";
 import { CatAnimation } from "@/components/brand/CatAnimation";
 import { CatPreload } from "@/components/brand/CatPreload";
+import { FirstRunCard } from "@/components/FirstRunCard";
 import { DayCompleteWatcher } from "@/components/DayCompleteSheet";
 import { HabitRow, type RowReading } from "@/components/HabitRow";
 import { InstallPrompt } from "@/components/InstallPrompt";
@@ -23,6 +24,7 @@ import { checkinDateAllowed } from "@/domain/checkin-window";
 import { addDays } from "@/domain/dates";
 import { buildToday } from "@/domain/today";
 import { hoyCatAssets } from "@/lib/motion/cat-animation";
+import { firstRunSteps } from "@/lib/first-run";
 import { createServerClient } from "@/lib/supabase/server";
 import { loadTodayData } from "@/lib/today-data";
 import { tripChipForToday } from "@/domain/outing-memory";
@@ -40,10 +42,24 @@ export default async function Home() {
     return { data, error: error ? { message: error.message } : null };
   };
   // the profile read starts with the habits: no serial level for it. The month is its own read.
-  const [data, month, trips] = await Promise.all([
+  // "Empieza con Kizuna": head counts only; a failed read counts as done (never nag on an error)
+  const has = async (q: PromiseLike<{ count: number | null; error: unknown }>) => {
+    const { count, error } = await q;
+    return error ? true : (count ?? 0) > 0;
+  };
+  const [data, month, trips, hasFriend, hasWebPush, hasDevicePush] = await Promise.all([
     loadTodayData(supabase, user.id, getViewerProfile(), now),
     loadMyMonth(rpc),
     loadMyTrips(rpc),
+    has(
+      supabase
+        .from("friendships")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "accepted")
+        .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`),
+    ),
+    has(supabase.from("push_subscriptions").select("user_id", { count: "exact", head: true }).eq("user_id", user.id)),
+    has(supabase.from("device_push_tokens").select("user_id", { count: "exact", head: true }).eq("user_id", user.id)),
   ]);
   if (!data.ok && data.missingProfile) redirect("/login?error=perfil");
   if (!data.ok) {
@@ -89,6 +105,7 @@ export default async function Home() {
       )
     : null;
   const pct = view.total === 0 ? 0 : (view.doneCount / view.total) * 100;
+  const steps = firstRunSteps({ hasHabit: habits.length > 0, hasFriend, hasPush: hasWebPush || hasDevicePush });
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-8">
@@ -119,6 +136,7 @@ export default async function Home() {
           </Link>
         </p>
       ) : null}
+      {steps.some((step) => !step.done) ? <FirstRunCard steps={steps} /> : null}
       {view.total === 0 ? (
         <>
           <Card>
