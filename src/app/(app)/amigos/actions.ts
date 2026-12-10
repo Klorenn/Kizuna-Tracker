@@ -165,7 +165,7 @@ export async function respondFriendRequest(id: string, accept: boolean): Promise
   const { supabase, uid } = await currentUserId();
   if (!uid) return { ok: false, error: INVITE_ERRORS.not_authenticated };
   const { data, error } = accept
-    ? await supabase.from("friendships").update({ status: "accepted" }).eq("id", id).select("id")
+    ? await supabase.from("friendships").update({ status: "accepted" }).eq("id", id).eq("status", "pending").select("id")
     : await supabase.from("friendships").delete().eq("id", id).eq("status", "pending").select("id");
   if (error) return { ok: false, error: GENERIC };
   if (!data || data.length === 0) return { ok: false, error: "Esta solicitud ya no existe." };
