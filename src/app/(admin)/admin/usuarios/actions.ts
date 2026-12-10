@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { canSuspend, parseGrant, parseId, parseSuspend, type AdminCode } from '@/lib/admin/actions'
 import { requireAdmin } from '@/lib/admin/require-admin'
+import { adminDeleteHabitCode, proofPaths, removeProofs } from '@/lib/habit-delete'
 import { createAdminClient } from '@/lib/supabase/admin'
 
 type Admin = ReturnType<typeof createAdminClient>
@@ -116,4 +117,31 @@ export async function unsuspendUser(fd: FormData): Promise<never> {
   if (unbanError) done(userId, 'failed', false)
   if (!(await audit(admin, adminId, userId, 'unsuspend', null))) done(userId, 'audit_failed', false)
   done(userId, 'unsuspended', true)
+}
+
+/**
+ * Deletes one of the user's habits for good (admin_delete_habit: same in-use rules as the owner's
+ * delete). The form must confirm; the habit must belong to the user on the page. Proof photos are
+ * removed afterwards; a storage failure is logged and does not undo or fail the delete.
+ */
+export async function adminDeleteHabit(fd: FormData): Promise<never> {
+  const { userId: adminId } = await requireAdmin()
+  const userId = parseId(fd, 'userId')
+  if (!userId) bad()
+  const habitId = parseId(fd, 'habitId')
+  if (!habitId || fd.get('confirm') !== 'on') done(userId, 'invalid', false)
+
+  const admin = createAdminClient()
+  const { data: habit, error } = await admin.from('habits').select('id').eq('id', habitId).eq('user_id', userId).maybeSingle()
+  if (error) done(userId, 'failed', false)
+  if (!habit) done(userId, 'not_found', false)
+
+  const { data, error: rpcError } = await admin.rpc('admin_delete_habit', { p_id: habitId })
+  if (rpcError) done(userId, adminDeleteHabitCode(rpcError.message), false)
+  const row = data?.[0]
+  const paths = proofPaths(row?.photo_paths)
+  if (paths.length > 0) await removeProofs(admin, paths)
+  const name = (row?.name ?? 'Hábito').slice(0, 200)
+  if (!(await audit(admin, adminId, userId, 'delete_habit', name))) done(userId, 'audit_failed', false)
+  done(userId, 'habit_deleted', true)
 }

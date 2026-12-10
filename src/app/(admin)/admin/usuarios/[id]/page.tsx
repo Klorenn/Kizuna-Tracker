@@ -1,7 +1,7 @@
-import { ChatCircleText, ClockCounterClockwise, Gift, Prohibit } from "@phosphor-icons/react/dist/ssr";
+import { ChatCircleText, ClockCounterClockwise, Gift, ListChecks, Prohibit } from "@phosphor-icons/react/dist/ssr";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { revokePlusGrant, grantPlus, suspendUser, unsuspendUser } from "@/app/(admin)/admin/usuarios/actions";
+import { adminDeleteHabit, revokePlusGrant, grantPlus, suspendUser, unsuspendUser } from "@/app/(admin)/admin/usuarios/actions";
 import { ActionTimeline } from "@/components/admin/summary";
 import { AdminShell, Alert, Badge, Empty, Panel, UserAvatar, When } from "@/components/admin/ui";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -14,6 +14,7 @@ import { ACCOUNT_STATE_LABEL, accountState, detailOutcome, isUuid } from "@/lib/
 import { accountStateTone, entitlementTone, feedbackStatusTone, formatDay, planLabel } from "@/lib/admin/view";
 import { ENTITLEMENT_STATUS_LABEL, type EntitlementStatus } from "@/lib/admin/subscriptions";
 import { FEEDBACK_KIND_LABEL, FEEDBACK_STATUS_LABEL, type FeedbackKind, type FeedbackStatus } from "@/lib/feedback/feedback";
+import { habitKindLabel } from "@/lib/challenge-accept";
 import { plusAccess } from "@/lib/subscription-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -53,7 +54,7 @@ export default async function UsuarioPage({
   if (!isUuid(id)) notFound();
 
   const admin = createAdminClient();
-  const [auth, profile, habits, checkins, lastCheckin, entitlement, grants, feedback, actions] = await Promise.all([
+  const [auth, profile, habits, checkins, lastCheckin, entitlement, grants, feedback, actions, habitList] = await Promise.all([
     admin.auth.admin.getUserById(id),
     admin.from("profiles").select("username, first_name, last_name, deleted_at").eq("id", id).maybeSingle(),
     admin.from("habits").select("id", { count: "exact", head: true }).eq("user_id", id),
@@ -63,6 +64,7 @@ export default async function UsuarioPage({
     admin.from("plus_grants").select("id, expires_at, reason, created_at, revoked_at").eq("user_id", id).order("created_at", { ascending: false }),
     admin.from("feedback").select("id, kind, body, status, created_at").eq("user_id", id).order("created_at", { ascending: false }).limit(20),
     admin.from("admin_actions").select("id, action, detail, created_at").eq("target_user_id", id).order("created_at", { ascending: false }).limit(50),
+    admin.from("habits").select("id, name, log_type, archived_at, checkins(count)").eq("user_id", id).order("created_at", { ascending: false }),
   ]);
 
   const user = auth.data?.user ?? null;
@@ -145,6 +147,36 @@ export default async function UsuarioPage({
                   </div>
                 ))}
               </dl>
+            )}
+          </Panel>
+
+          <Panel title="Hábitos" id="habitos">
+            {habitList.error ? (
+              <Alert tone="error">No se pudieron leer los hábitos.</Alert>
+            ) : (habitList.data ?? []).length === 0 ? (
+              <Empty icon={<ListChecks size={22} />} title="Sin hábitos." />
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {(habitList.data ?? []).map((h) => (
+                  <li key={h.id} className="rounded-md border border-line p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="min-w-0 break-words text-body font-semibold text-ink">{h.name}</span>
+                      {h.archived_at ? <Badge tone="neutral">Archivado</Badge> : null}
+                    </div>
+                    <p className="mt-1 text-small text-muted">
+                      {habitKindLabel(h.log_type)} · <span className="font-mono">{h.checkins?.[0]?.count ?? 0}</span> check-ins
+                    </p>
+                    <form action={adminDeleteHabit} className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                      <input type="hidden" name="userId" value={id} />
+                      <input type="hidden" name="habitId" value={h.id} />
+                      <Checkbox required name="confirm" label="Confirmo" className="sm:w-auto" />
+                      <button type="submit" className={btnDanger}>
+                        Eliminar hábito
+                      </button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
             )}
           </Panel>
 

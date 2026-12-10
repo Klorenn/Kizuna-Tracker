@@ -61,3 +61,10 @@ describe('adminMessage', () => {
     expect(ADMIN_MESSAGES.audit_failed).toBe('La acción se hizo, pero no se pudo registrar.')
   })
 })
+
+describe('habit deletion codes', () => {
+  it('has copy for the habit delete outcomes', () => {
+    expect(adminMessage('habit_deleted')).toBe('Hábito eliminado.')
+    expect(adminMessage('habit_in_use')).toBe('Ese hábito está en un reto o grupo activo: no se puede eliminar.')
+  })
+})

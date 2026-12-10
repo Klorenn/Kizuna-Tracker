@@ -6,6 +6,8 @@ export type AdminCode =
   | "revoked"
   | "suspended"
   | "unsuspended"
+  | "habit_deleted"
+  | "habit_in_use"
   | "invalid"
   | "self"
   | "target_admin"
@@ -20,11 +22,13 @@ export const ADMIN_MESSAGES: Record<AdminCode, string> = {
   revoked: "Regalo revocado.",
   suspended: "Cuenta suspendida.",
   unsuspended: "Cuenta reactivada.",
+  habit_deleted: "Hábito eliminado.",
+  habit_in_use: "Ese hábito está en un reto o grupo activo: no se puede eliminar.",
   invalid: "Revisa los datos del formulario.",
   self: "No puedes suspender tu propia cuenta.",
   target_admin: "No puedes suspender a otro admin.",
   deleted: "Esa cuenta está eliminada.",
-  not_found: "No encontramos ese usuario o regalo.",
+  not_found: "No encontramos ese usuario, regalo o hábito.",
   failed: "No se pudo completar la acción. Inténtalo de nuevo.",
   audit_failed: "La acción se hizo, pero no se pudo registrar.",
   sessions_failed: "Cuenta suspendida, pero no se pudieron cerrar sus sesiones. Se cerrarán solas en menos de una hora.",

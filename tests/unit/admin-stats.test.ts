@@ -49,3 +49,7 @@ describe("parseAdminStats", () => {
     expect(parseAdminStats({ users_total: 4 })?.usersTotal).toBe(4);
   });
 });
+
+describe('ACTION_LABEL delete_habit', () => {
+  it('labels habit deletion', () => expect(ACTION_LABEL.delete_habit).toBe('Eliminó un hábito'))
+})

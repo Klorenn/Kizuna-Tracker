@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, ArrowUUpLeft, Gift, Prohibit, Lightning } from "@phosphor-icons/react/dist/ssr";
+import { ArrowCounterClockwise, ArrowUUpLeft, Gift, Prohibit, Lightning, Trash } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { When } from "@/components/admin/ui";
@@ -101,6 +101,7 @@ const ACTION_ICON: Record<AdminAction, ReactNode> = {
   revoke_plus: <ArrowCounterClockwise size={16} weight="bold" />,
   suspend: <Prohibit size={16} weight="bold" />,
   unsuspend: <ArrowUUpLeft size={16} weight="bold" />,
+  delete_habit: <Trash size={16} weight="bold" />,
 };
 
 export type TimelineItem = {

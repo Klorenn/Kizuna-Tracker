@@ -11,13 +11,14 @@ export type AdminStats = {
   errors24h: number;
 };
 
-export type AdminAction = "grant_plus" | "revoke_plus" | "suspend" | "unsuspend";
+export type AdminAction = "grant_plus" | "revoke_plus" | "suspend" | "unsuspend" | "delete_habit";
 
 export const ACTION_LABEL: Record<AdminAction, string> = {
   grant_plus: "Regaló Plus",
   revoke_plus: "Revocó un regalo",
   suspend: "Suspendió",
   unsuspend: "Reactivó",
+  delete_habit: "Eliminó un hábito",
 };
 
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
