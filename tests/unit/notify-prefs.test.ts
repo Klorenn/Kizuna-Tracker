@@ -11,7 +11,9 @@ const { NotifyPrefSwitches, ReminderSwitch } = await import('@/app/(app)/perfil/
 const { notifyPrefColumn } = await import('@/lib/notify-prefs')
 
 describe('notify prefs', () => {
-  it('accepts only the three known kinds', () => {
+  it('accepts only the known kinds', () => {
+    expect(parseNotifyPref('social')).toBe('social')
+    expect(parseNotifyPref('notify_social')).toBeNull()
     expect(parseNotifyPref('streak_risk')).toBe('streak_risk')
     expect(parseNotifyPref('weekly_summary')).toBe('weekly_summary')
     expect(parseNotifyPref('reminder')).toBe('reminder')
@@ -22,12 +24,13 @@ describe('notify prefs', () => {
 })
 
 describe('NotifyPrefSwitches', () => {
-  const html = renderToStaticMarkup(createElement(NotifyPrefSwitches, { streakRisk: true, weeklySummary: false }))
-  it('renders two labelled switches with their state', () => {
-    expect(html.match(/role="switch"/g)).toHaveLength(2)
+  const html = renderToStaticMarkup(createElement(NotifyPrefSwitches, { streakRisk: true, weeklySummary: false, social: true }))
+  it('renders three labelled switches with their state', () => {
+    expect(html.match(/role="switch"/g)).toHaveLength(3)
     expect(html).toContain('aria-label="Aviso de racha en peligro"')
     expect(html).toContain('aria-label="Resumen semanal"')
-    expect(html.match(/aria-checked="true"/g)).toHaveLength(1)
+    expect(html).toContain('aria-label="Reacciones y empujones"')
+    expect(html.match(/aria-checked="true"/g)).toHaveLength(2)
     expect(html.match(/aria-checked="false"/g)).toHaveLength(1)
   })
 })
@@ -37,6 +40,7 @@ describe('notifyPrefColumn', () => {
     expect(notifyPrefColumn('streak_risk')).toBe('notify_streak_risk')
     expect(notifyPrefColumn('weekly_summary')).toBe('notify_weekly_summary')
     expect(notifyPrefColumn('reminder')).toBe('notify_reminder')
+    expect(notifyPrefColumn('social')).toBe('notify_social')
   })
 })
 

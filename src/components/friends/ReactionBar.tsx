@@ -1,0 +1,73 @@
+"use client";
+
+import { Warning } from "@phosphor-icons/react";
+import { useState, useTransition } from "react";
+import { reactToCheckin } from "@/app/(app)/amigos/social-actions";
+import { applyReaction, REACTIONS, reactionsLabel, reactorsLine, type ReactionEmoji, type ReactionSummary } from "@/lib/reactions";
+import { safeAction } from "@/lib/safe-action";
+
+const RETRY = "No pudimos guardar tu reacción. Inténtalo de nuevo.";
+
+/**
+ * The four fixed reactions under a friend's check-in. One per viewer: tapping another switches it,
+ * tapping yours again removes it. Optimistic: the count moves at once and goes back when the save fails.
+ */
+export function ReactionBar({ checkinId, initial }: { checkinId: string; initial: ReactionSummary }) {
+  const [summary, setSummary] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [, start] = useTransition();
+
+  function pick(emoji: ReactionEmoji) {
+    const before = summary;
+    const next = summary.mine === emoji ? null : emoji;
+    setSummary(applyReaction(summary, next));
+    setError(null);
+    start(async () => {
+      const call = await safeAction(() => reactToCheckin(checkinId, next));
+      const r = call.ok ? call.value : call;
+      if (!r.ok) {
+        setSummary(before);
+        setError(r.error || RETRY);
+      }
+    });
+  }
+
+  const line = reactorsLine(summary);
+  return (
+    <div className="flex flex-col gap-1 pt-0.5">
+      <div role="group" aria-label="Reacciones" className="-ml-1.5 flex flex-wrap items-center gap-1">
+        {REACTIONS.map((emoji) => {
+          const count = summary.counts.find((c) => c.emoji === emoji);
+          const pressed = summary.mine === emoji;
+          return (
+            <button
+              key={emoji}
+              type="button"
+              aria-pressed={pressed}
+              aria-label={`Reaccionar con ${emoji}${count ? `. ${reactionsLabel(count)}` : ""}`}
+              title={count ? reactionsLabel(count) : undefined}
+              onClick={() => pick(emoji)}
+              className="group -my-1 inline-flex min-h-11 min-w-11 items-center justify-center"
+            >
+              <span
+                className={`inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[15px] leading-none transition-colors duration-[120ms] ${
+                  pressed ? "bg-accent-soft ring-1 ring-inset ring-accent" : count ? "bg-field" : "group-hover:bg-field"
+                }`}
+              >
+                <span aria-hidden>{emoji}</span>
+                {count ? <span className="font-mono text-[12px] font-medium text-ink">{count.count}</span> : null}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {line ? <p className="text-small text-muted">{line}</p> : null}
+      {error ? (
+        <p role="alert" className="flex items-start gap-1.5 text-small text-ink">
+          <Warning size={16} weight="light" className="mt-px shrink-0 text-alert" aria-hidden />
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}

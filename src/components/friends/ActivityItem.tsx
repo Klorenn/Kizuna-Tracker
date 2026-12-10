@@ -4,6 +4,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { ZoomablePhoto } from "@/components/ui/PhotoZoom";
 import { Card } from "@/components/ui/Card";
 import { groupByDay, type FeedEntry } from "@/lib/feed";
+import { ReactionBar } from "./ReactionBar";
 
 const profileHref = (username: string) => `/@${username}`;
 
@@ -130,6 +131,7 @@ export function ActivityItem({
             <StatusChip status={entry.status} />
           </div>
         ) : null}
+        {entry.status?.kind === "rejected" ? null : <ReactionBar checkinId={entry.id} initial={entry.reactions} />}
       </article>
     </li>
   );

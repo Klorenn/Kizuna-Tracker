@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRinging, CalendarCheck, Fire, Warning } from "@phosphor-icons/react";
+import { BellRinging, CalendarCheck, Fire, HandsClapping, Warning } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { setNotifyPref } from "@/app/(app)/perfil/actions";
 import { Toggle } from "@/components/ui/Toggle";
@@ -78,8 +78,16 @@ export function ReminderSwitch({ initial }: { initial: boolean }) {
   );
 }
 
-/** Ajustes > Avisos: opt-outs of the evening streak push and the Sunday summary push. */
-export function NotifyPrefSwitches({ streakRisk, weeklySummary }: { streakRisk: boolean; weeklySummary: boolean }) {
+/** Ajustes > Avisos: opt-outs of the evening streak push, the Sunday summary push and the social pushes. */
+export function NotifyPrefSwitches({
+  streakRisk,
+  weeklySummary,
+  social,
+}: {
+  streakRisk: boolean;
+  weeklySummary: boolean;
+  social: boolean;
+}) {
   return (
     <>
       <PrefRow
@@ -95,6 +103,13 @@ export function NotifyPrefSwitches({ streakRisk, weeklySummary }: { streakRisk: 
         label="Resumen semanal"
         hint="Los domingos por la noche, cómo te fue en la semana."
         icon={<CalendarCheck size={20} weight="light" />}
+      />
+      <PrefRow
+        kind="social"
+        initial={social}
+        label="Reacciones y empujones"
+        hint="Cuando un amigo reacciona a tu registro o te da un empujón."
+        icon={<HandsClapping size={20} weight="light" />}
       />
     </>
   );

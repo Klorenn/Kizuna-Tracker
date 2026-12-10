@@ -1,6 +1,7 @@
 import { FUND_DISCLAIMER } from '@/domain/group-fines'
 import { dateLabel, isLocalDate } from '@/domain/groups'
 import { formatCLP } from '@/domain/ledger'
+import { parseReaction } from '@/lib/reactions'
 
 export type NotificationType =
   | 'group_fine_proposed'
@@ -27,6 +28,7 @@ export type NotificationType =
   | 'outing_declined'
   | 'outing_cancelled'
   | 'outing_month_nudge'
+  | 'checkin_reaction'
 
 export type NotificationView = { title: string; body: string; url: string }
 
@@ -282,6 +284,17 @@ export function notificationView(type: string, payload: Record<string, unknown>)
         title: amount ? `Le debes ${amount} al fondo de ${group ?? 'tu grupo'}` : 'Tienes una deuda con el fondo de tu grupo',
         body: `${week}${FUND_DISCLAIMER}`,
         url: groupUrl(payload.group_id, 'fondo'),
+      }
+    }
+    case 'checkin_reaction': {
+      const name = str(payload.from_name)
+      const username = str(payload.from_username)
+      const emoji = parseReaction(payload.emoji)
+      const habit = str(payload.habit_name)
+      return {
+        title: `${name ?? 'Alguien'} reaccionó${emoji ? ` ${emoji}` : ''} a tu ${habit ?? 'hábito'}`,
+        body: username ? `@${username}` : 'Mira tu actividad en Amigos.',
+        url: '/amigos',
       }
     }
     case 'outing_month_nudge':

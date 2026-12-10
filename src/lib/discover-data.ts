@@ -116,9 +116,9 @@ export async function loadDiscoverable(supabase: Supabase, userId: string): Prom
 export async function loadNotifyPrefs(supabase: Supabase, userId: string): Promise<NotifyPrefs | null> {
   const { data, error } = await supabase
     .from("profiles")
-    .select("notify_streak_risk,notify_weekly_summary,notify_reminder")
+    .select("notify_streak_risk,notify_weekly_summary,notify_reminder,notify_social")
     .eq("id", userId)
     .maybeSingle();
   if (error || !data) return null;
-  return { streakRisk: data.notify_streak_risk, weeklySummary: data.notify_weekly_summary, reminder: data.notify_reminder };
+  return { streakRisk: data.notify_streak_risk, weeklySummary: data.notify_weekly_summary, reminder: data.notify_reminder, social: data.notify_social };
 }

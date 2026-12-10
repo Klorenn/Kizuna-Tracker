@@ -48,3 +48,19 @@ describe('notificationView', () => {
     expect(notificationView('challenge_item_declined', {}).title).toBe('Rechazaron tu sub-reto')
   })
 })
+
+describe('checkin_reaction', () => {
+  it('"X reaccionó 🔥 a tu Leer", opens Amigos', () => {
+    const v = notificationView('checkin_reaction', { from_name: 'Ana', emoji: '🔥', habit_name: 'Leer', from_username: 'ana' })
+    expect(v.title).toBe('Ana reaccionó 🔥 a tu Leer')
+    expect(v.body).toBe('@ana')
+    expect(v.url).toBe('/amigos')
+  })
+
+  it('never prints an emoji outside the fixed set and survives a bare payload', () => {
+    expect(notificationView('checkin_reaction', { from_name: 'Ana', emoji: '<b>', habit_name: 'Leer' }).title).toBe(
+      'Ana reaccionó a tu Leer',
+    )
+    expect(notificationView('checkin_reaction', {}).title).toBe('Alguien reaccionó a tu hábito')
+  })
+})

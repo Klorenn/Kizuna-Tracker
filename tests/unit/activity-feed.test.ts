@@ -1,5 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
-import { F1, FIXTURE, ME, NOW, feedClient } from './support/feed-fixture'
+import { F1, F3, FIXTURE, ME, NOW, feedClient } from './support/feed-fixture'
+
+const ID2 = '00000000-0000-4000-8000-000000000002'
 
 vi.mock('server-only', () => ({}))
 const { loadFeedPage } = await import('@/lib/activity-feed')
@@ -66,7 +68,24 @@ describe('loadFeedPage: round trips', () => {
     expect(trips[0]).toBe('rpc:friend_feed')
     // no table read of the checkins feed, no per-habit or follow-up serial query
     expect(trips.filter((t) => t === 'checkins')).toEqual([])
-    expect(trips.slice(1).sort()).toEqual(['challenge_items', 'checkin_items', 'habit_items', 'public_profiles', 'rpc:checkin_dates'].sort())
+    expect(trips.slice(1).sort()).toEqual(
+      ['challenge_items', 'checkin_items', 'habit_items', 'public_profiles', 'rpc:checkin_dates', 'rpc:checkin_reactions_for'].sort(),
+    )
+  })
+
+  test('reactions: one checkin_reactions_for call for the whole page (no N+1), summarized per entry', async () => {
+    const reactions = [
+      { checkin_id: ID2, user_id: ME, emoji: '🔥', display_name: 'Yo' },
+      { checkin_id: ID2, user_id: F3, emoji: '🔥', display_name: 'Beto Soto' },
+      { checkin_id: ID2, user_id: F3, emoji: '😀', display_name: 'Beto Soto' },
+    ]
+    const { page, rpcCalls } = await run({}, { ...FIXTURE, reactions })
+    const calls = rpcCalls.filter((c) => c.name === 'checkin_reactions_for')
+    expect(calls).toHaveLength(1)
+    expect((calls[0].params.p_checkins as string[]).sort()).toEqual(page.items.map((e) => e.id).sort())
+    const entry = page.items.find((e) => e.id === ID2)!
+    expect(entry.reactions).toEqual({ counts: [{ emoji: '🔥', count: 2, names: ['Tú', 'Beto Soto'] }], mine: '🔥' })
+    expect(page.items.find((e) => e.id !== ID2)!.reactions).toEqual({ counts: [], mine: null })
   })
 
   test('the streak history is one checkin_dates call for the habits on the page', async () => {

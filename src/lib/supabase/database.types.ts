@@ -627,6 +627,49 @@ export type Database = {
           },
         ]
       }
+      checkin_reactions: {
+        Row: {
+          checkin_id: string
+          created_at: string
+          emoji: string
+          user_id: string
+        }
+        Insert: {
+          checkin_id: string
+          created_at?: string
+          emoji: string
+          user_id: string
+        }
+        Update: {
+          checkin_id?: string
+          created_at?: string
+          emoji?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "checkin_reactions_checkin_id_fkey"
+            columns: ["checkin_id"]
+            isOneToOne: false
+            referencedRelation: "checkins"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "checkin_reactions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "checkin_reactions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       checkins: {
         Row: {
           created_at: string
@@ -2449,6 +2492,7 @@ export type Database = {
           id: string
           last_name: string
           notify_reminder: boolean
+          notify_social: boolean
           notify_streak_risk: boolean
           notify_weekly_summary: boolean
           reminder_time: string
@@ -2471,6 +2515,7 @@ export type Database = {
           id: string
           last_name: string
           notify_reminder?: boolean
+          notify_social?: boolean
           notify_streak_risk?: boolean
           notify_weekly_summary?: boolean
           reminder_time?: string
@@ -2493,6 +2538,7 @@ export type Database = {
           id?: string
           last_name?: string
           notify_reminder?: boolean
+          notify_social?: boolean
           notify_streak_risk?: boolean
           notify_weekly_summary?: boolean
           reminder_time?: string
@@ -3396,6 +3442,15 @@ export type Database = {
           habit_id: string
         }[]
       }
+      checkin_reactions_for: {
+        Args: { p_checkins: string[] }
+        Returns: {
+          checkin_id: string
+          display_name: string
+          emoji: string
+          user_id: string
+        }[]
+      }
       close_due_group_weeks: { Args: { p_now?: string }; Returns: number }
       complete_day_from_items: {
         Args: { p_date: string; p_habit_id: string; p_user_id: string }
@@ -3900,6 +3955,10 @@ export type Database = {
       reject_group_checkin: {
         Args: { p_checkin_id: string; p_group_id: string; p_reason: string }
         Returns: undefined
+      }
+      react_to_checkin: {
+        Args: { p_checkin: string; p_emoji: string }
+        Returns: string
       }
       reminder_candidates: {
         Args: never

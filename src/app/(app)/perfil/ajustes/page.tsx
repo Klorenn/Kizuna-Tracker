@@ -109,7 +109,7 @@ export default async function AjustesPage() {
             <LoadFailed href="/perfil/ajustes" />
           </div>
         ) : (
-          <NotifyPrefSwitches streakRisk={notifyPrefs.streakRisk} weeklySummary={notifyPrefs.weeklySummary} />
+          <NotifyPrefSwitches streakRisk={notifyPrefs.streakRisk} weeklySummary={notifyPrefs.weeklySummary} social={notifyPrefs.social} />
         )}
       </ListSection>
 

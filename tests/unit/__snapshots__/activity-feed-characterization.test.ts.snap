@@ -25,6 +25,10 @@ exports[`loadFeedPage output (characterization) > the whole first page: same ite
         "username": "beto",
       },
       "photoUrl": "https://signed.test/44444444-4444-4444-8444-444444444444/00000000-0000-4000-8000-000000000001.jpg?t=1",
+      "reactions": {
+        "counts": [],
+        "mine": null,
+      },
       "status": {
         "challengeId": "ch1",
         "hours": 23,
@@ -55,6 +59,10 @@ exports[`loadFeedPage output (characterization) > the whole first page: same ite
         "username": "ana",
       },
       "photoUrl": null,
+      "reactions": {
+        "counts": [],
+        "mine": null,
+      },
       "status": null,
       "streak": {
         "milestone": true,
@@ -84,6 +92,10 @@ exports[`loadFeedPage output (characterization) > the whole first page: same ite
         "username": "",
       },
       "photoUrl": null,
+      "reactions": {
+        "counts": [],
+        "mine": null,
+      },
       "status": null,
       "streak": null,
       "time": "17:00",
@@ -110,6 +122,10 @@ exports[`loadFeedPage output (characterization) > the whole first page: same ite
         "username": "ana",
       },
       "photoUrl": null,
+      "reactions": {
+        "counts": [],
+        "mine": null,
+      },
       "status": null,
       "streak": {
         "milestone": false,
@@ -139,6 +155,10 @@ exports[`loadFeedPage output (characterization) > the whole first page: same ite
         "username": "ana",
       },
       "photoUrl": null,
+      "reactions": {
+        "counts": [],
+        "mine": null,
+      },
       "status": {
         "byMe": true,
         "kind": "rejected",
@@ -168,6 +188,10 @@ exports[`loadFeedPage output (characterization) > the whole first page: same ite
         "username": "",
       },
       "photoUrl": null,
+      "reactions": {
+        "counts": [],
+        "mine": null,
+      },
       "status": null,
       "streak": null,
       "time": "03:00",
@@ -194,6 +218,10 @@ exports[`loadFeedPage output (characterization) > the whole first page: same ite
         "username": "ana",
       },
       "photoUrl": null,
+      "reactions": {
+        "counts": [],
+        "mine": null,
+      },
       "status": null,
       "streak": null,
       "time": "02:00",

@@ -35,6 +35,8 @@ export type Db = {
   checkinItems: { habit_id: string; local_date: string }[]
   challenges: Record<string, unknown>[]
   profiles: { id: string; username: string; display_name: string; avatar_path: string | null; avatar_preset: number | null }[]
+  /** Reactions on the visible check-ins (checkin_reactions_for). */
+  reactions?: { checkin_id: string; user_id: string; emoji: string; display_name: string | null }[]
 }
 
 const row = (id: string, user_id: string, habit_id: string, local_date: string, time: string, over: Partial<Row> = {}): Row => ({
@@ -166,6 +168,10 @@ export function feedClient(db: Db = FIXTURE) {
             habit_target_per_week: h?.target_per_week ?? null,
           }
         })
+    }
+    if (name === 'checkin_reactions_for') {
+      const ids = p.p_checkins as string[]
+      return (db.reactions ?? []).filter((r) => ids.includes(r.checkin_id))
     }
     if (name === 'checkin_dates') {
       const ids = p.p_habit_ids as string[]

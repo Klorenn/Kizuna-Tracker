@@ -2,6 +2,7 @@ import { addDays } from '@/domain/dates'
 import { dailyStreak, weeklyStreak } from '@/domain/streaks'
 import type { HabitColor } from '@/domain/habit-colors'
 import type { Frequency, LocalDate } from '@/domain/types'
+import type { ReactionSummary } from '@/lib/reactions'
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 const WEEKDAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
@@ -223,6 +224,8 @@ export type FeedEntry = {
   photoUrl: string | null
   streak: { text: string; milestone: boolean } | null
   status: ReviewStatus
+  /** Who reacted with what (the viewer's own pick in `mine`). */
+  reactions: ReactionSummary
 }
 
 export type FeedPage = { items: FeedEntry[]; next: FeedCursor | null }

@@ -1,9 +1,12 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { FeedItem } from '@/components/FeedItem'
 import { ActivityDays } from '@/components/friends/ActivityItem'
 import type { FeedEntry } from '@/lib/feed'
+
+// the reaction buttons call a server action: a render test never reaches it
+vi.mock('@/app/(app)/amigos/social-actions', () => ({ reactToCheckin: vi.fn() }))
 
 const entry = (n: number, photo: boolean): FeedEntry => ({
   id: `00000000-0000-4000-8000-00000000000${n}`,
@@ -17,6 +20,7 @@ const entry = (n: number, photo: boolean): FeedEntry => ({
   photoUrl: photo ? `https://signed.test/${n}.jpg?t=1` : null,
   streak: null,
   status: null,
+  reactions: { counts: [], mine: null },
 })
 
 const imgs = (html: string) => [...html.matchAll(/<img [^>]*>/g)].map((m) => m[0]).filter((t) => t.includes('signed.test'))

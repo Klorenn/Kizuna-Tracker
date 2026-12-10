@@ -2,6 +2,7 @@ import "server-only";
 import { addDays } from "@/domain/dates";
 import { toHabitColor } from "@/domain/habit-colors";
 import { avatarUrl } from "@/lib/avatar";
+import { emptyReactions, summarizeReactions } from "@/lib/reactions";
 import { loadCheckinDates } from "@/lib/checkin-dates";
 import { challengeFrequency } from "@/lib/challenge-view";
 import {
@@ -81,7 +82,7 @@ export async function loadFeedPage(
   const photoPaths = rows.flatMap((r) => (r.photo_path ? [r.photo_path] : []));
 
   // everything the page needs besides the rows, in one parallel batch
-  const [{ data: people }, history, { data: items }, { data: done }, { data: reviewRows }, signed] = await Promise.all([
+  const [{ data: people }, history, { data: items }, { data: done }, { data: reviewRows }, signed, { data: reactionRows }] = await Promise.all([
     supabase.from("public_profiles").select("id,username,display_name,avatar_path,avatar_preset").in("id", userIds),
     // streak context: one row per habit with its dates since `from` (no row cap to page past)
     loadCheckinDates(supabase, habitIds, from),
@@ -103,6 +104,8 @@ export async function loadFeedPage(
     photoPaths.length
       ? supabase.storage.from("proofs").createSignedUrls(photoPaths, SIGNED_SECONDS)
       : Promise.resolve({ data: [] }),
+    // every reaction of the page with its reactor's name, in one read (reactions are decoration: a failed read is none)
+    supabase.rpc("checkin_reactions_for", { p_checkins: rows.map((r) => r.id) }),
   ]);
   if (!history.ok) throw new Error("checkin_dates failed");
 
@@ -117,6 +120,7 @@ export async function loadFeedPage(
   }
 
   const reviewItems = (reviewRows ?? []) as unknown as ReviewItemRow[];
+  const reactions = summarizeReactions(reactionRows ?? [], me);
   const byId = new Map((people ?? []).map((p) => [p.id, p]));
   // oldest first and up to the newest day on the page, as the streak context expects
   const datesByHabit = new Map<string, string[]>(
@@ -165,6 +169,7 @@ export async function loadFeedPage(
               from,
             ),
       status: reviewStatus(r, me, reviewItemsOf(reviewItems), now),
+      reactions: reactions.get(r.id) ?? emptyReactions(),
     };
   });
   const last = rows[rows.length - 1];
