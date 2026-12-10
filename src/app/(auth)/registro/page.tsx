@@ -15,7 +15,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Input } from "@/components/ui/Input";
-import { localDate } from "@/domain/dates";
+import { deviceTimeZone, localDate } from "@/domain/dates";
 import { pickRandomPreset } from "@/lib/avatar-presets";
 import {
   UNDERAGE_ERROR,
@@ -40,10 +40,6 @@ const COPY: Record<SignupStep, { title: string; subtitle: string }> = {
 };
 
 const FIGMA_UNDERAGE_HINT = "Debes tener 18 años o más.";
-
-function browserTimezone() {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-}
 
 function pad(v: string, n: number) {
   return v.length === 0 ? "" : v.padStart(n, "0");
@@ -137,7 +133,7 @@ export default function RegistroPage() {
   const [showPw, setShowPw] = useState(false);
   const [availability, setAvailability] = useState<Availability>("idle");
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [today] = useState(() => localDate(new Date(), browserTimezone()));
+  const [today] = useState(() => localDate(new Date(), deviceTimeZone()));
   // Random cat preselected once (lazy init, so it survives re-renders and step changes).
   // Hydration-safe only because step 1 is what SSR renders and the picker lives on step 3: if a
   // step is ever restored on load, move this pick into an effect (server and client would differ).
@@ -214,7 +210,7 @@ export default function RegistroPage() {
     const full: SignupInput = {
       ...form,
       birthDate,
-      timezone: browserTimezone(),
+      timezone: deviceTimeZone(),
       avatarPreset,
     };
     const result = validateSignup(full, today);

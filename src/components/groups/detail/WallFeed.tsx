@@ -17,7 +17,7 @@ import { LoadFailed } from "@/components/LoadFailed";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { localDate } from "@/domain/dates";
+import { deviceTimeZone, localDate } from "@/domain/dates";
 import { toHabitColor } from "@/domain/habit-colors";
 import { groupByDay } from "@/lib/feed";
 import type { GroupActions, GroupResult, GroupWallCursor, GroupWallItem, GroupWallPage } from "@/lib/groups-contract";
@@ -142,7 +142,7 @@ function useToday(provided: string | undefined): string | null {
   const [device, setDevice] = useState<string | null>(null);
   useEffect(() => {
     // the device clock is only consulted when the page gave no date
-    if (!provided) setDevice(localDate(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone));
+    if (!provided) setDevice(localDate(new Date(), deviceTimeZone()));
   }, [provided]);
   // null until known: the labels are plain dates (never "Hoy"/"Ayer"), equal on server and first client render
   return provided ?? device;

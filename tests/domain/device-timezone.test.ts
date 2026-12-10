@@ -1,0 +1,54 @@
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { deviceTimeZone, localDate, safeTimeZone } from '@/domain/dates'
+
+// Android WebView / Chromium report "Etc/Unknown" when ICU can't map the host zone.
+// TZDate then yields NaN and date-fns `format` throws "RangeError: Invalid time value"
+// inside the /registro useState initializer (prod crash, release 0660ed9).
+describe('device timezone', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  test('the crash: localDate on an unknown zone throws', () => {
+    expect(() => localDate(new Date(), 'Etc/Unknown')).toThrow(RangeError)
+  })
+
+  test.each([['Etc/Unknown'], [''], ['garbage/Zone'], [undefined], [null], [42]])(
+    'safeTimeZone(%j) falls back to UTC',
+    (tz) => {
+      expect(safeTimeZone(tz)).toBe('UTC')
+    },
+  )
+
+  test('safeTimeZone keeps a real IANA zone', () => {
+    expect(safeTimeZone('America/Santiago')).toBe('America/Santiago')
+  })
+
+  test('deviceTimeZone survives a WebView that reports Etc/Unknown', () => {
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+      timeZone: 'Etc/Unknown',
+    } as Intl.ResolvedDateTimeFormatOptions)
+    const tz = deviceTimeZone()
+    expect(tz).toBe('UTC')
+    expect(() => localDate(new Date(), tz)).not.toThrow()
+  })
+
+  test('deviceTimeZone survives a WebView with no timeZone at all', () => {
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue(
+      {} as Intl.ResolvedDateTimeFormatOptions,
+    )
+    expect(deviceTimeZone()).toBe('UTC')
+  })
+
+  test('deviceTimeZone survives Intl throwing', () => {
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(() => {
+      throw new RangeError('boom')
+    })
+    expect(deviceTimeZone()).toBe('UTC')
+  })
+
+  test('deviceTimeZone returns the device zone when valid', () => {
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+      timeZone: 'America/Santiago',
+    } as Intl.ResolvedDateTimeFormatOptions)
+    expect(deviceTimeZone()).toBe('America/Santiago')
+  })
+})
