@@ -14,6 +14,8 @@
 --     leaves those habits out of the daily reminder. notify_reminder off still means no reminders.
 --  4. habits.position: the owner's order on Hoy (backfilled by creation; a new habit goes last via a
 --     trigger). move_habit() moves one of your own live habits up or down; clients never write it.
+--  5. (calendar cells: UI only, nothing here)
+--  6. notification_targets() (streak_risk / weekly_summary) skips banned accounts, like the reminders.
 -- Idempotent: safe to run twice.
 begin;
 
@@ -472,5 +474,32 @@ end;
 $$;
 revoke execute on function public.move_habit(uuid, text) from public, anon;
 grant execute on function public.move_habit(uuid, text) to authenticated;
+
+-- ============================================================ 6. no streak / weekly pushes to banned users
+-- Same signature and grants as 20261128090000; adds the ban check reminder_candidates already has.
+create or replace function public.notification_targets(p_kind text)
+returns table (user_id uuid, timezone text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.id, p.timezone
+  from public.profiles p
+  where p.deleted_at is null
+    and (
+      (p_kind = 'streak_risk' and p.notify_streak_risk)
+      or (p_kind = 'weekly_summary' and p.notify_weekly_summary)
+    )
+    -- a banned account (admin panel) gets no scheduled pushes while the ban lasts
+    and not exists (select 1 from auth.users au where au.id = p.id and au.banned_until > pg_catalog.now())
+    and (
+      exists (select 1 from public.push_subscriptions s where s.user_id = p.id)
+      or exists (select 1 from public.device_push_tokens d where d.user_id = p.id)
+    )
+  order by p.id;
+$$;
+revoke execute on function public.notification_targets(text) from public, anon, authenticated;
+grant execute on function public.notification_targets(text) to service_role;
 
 commit;
