@@ -34,7 +34,7 @@ export async function loadMonthDays(
   supabase: Supabase,
   opts: {
     userId: string;
-    habits: ({ id: string; created_at: string; log_type?: string } & QuantityColumns)[];
+    habits: ({ id: string; created_at: string; log_type?: string; weekdays?: number[] | null } & QuantityColumns)[];
     month: MonthKey;
     today: LocalDate;
     timezone: string;
@@ -44,9 +44,11 @@ export async function loadMonthDays(
      * someone else's calendar must never do.
      */
     includeLogs?: boolean;
+    /** Streak-freeze days by habit id: the owner's own calendar only. */
+    frozen?: Map<string, LocalDate[]>;
   },
 ): Promise<Record<LocalDate, HabitDay[]>> {
-  const { userId, habits, month, today, timezone, includeLogs = false } = opts;
+  const { userId, habits, month, today, timezone, includeLogs = false, frozen } = opts;
   if (habits.length === 0) return {};
   const ids = habits.map((h) => h.id);
   const { first, last } = monthBounds(month);
@@ -115,6 +117,8 @@ export async function loadMonthDays(
     habits: habits.map((h) => ({
       id: h.id,
       since: local(h.created_at),
+      weekdays: h.weekdays ?? null,
+      frozen: frozen?.get(h.id) ?? [],
       items: items
         .filter((i) => i.habit_id === h.id)
         .map((i) => ({

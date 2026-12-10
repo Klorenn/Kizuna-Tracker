@@ -8,6 +8,7 @@ import { formatDuration } from './time'
 import type { IconKey, Visibility } from './presets'
 import { dailyStreak, weeklyStreak } from './streaks'
 import type { Frequency, LocalDate } from './types'
+import { frequencyFromRow, scheduledOn, weekdaysLabel } from './weekdays'
 
 export type HabitInput = {
   id: string
@@ -17,6 +18,8 @@ export type HabitInput = {
   requires_photo: boolean
   frequency_type: string
   target_per_week: number | null
+  /** ISO weekdays a daily habit is due (null or absent = every day; older readers omit it) */
+  weekdays?: number[] | null
   color?: string | null
   preset?: string | null
   log_type?: string | null
@@ -54,6 +57,10 @@ export type TodayRow = {
   preset: string | null
   frequency: Frequency
   done: boolean
+  /** a daily habit on one of its rest days: not pending, out of the day's total unless done (a bonus) */
+  restsToday: boolean
+  /** yesterday was missed and a streak freeze protected it */
+  frozenYesterday: boolean
   streak: number
   weekCount: number
   items: TodayItem[]
@@ -73,6 +80,8 @@ export function buildToday(input: {
   logs?: Record<string, TodayLog | TodayLog[]>
   /** today's quantity sums by habit_id, oldest first */
   quantity?: Record<string, { id: string; amount: number; at: string }[]>
+  /** streak-freeze dates by habit_id (claim_streak_freezes); absent = none */
+  frozen?: Map<string, LocalDate[]>
   today: LocalDate
   timeZone: string
 }): { rows: TodayRow[]; doneCount: number; total: number; bestDailyStreak: number } {
@@ -84,14 +93,12 @@ export function buildToday(input: {
   )
 
   const rows: TodayRow[] = input.habits.map((h) => {
-    const frequency: Frequency =
-      h.frequency_type === 'weekly'
-        ? { type: 'weekly', target: h.target_per_week ?? 1 }
-        : { type: 'daily' }
+    const frequency: Frequency = frequencyFromRow(h)
     const dates = input.checkins.filter((c) => c.habit_id === h.id).map((c) => c.local_date)
+    const frozen = input.frozen?.get(h.id) ?? []
     const streak =
       frequency.type === 'daily'
-        ? dailyStreak(dates, today)
+        ? dailyStreak(dates, today, { weekdays: frequency.weekdays, frozen })
         : weeklyStreak(dates, frequency.target, today)
     const weekCount = new Set(dates.filter((d) => d >= monday && d <= sunday)).size
     const items = input.items
@@ -117,6 +124,8 @@ export function buildToday(input: {
       preset: h.preset ?? null,
       frequency,
       done: dates.includes(today),
+      restsToday: !scheduledOn(frequency, today),
+      frozenYesterday: frequency.type === 'daily' && frozen.includes(addDays(today, -1)),
       streak,
       weekCount,
       items,
@@ -127,10 +136,12 @@ export function buildToday(input: {
   })
 
   const dailyStreaks = rows.filter((r) => r.frequency.type === 'daily').map((r) => r.streak)
+  // a habit resting today only joins the day's count when done anyway (a bonus never lowers the ratio)
+  const counted = rows.filter((r) => !r.restsToday || r.done)
   return {
     rows,
-    doneCount: rows.filter((r) => r.done).length,
-    total: rows.length,
+    doneCount: counted.filter((r) => r.done).length,
+    total: counted.length,
     bestDailyStreak: dailyStreaks.length ? Math.max(...dailyStreaks) : 0,
   }
 }
@@ -206,7 +217,9 @@ export function baseSubtitle(row: TodayRow): string {
   if (row.frequency.type === 'weekly') {
     return `${row.weekCount} de ${row.frequency.target} esta semana`
   }
-  return row.items.length > 0 ? `Diario · ${row.items.length} pasos` : 'Diario'
+  if (row.restsToday && !row.done) return 'Hoy descansa'
+  const days = row.frequency.weekdays ? weekdaysLabel(row.frequency.weekdays) : 'Diario'
+  return row.items.length > 0 ? `${days} · ${row.items.length} pasos` : days
 }
 
 export function habitSubtitle(row: TodayRow): string {

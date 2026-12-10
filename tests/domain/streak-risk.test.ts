@@ -65,4 +65,12 @@ describe('streakAtRisk', () => {
     expect(r).toEqual({ habitName: 'Gym', streak: 6, more: 0 })
   })
   it('returns null with no habits', () => expect(streakAtRisk([], TODAY)).toBeNull())
+  it('a habit resting today is never at risk (2026-11-22 is a Sunday)', () => {
+    expect(streakAtRisk([habit({ frequency: { type: 'daily', weekdays: [1, 2, 3, 4, 5, 6] } })], TODAY)).toBeNull()
+  })
+  it('a frozen day keeps the streak that is at risk', () => {
+    const dates = [...run(4, '2026-11-20')]
+    expect(streakAtRisk([habit({ dates, frozen: ['2026-11-21'] })], TODAY)).toMatchObject({ streak: 4 })
+    expect(streakAtRisk([habit({ dates })], TODAY)).toBeNull()
+  })
 })

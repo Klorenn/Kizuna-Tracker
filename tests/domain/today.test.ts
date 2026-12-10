@@ -229,3 +229,43 @@ describe('undoLosesCopy', () => {
     expect(undoLosesCopy(row({ logType: 'reading', log: null }))).toBeNull()
   })
 })
+
+describe('buildToday: specific weekdays and freezes', () => {
+  // 2026-11-24 is a Tuesday
+  const base = { items: [], itemChecks: [], today: '2026-11-24', timeZone: 'UTC' }
+  it('a habit resting today is not pending: out of the total, streak kept', () => {
+    const r = buildToday({
+      ...base,
+      habits: [habit({ weekdays: [1, 3, 5] }), habit({ id: 'h2', name: 'Agua' })],
+      checkins: [
+        { habit_id: 'h1', local_date: '2026-11-20' },
+        { habit_id: 'h1', local_date: '2026-11-23' },
+      ],
+    })
+    expect(r.rows[0]).toMatchObject({ id: 'h1', restsToday: true, done: false, streak: 2, frequency: { type: 'daily', weekdays: [1, 3, 5] } })
+    expect(habitSubtitle(r.rows[0])).toBe('Hoy descansa')
+    expect(r.rows[1].restsToday).toBe(false)
+    expect(r).toMatchObject({ doneCount: 0, total: 1 })
+  })
+  it('a check-in on a rest day counts as a bonus in the totals', () => {
+    const r = buildToday({ ...base, habits: [habit({ weekdays: [1] })], checkins: [{ habit_id: 'h1', local_date: '2026-11-24' }] })
+    expect(r.rows[0]).toMatchObject({ done: true, restsToday: true })
+    expect(r).toMatchObject({ doneCount: 1, total: 1 })
+  })
+  it('a due day shows the days in the subtitle', () => {
+    const r = buildToday({ ...base, habits: [habit({ weekdays: [2, 4] })], checkins: [] })
+    expect(habitSubtitle(r.rows[0])).toBe('M · J')
+  })
+  it('frozen days keep the streak', () => {
+    const r = buildToday({
+      ...base,
+      habits: [habit()],
+      checkins: [
+        { habit_id: 'h1', local_date: '2026-11-21' },
+        { habit_id: 'h1', local_date: '2026-11-22' },
+      ],
+      frozen: new Map([['h1', ['2026-11-23']]]),
+    })
+    expect(r.rows[0]).toMatchObject({ streak: 2, frozenYesterday: true })
+  })
+})

@@ -4,12 +4,21 @@ import { dayLabel, monthBounds, monthGrid, type MonthKey } from '@/domain/calend
 import { addDays } from '@/domain/dates'
 import { progressLabel } from '@/domain/quantity'
 import type { LocalDate } from '@/domain/types'
+import { isScheduled } from '@/domain/weekdays'
 import { REJECT_REASONS, type RejectReason } from '@/lib/challenge-form'
 import type { DayLog } from '@/lib/logs-data'
 
 /** An item (step) of a habit, active from `since` and until the day before `until`. */
 export type CalendarItem = { id: string; label: string; position: number; since: LocalDate; until: LocalDate | null }
-export type CalendarHabitInput = { id: string; since: LocalDate; items: CalendarItem[] }
+export type CalendarHabitInput = {
+  id: string
+  since: LocalDate
+  items: CalendarItem[]
+  /** ISO weekdays a daily habit is due; absent = every day */
+  weekdays?: readonly number[] | null
+  /** days a streak freeze protected (the owner's own views only) */
+  frozen?: readonly LocalDate[]
+}
 
 export type CheckinRow = {
   id: string
@@ -28,8 +37,11 @@ export type CheckinItemRow = {
   photo_path: string | null
 }
 
-/** done: counted check-in. rejected: a friend rejected its photo. partial: some items, no check-in. */
-export type DayStatus = 'done' | 'rejected' | 'partial' | 'pending' | 'none'
+/**
+ * done: counted check-in. rejected: a friend rejected its photo. partial: some items, no check-in.
+ * frozen: missed, but a streak freeze protected it. rest: not a day the habit is due (never missed).
+ */
+export type DayStatus = 'done' | 'rejected' | 'partial' | 'pending' | 'none' | 'frozen' | 'rest'
 
 export type HabitDay = {
   habitId: string
@@ -81,6 +93,7 @@ export function buildDaySummaries(input: {
     else itemsBy.set(k, [ci])
   }
 
+  const frozenBy = new Set(habits.flatMap((h) => (h.frozen ?? []).map((d) => key(h.id, d))))
   const out: Record<LocalDate, HabitDay[]> = {}
   for (const date of input.dates) {
     if (date > today) continue
@@ -129,6 +142,10 @@ export function buildDaySummaries(input: {
         // sums under the goal: no check-in yet, the day is in progress (the ring of the steps pattern)
         status = 'partial'
         time = quantity.entries[quantity.entries.length - 1]?.time ?? null
+      } else if (frozenBy.has(key(habit.id, date))) {
+        status = 'frozen'
+      } else if (!isScheduled(habit.weekdays, date)) {
+        status = 'rest'
       } else {
         status = date === today ? 'pending' : 'none'
       }
@@ -169,6 +186,10 @@ function statusPhrase(e: HabitDay): string {
       return e.items ? `${e.items.done} de ${e.items.total}` : (e.progressLabel ?? 'en progreso')
     case 'pending':
       return 'pendiente'
+    case 'frozen':
+      return 'salvado por un protector'
+    case 'rest':
+      return 'descansa'
     default:
       return 'no registrado'
   }
@@ -198,13 +219,14 @@ export type MonthOverview = { month: MonthKey; daysDone: number; bestRun: number
 export function monthOverview(
   month: MonthKey,
   doneByDay: Record<LocalDate, number>,
-  habits: { since: LocalDate }[],
+  habits: { since: LocalDate; weekdays?: readonly number[] | null }[],
   today: LocalDate,
 ): MonthOverview {
   const level = (date: LocalDate): OverviewCell['level'] => {
     const done = doneByDay[date] ?? 0
     if (done <= 0) return 0
-    const active = Math.max(done, habits.filter((h) => h.since <= date).length, 1)
+    // only habits due that day: a rest day is never a miss
+    const active = Math.max(done, habits.filter((h) => h.since <= date && isScheduled(h.weekdays, date)).length, 1)
     const ratio = done / active
     return ratio >= 1 ? 4 : ratio >= 2 / 3 ? 3 : ratio >= 1 / 3 ? 2 : 1
   }

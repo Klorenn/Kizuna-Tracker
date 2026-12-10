@@ -91,6 +91,17 @@ describe('profileStreaks', () => {
     const weekly = { frequency_type: 'weekly', target_per_week: 1, dates: [] as string[] }
     expect(profileStreaks([daily, weekly], today).current).toEqual({ value: 0, unit: 'days' })
   })
+  test('días específicos y protectores: descansos y días protegidos no cortan', () => {
+    // 2026-11-25 es miércoles; hábito L-X-V hecho lun 23, vie 20; mié 18 protegido; lun 16 hecho
+    const lmv = {
+      frequency_type: 'daily',
+      target_per_week: null,
+      weekdays: [1, 3, 5],
+      frozen: ['2026-11-18'],
+      dates: ['2026-11-16', '2026-11-20', '2026-11-23'],
+    }
+    expect(profileStreaks([lmv], today)).toEqual({ current: { value: 3, unit: 'days' }, best: { value: 3, unit: 'days' } })
+  })
 })
 
 describe('stackRows', () => {

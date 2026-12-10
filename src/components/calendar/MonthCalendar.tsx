@@ -295,15 +295,18 @@ export function MonthCalendar({
             ? "bg-(--habit-soft) font-semibold text-ink"
             : status === "rejected"
               ? "border border-dashed border-outline-strong text-ink"
-              : "text-ink";
+              : status === "rest"
+                ? "text-muted opacity-60"
+                : "text-ink";
       face = (
         <span
           data-habit-color={habit?.color}
-          className={`flex size-9 items-center justify-center rounded-full font-mono text-[13px] tabular-nums ${fill} ${ring} ${focusRing} ${
+          className={`relative flex size-9 items-center justify-center rounded-full font-mono text-[13px] tabular-nums ${fill} ${ring} ${focusRing} ${
             isToday ? "font-semibold" : ""
           }`}
         >
           {n}
+          {status === "frozen" ? <FrozenMark /> : null}
         </span>
       );
     } else {
@@ -311,14 +314,16 @@ export function MonthCalendar({
       // only a rejected check-in that day: dashed outline (shape, not color), explained in the legend
       const rejected = onlyRejected(entries) ? "border border-dashed border-outline-strong" : "";
       const shownMarks = marks.length > MAX_MARKS ? marks.slice(0, MAX_MARKS - 1) : marks;
+      const frozen = entries.some((e) => e.status === "frozen");
       face = (
         <>
           <span
-            className={`flex size-[30px] items-center justify-center rounded-full font-mono text-[13px] tabular-nums text-ink ${rejected} ${ring} ${focusRing} ${
+            className={`relative flex size-[30px] items-center justify-center rounded-full font-mono text-[13px] tabular-nums text-ink ${rejected} ${ring} ${focusRing} ${
               isToday || done.length > 0 ? "font-semibold" : ""
             }`}
           >
             {n}
+            {frozen ? <FrozenMark /> : null}
           </span>
           <span aria-hidden className="flex h-[6px] items-center gap-[2px]">
             {shownMarks.map((e) => (
@@ -464,6 +469,8 @@ export function MonthCalendar({
           </ul>
         )}
         {mode === "all" && statuses.has("partial") ? <p>Punto lleno: hecho. Punto hueco: en progreso.</p> : null}
+        {statuses.has("frozen") ? <p>❄️ Un protector salvó tu racha ese día.</p> : null}
+        {mode === "single" && statuses.has("rest") ? <p>Días tenues: descansa, no corta la racha.</p> : null}
         {rejectedOnlyDays ? (
           <p className="flex items-center gap-1.5">
             <span aria-hidden className="size-2.5 shrink-0 rounded-full border border-dashed border-outline-strong" />
@@ -488,5 +495,14 @@ export function MonthCalendar({
         />
       ) : null}
     </div>
+  );
+}
+
+/** A streak freeze saved this day: a small snowflake on the corner (the cell's aria-label says it in words). */
+function FrozenMark() {
+  return (
+    <span aria-hidden className="pointer-events-none absolute -right-1 -top-1 text-[11px] leading-none">
+      ❄️
+    </span>
   );
 }

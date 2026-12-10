@@ -25,7 +25,10 @@ import { checkinDateAllowed } from "@/domain/checkin-window";
 import { addDays, localDate } from "@/domain/dates";
 import { toHabitColor } from "@/domain/habit-colors";
 import { LOG_TYPES, type LogType } from "@/domain/logs";
-import { bestStreak, dailyStreak, weeklyStreak } from "@/domain/streaks";
+import { habitStreaks } from "@/domain/streaks";
+import { frequencyFromRow } from "@/domain/weekdays";
+import { FreezeCard } from "@/components/FreezeCard";
+import { claimFreezes } from "@/lib/today-core";
 import type { Frequency, LocalDate } from "@/domain/types";
 import { loadFirstCheckinDate, loadMonthDays, loadMonthWeights } from "@/lib/calendar-data";
 import { monthOverview } from "@/lib/calendar-days";
@@ -175,23 +178,27 @@ export default async function ResumenPage({
   const supabase = await createServerClient();
   const user = await getSessionUser();
   if (!user) redirect("/bienvenida");
-  const [profile, habitsRes, plus] = await Promise.all([
+  const [profile, habitsRes, plus, freezes] = await Promise.all([
     getViewerProfile(),
     supabase
       .from("habits")
       .select(
-        "id,name,icon,color,frequency_type,target_per_week,created_at,log_type,requires_photo,quantity_unit,quantity_label,quantity_target,quantity_step,quantity_display,glass_ml",
+        "id,name,icon,color,frequency_type,target_per_week,weekdays,created_at,log_type,requires_photo,quantity_unit,quantity_label,quantity_target,quantity_step,quantity_display,glass_ml",
       )
       .eq("user_id", user.id)
       .is("archived_at", null)
       .order("position").order("created_at")
       .order("id"),
     loadPlusAccess(supabase),
+    // applies pending streak freezes before any streak below is counted; null = none shown
+    claimFreezes(supabase),
   ]);
   if (!profile) redirect("/login?error=perfil");
+  const frozenOf = (id: string): LocalDate[] => freezes?.byHabit.get(id) ?? [];
   const hasPlus = plus.hasPlus;
   const habits = readRows(habitsRes).map((x) => ({
     ...x,
+    frozen: freezes?.byHabit.get(x.id) ?? [],
     color: toHabitColor(x.color),
     logType: ((LOG_TYPES as readonly string[]).includes(x.log_type) ? x.log_type : "none") as LogType,
   }));
@@ -242,7 +249,7 @@ export default async function ResumenPage({
     : prefetchMonth(monthGuess(mes, current), (m) =>
         // weigh-ins are private: this is the owner's own calendar, read with their session
         Promise.all([
-          loadMonthDays(supabase, { userId: user.id, habits: selected, month: m, today, timezone: tz, includeLogs: true }),
+          loadMonthDays(supabase, { userId: user.id, habits: selected, month: m, today, timezone: tz, includeLogs: true, frozen: freezes?.byHabit }),
           loadMonthWeights(supabase, user.id, m),
         ]),
       );
@@ -301,7 +308,7 @@ export default async function ResumenPage({
   if (monthsView) {
     const doneByDay: Record<LocalDate, number> = {};
     for (const x of history) for (const d of new Set(x.dates)) doneByDay[d] = (doneByDay[d] ?? 0) + 1;
-    const starts = selected.map((x) => ({ since: since(x) }));
+    const starts = selected.map((x) => ({ since: since(x), weekdays: x.weekdays }));
     const months = recentMonths(current, earliest, hasPlus ? 36 : 12);
     calendarSection = (
       <>
@@ -351,6 +358,8 @@ export default async function ResumenPage({
     );
   }
 
+  const freezeCard = freezes ? <FreezeCard left={freezes.left} allowance={freezes.allowance} plus={hasPlus} /> : null;
+
   if (showAll) {
     const { current: currentStreak, best } = profileStreaks(history, today);
     const weekBuckets = weeklyCounts([], 8, today).map((w) => w.weekStart);
@@ -373,6 +382,8 @@ export default async function ResumenPage({
 
         {calendarSection}
 
+        {freezeCard}
+
         {registros}
 
         <SectionHeader label="Últimas 8 semanas" action="Check-ins" />
@@ -389,14 +400,8 @@ export default async function ResumenPage({
   }
 
   const dates = history[0].dates;
-  const frequency: Frequency =
-    habit.frequency_type === "weekly"
-      ? { type: "weekly", target: habit.target_per_week ?? 1 }
-      : { type: "daily" };
-  const currentStreak =
-    frequency.type === "daily" ? dailyStreak(dates, today) : weeklyStreak(dates, frequency.target, today);
-  const best = bestStreak(dates, frequency);
-  const unit = frequency.type === "daily" ? "days" : "weeks";
+  const frequency: Frequency = frequencyFromRow(habit);
+  const { current: currentStreak, best, unit } = habitStreaks(frequency, dates, today, frozenOf(habit.id));
   const target = frequency.type === "weekly" ? frequency.target : 7;
 
   return (
@@ -410,6 +415,8 @@ export default async function ResumenPage({
       />
 
       {calendarSection}
+
+      {freezeCard}
 
       {registros}
 

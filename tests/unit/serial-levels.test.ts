@@ -56,7 +56,7 @@ describe('loadPerfilData: two serial levels, not four', () => {
     if (raw.missingProfile) throw new Error('profile expected')
     const value = raw
     expect(levels).toHaveLength(2)
-    expect([...levels[0]].sort()).toEqual(['body_weights', 'challenges', 'debts', 'goals', 'habits'].sort())
+    expect([...levels[0]].sort()).toEqual(['body_weights', 'challenges', 'debts', 'goals', 'habits', 'rpc:claim_streak_freezes'].sort())
     expect([...levels[1]].sort()).toEqual(['debts', 'rpc:checkin_dates', 'rpc:checkin_dates'].sort())
     expect(value.today).toBe('2026-11-25')
     expect(value.record).toEqual({ won: 0, lost: 0 })

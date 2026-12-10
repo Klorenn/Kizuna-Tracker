@@ -30,12 +30,17 @@ import { Segmented } from "./ui/Segmented";
 import { Toggle } from "./ui/Toggle";
 import { QuantityFields } from "./logs/QuantityFields";
 import { ReminderTimeField } from "./ReminderTimeField";
+import { WeekdayPicker } from "./WeekdayPicker";
+import type { Weekday } from "@/domain/types";
 
 const CHIP_LABEL: Partial<Record<PresetKey, string>> = { gym: "Gym" };
 const FREQUENCY = [
   { value: "daily", label: "Diaria" },
-  { value: "weekly", label: "Veces por semana" },
+  { value: "days", label: "Días fijos" },
+  { value: "weekly", label: "Por semana" },
 ] as const;
+/** A new "días fijos" habit starts on weekdays (Monday to Friday). */
+const DEFAULT_DAYS: Weekday[] = [1, 2, 3, 4, 5];
 const LOG_TYPE_OPTIONS = LOG_TYPES.map((value) => ({ value, label: LOG_TYPE_LABEL[value] }));
 const DEFAULT_QUANTITY: QuantityConfig = {
   unit: "ml",
@@ -81,6 +86,8 @@ export function HabitForm({
   const logHintId = useId();
   const hasItems = draft.items.length > 0;
   const weeklyTarget = draft.frequency.type === "weekly" ? draft.frequency.target : 3;
+  const frequencyKind = draft.frequency.type === "weekly" ? "weekly" : draft.frequency.weekdays ? "days" : "daily";
+  const days = draft.frequency.type === "daily" && draft.frequency.weekdays ? draft.frequency.weekdays : DEFAULT_DAYS;
 
   function patch(p: Partial<HabitDraft>) {
     setDraft((d) => ({ ...d, ...p }));
@@ -170,13 +177,21 @@ export function HabitForm({
         <Segmented
           label="Frecuencia"
           options={FREQUENCY}
-          value={draft.frequency.type}
-          onChange={(type) =>
+          value={frequencyKind}
+          onChange={(kind) =>
             patch({
-              frequency: type === "daily" ? { type: "daily" } : { type: "weekly", target: weeklyTarget },
+              frequency:
+                kind === "daily"
+                  ? { type: "daily" }
+                  : kind === "days"
+                    ? { type: "daily", weekdays: days }
+                    : { type: "weekly", target: weeklyTarget },
             })
           }
         />
+        {frequencyKind === "days" ? (
+          <WeekdayPicker value={days} onChange={(weekdays) => patch({ frequency: { type: "daily", weekdays } })} />
+        ) : null}
         {draft.frequency.type === "weekly" ? (
           <div className="flex items-center gap-3">
             <p className="flex-1 text-body text-ink">Veces por semana</p>

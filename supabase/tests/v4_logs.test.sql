@@ -643,7 +643,7 @@ select is(jsonb_typeof(public.public_profile('v4_a')), 'object', 'B reads the pu
 select is((select array_agg(k order by k) from jsonb_object_keys(public.public_profile('v4_a')) k),
   array['avatarPath', 'avatarPreset', 'avatarUpdatedAt', 'displayName', 'habits', 'username'], 'public_profile() keeps its keys');
 select is((select array_agg(k order by k) from jsonb_object_keys(public.public_profile('v4_a') -> 'habits' -> 0) k),
-  array['color', 'dates', 'frequencyType', 'icon', 'name', 'targetPerWeek'], 'and the keys of each habit');
+  array['color', 'dates', 'frequencyType', 'icon', 'name', 'targetPerWeek', 'weekdays'], 'and the keys of each habit (weekdays: 20261210090000)');
 select is((select array_agg(column_name::text order by ordinal_position) from information_schema.columns
            where table_schema = 'public' and table_name = 'public_profiles'),
   array['id', 'username', 'display_name', 'avatar_path', 'avatar_preset'], 'public_profiles has the same columns');

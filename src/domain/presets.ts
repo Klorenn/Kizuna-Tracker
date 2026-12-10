@@ -148,7 +148,7 @@ export const PRESET_KEYS = Object.keys(PRESETS) as PresetKey[]
 function copy(d: HabitDraft): HabitDraft {
   return {
     ...d,
-    frequency: { ...d.frequency },
+    frequency: d.frequency.type === 'daily' && d.frequency.weekdays ? { ...d.frequency, weekdays: [...d.frequency.weekdays] } : { ...d.frequency },
     items: d.items.map((i) => ({ ...i })),
     quantity: d.quantity === null ? null : { ...d.quantity },
   }
@@ -196,6 +196,10 @@ export function validateHabitDraft(d: HabitDraft): { ok: true } | { ok: false; e
     if (!Number.isInteger(t) || t < 1 || t > 7) return fail('Elige entre 1 y 7 veces por semana.')
   } else if (d.frequency.type !== 'daily') {
     return fail('Elige la frecuencia del hábito.')
+  } else if (d.frequency.weekdays !== undefined) {
+    const days = d.frequency.weekdays
+    if (days.length === 0) return fail('Elige al menos un día.')
+    if (!days.every((x) => Number.isInteger(x) && x >= 1 && x <= 7)) return fail('Elige días de la semana válidos.')
   }
   if (d.items.length > MAX_ITEMS) return fail(`Puedes agregar hasta ${MAX_ITEMS} pasos.`)
   if (d.items.length > 0 && d.requiresPhoto) {

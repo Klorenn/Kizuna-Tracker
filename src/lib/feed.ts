@@ -89,7 +89,7 @@ export function streakContext(
     const capped = since !== undefined && n * 7 >= daysBetween(since, at) - 6
     return { text: `Racha de ${n}${capped ? '+' : ''} semanas`, milestone: false }
   }
-  const n = dailyStreak(upTo, at)
+  const n = dailyStreak(upTo, at, { weekdays: frequency.weekdays })
   if (n < 3) return null
   const capped = since !== undefined && daysBetween(since, at) + 1 <= n
   return capped

@@ -1,4 +1,5 @@
 import { Lock } from "@phosphor-icons/react/dist/ssr";
+import { weekdaysLabel } from "@/domain/weekdays";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
@@ -206,7 +207,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
                 <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
                   <p className="truncate text-body font-medium text-ink">{hab.name}</p>
                   <p className="text-small text-muted">
-                    {weekly ? `${hab.targetPerWeek ?? 1} por semana` : "Todos los días"}
+                    {weekly ? `${hab.targetPerWeek ?? 1} por semana` : hab.weekdays ? weekdaysLabel(hab.weekdays) : "Todos los días"}
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end">

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { localDate } from "@/domain/dates";
+import { weekdaysForDb } from "@/domain/weekdays";
 import { normalizeHabitDraft, validateHabitDraft, type HabitDraft, type Visibility } from "@/domain/presets";
 import { isUuid } from "@/lib/admin/users";
 import { draftExtraError } from "@/lib/habit-draft-checks";
@@ -46,6 +47,8 @@ function habitRow(draft: HabitDraft) {
     icon: draft.icon,
     frequency_type: draft.frequency.type,
     target_per_week: draft.frequency.type === "weekly" ? draft.frequency.target : null,
+    // null = every day (also for all seven and for weekly habits)
+    weekdays: weekdaysForDb(draft.frequency),
     requires_photo: draft.requiresPhoto,
     visibility: draft.visibility,
     preset: draft.preset,

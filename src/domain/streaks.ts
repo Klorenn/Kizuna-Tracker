@@ -1,13 +1,30 @@
 import { addDays, weekStart } from './dates'
 import type { Frequency, LocalDate } from './types'
+import { isScheduled } from './weekdays'
 
-export function dailyStreak(dates: LocalDate[], today: LocalDate): number {
-  const set = new Set(dates)
-  let cursor = set.has(today) ? today : addDays(today, -1)
-  let count = 0
-  while (set.has(cursor)) {
-    count++
-    cursor = addDays(cursor, -1)
+export type DailyStreakOptions = {
+  /** ISO weekdays the habit is due; absent = every day. Rest days neither count nor break. */
+  weekdays?: readonly number[] | null
+  /** Days a streak freeze protected: they keep the run without counting. */
+  frozen?: readonly LocalDate[]
+}
+
+/**
+ * Consecutive due days done, up to today. Today pending does not break it (it can still be done);
+ * a check-in on a rest day is a bonus (no harm, no count); a frozen day keeps the run.
+ */
+export function dailyStreak(dates: LocalDate[], today: LocalDate, opts: DailyStreakOptions = {}): number {
+  const done = new Set(dates)
+  const frozen = new Set(opts.frozen ?? [])
+  const due = (d: LocalDate) => isScheduled(opts.weekdays, d)
+  let count = due(today) && done.has(today) ? 1 : 0
+  let earliest = today
+  for (const d of done) if (d < earliest) earliest = d
+  for (const d of frozen) if (d < earliest) earliest = d
+  for (let cursor = addDays(today, -1); cursor >= earliest; cursor = addDays(cursor, -1)) {
+    if (!due(cursor)) continue
+    if (done.has(cursor)) count++
+    else if (!frozen.has(cursor)) break
   }
   return count
 }
@@ -34,16 +51,20 @@ export function weeklyStreak(dates: LocalDate[], target: number, today: LocalDat
   return count
 }
 
-export function bestStreak(dates: LocalDate[], frequency: Frequency): number {
+/** `frozen`: daily only, days a streak freeze protected. */
+export function bestStreak(dates: LocalDate[], frequency: Frequency, frozen: readonly LocalDate[] = []): number {
   if (frequency.type === 'daily') {
-    const sorted = [...new Set(dates)].sort()
+    const done = new Set(dates)
+    if (done.size === 0) return 0
+    const kept = new Set(frozen)
+    const sorted = [...done].sort()
     let best = 0
     let run = 0
-    let prev: LocalDate | null = null
-    for (const d of sorted) {
-      run = prev !== null && addDays(prev, 1) === d ? run + 1 : 1
+    for (let d = sorted[0]; d <= sorted[sorted.length - 1]; d = addDays(d, 1)) {
+      if (!isScheduled(frequency.weekdays, d)) continue
+      if (done.has(d)) run++
+      else if (!kept.has(d)) run = 0
       best = Math.max(best, run)
-      prev = d
     }
     return best
   }
@@ -58,4 +79,24 @@ export function bestStreak(dates: LocalDate[], frequency: Frequency): number {
     prev = w
   }
   return best
+}
+
+/**
+ * Current and best streak of one habit in its own unit (daily: days, rest days and frozen days
+ * kept; weekly: weeks).
+ */
+export function habitStreaks(
+  frequency: Frequency,
+  dates: LocalDate[],
+  today: LocalDate,
+  frozen: readonly LocalDate[] = [],
+): { current: number; best: number; unit: 'days' | 'weeks' } {
+  if (frequency.type === 'weekly') {
+    return { current: weeklyStreak(dates, frequency.target, today), best: bestStreak(dates, frequency), unit: 'weeks' }
+  }
+  return {
+    current: dailyStreak(dates, today, { weekdays: frequency.weekdays, frozen }),
+    best: bestStreak(dates, frequency, frozen),
+    unit: 'days',
+  }
 }

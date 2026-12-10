@@ -66,7 +66,7 @@ export function supabaseWidgetDeps(admin: Admin = createAdminClient(), now: () =
       const [habits, items, checkins] = await Promise.all([
         admin
           .from("habits")
-          .select("id,name,icon,color,visibility,requires_photo,frequency_type,target_per_week,preset,log_type,quantity_unit,quantity_label,quantity_target,quantity_step,quantity_display,glass_ml")
+          .select("id,name,icon,color,visibility,requires_photo,frequency_type,target_per_week,weekdays,preset,log_type,quantity_unit,quantity_label,quantity_target,quantity_step,quantity_display,glass_ml")
           .eq("user_id", userId)
           .is("archived_at", null)
           .order("position").order("created_at"),

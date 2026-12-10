@@ -1943,6 +1943,7 @@ export type Database = {
           target_per_week: number | null
           user_id: string
           visibility: string
+          weekdays: number[] | null
         }
         Insert: {
           archived_at?: string | null
@@ -1966,6 +1967,7 @@ export type Database = {
           target_per_week?: number | null
           user_id: string
           visibility?: string
+          weekdays?: number[] | null
         }
         Update: {
           archived_at?: string | null
@@ -1989,6 +1991,7 @@ export type Database = {
           target_per_week?: number | null
           user_id?: string
           visibility?: string
+          weekdays?: number[] | null
         }
         Relationships: [
           {
@@ -2826,6 +2829,38 @@ export type Database = {
         }
         Relationships: []
       }
+      streak_freezes: {
+        Row: {
+          created_at: string
+          habit_id: string
+          id: string
+          local_date: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          habit_id: string
+          id?: string
+          local_date: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          habit_id?: string
+          id?: string
+          local_date?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "streak_freezes_habit_id_fkey"
+            columns: ["habit_id"]
+            isOneToOne: false
+            referencedRelation: "habits"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       time_entries: {
         Row: {
           checkin_id: string
@@ -3474,6 +3509,11 @@ export type Database = {
           day_completed: boolean
         }[]
       }
+      apply_streak_freezes_for: {
+        Args: { p_users: string[] }
+        Returns: number
+      }
+      claim_streak_freezes: { Args: never; Returns: Json }
       checkin_dates: {
         Args: { p_from: string; p_habit_ids: string[] }
         Returns: {

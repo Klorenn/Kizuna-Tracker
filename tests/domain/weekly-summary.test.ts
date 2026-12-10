@@ -129,4 +129,13 @@ describe('weeklySummary', () => {
   it('ignores debts that do not involve me', () => {
     expect(run([habit()], [debt({ debtorId: 'x', creditorId: 'y' })])).toMatchObject({ balance: 0, won: 0, lost: 0 })
   })
+  it('a habit on some weekdays is due only those days; a rest-day check-in is a bonus', () => {
+    // Mon/Wed/Fri, done Mon, Wed and Sunday (rest)
+    const h = habit({ frequency: { type: 'daily', weekdays: [1, 3, 5] }, dates: ['2026-11-16', '2026-11-18', '2026-11-22'] })
+    expect(run([h])).toMatchObject({ due: 3, done: 2 })
+  })
+  it('frozen days keep the best streak', () => {
+    const h = habit({ dates: ['2026-11-19', '2026-11-20', '2026-11-22'], frozen: ['2026-11-21'] })
+    expect(run([h])).toMatchObject({ bestStreak: 3 })
+  })
 })

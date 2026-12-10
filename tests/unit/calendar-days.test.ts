@@ -362,3 +362,33 @@ describe('cantidad: días con sumas bajo la meta', () => {
     expect(e).toMatchObject({ status: 'none', log: null })
   })
 })
+
+describe('rest days and freezes', () => {
+  // 2026-11-23 Monday, 2026-11-24 Tuesday, 2026-11-25 Wednesday
+  const lunes: CalendarHabitInput = { id: 'h1', since: '2026-11-01', items: [], weekdays: [1] }
+  const build = (habit: CalendarHabitInput, dates: string[], today = '2026-11-25') =>
+    buildDaySummaries({ habits: [habit], checkins: [], checkinItems: [], dates, today, timezone: TZ })
+  test('a rest day is "rest", not missed; today resting is not pending', () => {
+    const days = build(lunes, ['2026-11-23', '2026-11-24', '2026-11-25'])
+    expect(days['2026-11-23'][0].status).toBe('none')
+    expect(days['2026-11-24'][0].status).toBe('rest')
+    expect(days['2026-11-25'][0].status).toBe('rest')
+  })
+  test('a frozen day shows the freeze', () => {
+    const days = build({ ...leer, frozen: ['2026-11-24'] }, ['2026-11-24'])
+    expect(days['2026-11-24'][0].status).toBe('frozen')
+    expect(hasRecords(days['2026-11-24'])).toBe(false)
+    expect(dayAriaLabel('2026-11-24', '2026-11-25', days['2026-11-24'], { h1: 'Leer' })).toBe(
+      '24 de noviembre: Leer salvado por un protector',
+    )
+  })
+  test('aria for a rest day', () => {
+    const days = build(lunes, ['2026-11-24'])
+    expect(dayAriaLabel('2026-11-24', '2026-11-25', days['2026-11-24'], { h1: 'Leer' })).toBe('24 de noviembre: Leer descansa')
+  })
+  test('the heatmap only counts habits due that day', () => {
+    const o = monthOverview('2026-11', { '2026-11-24': 1 }, [{ since: '2026-11-01' }, { since: '2026-11-01', weekdays: [1] }], '2026-11-25')
+    const cell = o.cells.flat().find((c) => c.date === '2026-11-24')
+    expect(cell?.level).toBe(4)
+  })
+})

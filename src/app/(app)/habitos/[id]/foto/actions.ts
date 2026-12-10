@@ -2,6 +2,7 @@
 
 import { localDate, weekStart } from "@/domain/dates";
 import { dailyStreak, weeklyStreak } from "@/domain/streaks";
+import { claimFreezes } from "@/lib/today-core";
 import { createServerClient } from "@/lib/supabase/server";
 
 export type StreakInfo =
@@ -20,7 +21,7 @@ export async function habitStreak(habitId: string): Promise<StreakInfo> {
     .maybeSingle();
   const { data: habit } = await supabase
     .from("habits")
-    .select("frequency_type,target_per_week")
+    .select("frequency_type,target_per_week,weekdays")
     .eq("id", habitId)
     .eq("user_id", auth.user.id)
     .maybeSingle();
@@ -39,6 +40,8 @@ export async function habitStreak(habitId: string): Promise<StreakInfo> {
     const count = new Set(dates.filter((d) => d >= from && d <= today)).size;
     return { ok: true, streak, unit: streak === 1 ? "semana" : "semanas", weekly: { count, target } };
   }
-  const streak = dailyStreak(dates, today);
+  // rest days skip; freezes are counted on Hoy (claim) and match there
+  const frozen = (await claimFreezes(supabase))?.byHabit.get(habitId) ?? [];
+  const streak = dailyStreak(dates, today, { weekdays: habit.weekdays, frozen });
   return { ok: true, streak, unit: streak === 1 ? "día" : "días", weekly: null };
 }

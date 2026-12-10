@@ -164,3 +164,16 @@ describe('presets (v4)', () => {
     }
   })
 })
+
+describe('validateHabitDraft: specific weekdays', () => {
+  const base = { ...customDraft(), name: 'Gym' }
+  it('accepts a daily habit on some days', () => {
+    expect(validateHabitDraft({ ...base, frequency: { type: 'daily', weekdays: [1, 3, 5] } })).toEqual({ ok: true })
+  })
+  it('needs at least one day', () => {
+    expect(validateHabitDraft({ ...base, frequency: { type: 'daily', weekdays: [] } })).toEqual({ ok: false, error: 'Elige al menos un día.' })
+  })
+  it('refuses days outside 1..7', () => {
+    expect(validateHabitDraft({ ...base, frequency: { type: 'daily', weekdays: [8 as 1] } }).ok).toBe(false)
+  })
+})

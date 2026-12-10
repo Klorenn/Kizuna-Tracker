@@ -1,3 +1,4 @@
+import { claimFreezes } from "@/lib/today-core";
 import "server-only";
 import { localDate } from "@/domain/dates";
 import { loadRecentWeights } from "@/app/(app)/perfil/body-data";
@@ -27,7 +28,7 @@ export async function loadPerfilData<P extends { timezone: string }>(
   const habitsRead = Promise.resolve(
     supabase
       .from("habits")
-      .select("id,name,color,frequency_type,target_per_week")
+      .select("id,name,color,frequency_type,target_per_week,weekdays")
       .eq("user_id", userId)
       .is("archived_at", null)
       .order("position").order("created_at"),
@@ -36,7 +37,7 @@ export async function loadPerfilData<P extends { timezone: string }>(
     error ? { ok: false as const } : loadCheckinDates(supabase, (data ?? []).map((h) => h.id), zoneFreeFrom(now, STREAK_DAYS)),
   );
   const goalsPromise = loadGoalsResult(supabase, userId, todayRead);
-  const [profile, habitsRes, record, debtsRes, bodyEntries, today, goalsRead, rawDated] = await Promise.all([
+  const [profile, habitsRes, record, debtsRes, bodyEntries, today, goalsRead, rawDated, freezes] = await Promise.all([
     profileRead,
     habitsRead,
     challengeRecord(userId, supabase),
@@ -45,6 +46,8 @@ export async function loadPerfilData<P extends { timezone: string }>(
     todayRead,
     goalsPromise,
     datedRead,
+    // applies pending streak freezes; null = no freezes shown (never a failed Perfil)
+    claimFreezes(supabase),
   ]);
   if (!profile) return { profile: null, missingProfile: true as const };
   // a failed read is the error page, never an empty list or a zero balance
@@ -53,5 +56,5 @@ export async function loadPerfilData<P extends { timezone: string }>(
   const dated: DatesResult = rawDated.ok
     ? { ok: true, byHabit: clipDates(rawDated.byHabit, streakWindow(today).from) }
     : rawDated;
-  return { profile, missingProfile: false as const, today, habitRows, debtRows, bodyEntries, record, goalsRead, dated };
+  return { profile, missingProfile: false as const, today, habitRows, debtRows, bodyEntries, record, goalsRead, dated, freezes };
 }

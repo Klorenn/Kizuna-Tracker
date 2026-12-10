@@ -16,7 +16,10 @@ import { ListCard, ListRow } from "@/components/ui/ListRow";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { toHabitColor } from "@/domain/habit-colors";
 import { netBalances } from "@/domain/ledger";
-import { dailyStreak, weeklyStreak } from "@/domain/streaks";
+import { habitStreaks } from "@/domain/streaks";
+import { FREEZES_PLUS } from "@/domain/streak-freeze";
+import { frequencyFromRow } from "@/domain/weekdays";
+import { FreezeCard } from "@/components/FreezeCard";
 import { avatarUrl } from "@/lib/avatar";
 import { loadPerfilData } from "@/lib/perfil-data";
 import { activityGrid, debtSummary, lastDays, memberSince, streakText } from "@/lib/profile-view";
@@ -56,22 +59,24 @@ export default async function PerfilPage() {
   // Two serial levels after the session check: everything independent starts together (see loadPerfilData)
   const data = await loadPerfilData(supabase, user.id, getViewerProfile());
   if (data.missingProfile) redirect("/login?error=perfil");
-  const { profile, today, habitRows, debtRows, bodyEntries, record, goalsRead, dated } = data;
+  const { profile, today, habitRows, debtRows, bodyEntries, record, goalsRead, dated, freezes } = data;
   // a failed read is a retry line, never a zero streak or an empty strip
   const goals = goalsRead.goals;
   const datesByHabit = dated.ok ? dated.byHabit : new Map<string, string[]>();
-  const history = habitRows.map((h) => ({ ...h, color: toHabitColor(h.color), dates: datesByHabit.get(h.id) ?? [] }));
+  const history = habitRows.map((h) => ({
+    ...h,
+    color: toHabitColor(h.color),
+    dates: datesByHabit.get(h.id) ?? [],
+    frozen: freezes?.byHabit.get(h.id) ?? [],
+  }));
   const { current, best } = profileStreaks(history, today);
   const strip = history.map((h) => {
-    const weekly = h.frequency_type === "weekly";
+    const s = habitStreaks(frequencyFromRow(h), h.dates, today, h.frozen);
     return {
       id: h.id,
       name: h.name,
       color: h.color,
-      streak: {
-        value: weekly ? weeklyStreak(h.dates, h.target_per_week ?? 1, today) : dailyStreak(h.dates, today),
-        unit: weekly ? ("weeks" as const) : ("days" as const),
-      },
+      streak: { value: s.current, unit: s.unit },
       week: lastDays(h.dates, today),
     };
   });
@@ -146,6 +151,8 @@ export default async function PerfilPage() {
           </Link>
         </Card>
       </section>
+
+      {freezes ? <FreezeCard left={freezes.left} allowance={freezes.allowance} plus={freezes.allowance >= FREEZES_PLUS} /> : null}
 
       <section aria-label="Mapa">
         <ListCard>

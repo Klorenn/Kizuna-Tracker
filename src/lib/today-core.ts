@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, localDate } from "@/domain/dates";
+import { parseFreezeClaim, type FreezeClaim } from "@/domain/streak-freeze";
 import type { CheckinInput, HabitInput, ItemCheckInput, ItemInput } from "@/domain/today";
 import { loadCheckinDates } from "@/lib/checkin-dates";
 import { loadPickerBooksOrNull, type PickerBook } from "@/lib/reading-books";
@@ -26,6 +27,8 @@ export type TodayData =
       books: PickerBook[];
       /** Habit id to the live group it is linked to. Decoration: empty when that read failed. */
       groupChips: GroupChips;
+      /** Streak freezes (applied on the way): null when the call failed or the database predates them. */
+      freezes: FreezeClaim | null;
     }
   /** `missingProfile`: the signed-in user has no profile row (the page redirects); otherwise a read failed. */
   | { ok: false; missingProfile?: boolean };
@@ -53,7 +56,7 @@ export async function loadTodayCore(
     supabase
       .from("habits")
       .select(
-        "id,name,icon,color,visibility,requires_photo,frequency_type,target_per_week,preset,log_type,quantity_unit,quantity_label,quantity_target,quantity_step,quantity_display,glass_ml",
+        "id,name,icon,color,visibility,requires_photo,frequency_type,target_per_week,weekdays,preset,log_type,quantity_unit,quantity_label,quantity_target,quantity_step,quantity_display,glass_ml",
       )
       .eq("user_id", userId)
       .is("archived_at", null)
@@ -85,6 +88,8 @@ export async function loadTodayCore(
     (chips) => chips,
     () => new Map(),
   );
+  // streak freezes are decoration too: a failed claim is "no freezes", never a failed Hoy
+  const freezesRead: Promise<FreezeClaim | null> = claimFreezes(supabase);
   // everything that needs today's local date
   const dayReads = profileRead.then(async (profile) => {
     if (!profile) return null;
@@ -97,13 +102,14 @@ export async function loadTodayCore(
     return { today, timeZone: profile.timezone, itemChecks, todayCheckins, todayLogs };
   });
 
-  const [habits, items, day, raw, books, groupChips] = await Promise.all([
+  const [habits, items, day, raw, books, groupChips, freezes] = await Promise.all([
     habitsRead,
     itemsRead,
     dayReads,
     rawHistory,
     booksRead,
     chipsRead,
+    freezesRead,
   ]);
   if (!day) return { ok: false, missingProfile: true };
   if (habits.error || items.error || day.itemChecks.error || day.todayCheckins.error || !day.todayLogs.ok || !raw.ok || books === null) {
@@ -127,5 +133,19 @@ export async function loadTodayCore(
     checkins,
     books,
     groupChips,
+    freezes,
   };
+}
+
+/**
+ * Applies the signed-in user's pending streak freezes and reads them back (`claim_streak_freezes`).
+ * Never throws: any failure is null.
+ */
+export async function claimFreezes(supabase: Pick<Supabase, "rpc">): Promise<FreezeClaim | null> {
+  try {
+    const { data, error } = await supabase.rpc("claim_streak_freezes");
+    return error ? null : parseFreezeClaim(data);
+  } catch {
+    return null;
+  }
 }

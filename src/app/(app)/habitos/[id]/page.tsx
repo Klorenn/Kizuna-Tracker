@@ -33,7 +33,9 @@ import { addDays, localDate } from "@/domain/dates";
 import { toHabitColor } from "@/domain/habit-colors";
 import { LOG_TYPES, type LogType } from "@/domain/logs";
 import type { IconKey, Visibility } from "@/domain/presets";
-import { bestStreak, dailyStreak, weeklyStreak } from "@/domain/streaks";
+import { habitStreaks } from "@/domain/streaks";
+import { frequencyFromRow, weekdaysLabel } from "@/domain/weekdays";
+import { claimFreezes } from "@/lib/today-core";
 import type { Frequency, LocalDate } from "@/domain/types";
 import { loadFirstCheckinDate, loadMonthDays } from "@/lib/calendar-data";
 import { monthOverview } from "@/lib/calendar-days";
@@ -88,17 +90,19 @@ export default async function HabitoPage({
     id,
   );
   goalsRead.catch(() => {}); // not awaited when the habit is missing (404) or the profile is
-  const [profile, habitRes] = await Promise.all([
+  const [profile, habitRes, freezes] = await Promise.all([
     profileRead,
     supabase
       .from("habits")
       .select(
-        "id,name,icon,color,visibility,requires_photo,frequency_type,target_per_week,archived_at,created_at,log_type,quantity_unit,quantity_label,quantity_target,quantity_step,quantity_display,glass_ml",
+        "id,name,icon,color,visibility,requires_photo,frequency_type,target_per_week,weekdays,archived_at,created_at,log_type,quantity_unit,quantity_label,quantity_target,quantity_step,quantity_display,glass_ml",
       )
       .eq("id", id)
       .eq("user_id", user.id)
       .is("archived_at", null)
       .maybeSingle(),
+    // applies pending streak freezes before the streak below is counted; null = none shown
+    claimFreezes(supabase),
   ]);
   if (!profile) redirect("/login?error=perfil");
   const habit = read(habitRes);
@@ -242,6 +246,7 @@ export default async function HabitoPage({
           timezone: profile.timezone,
           // own habit detail: the owner sees the detail of every kind of log
           includeLogs: true,
+          frozen: freezes?.byHabit,
         }),
       );
   const [checkinsRes, goals, firstCheckin, progress, yearCheckins] = await Promise.all([
@@ -266,15 +271,8 @@ export default async function HabitoPage({
       : Promise.resolve(null),
   ]);
   const dates = readRows(checkinsRes).map((c) => c.local_date);
-  const frequency: Frequency =
-    habit.frequency_type === "weekly"
-      ? { type: "weekly", target: habit.target_per_week ?? 1 }
-      : { type: "daily" };
-  const current =
-    frequency.type === "daily"
-      ? dailyStreak(dates, today)
-      : weeklyStreak(dates, frequency.target, today);
-  const best = bestStreak(dates, frequency);
+  const frequency: Frequency = frequencyFromRow(habit);
+  const { current, best } = habitStreaks(frequency, dates, today, freezes?.byHabit.get(habit.id) ?? []);
   const unit = (n: number) =>
     frequency.type === "daily" ? (n === 1 ? "día" : "días") : n === 1 ? "semana" : "semanas";
 
@@ -306,7 +304,7 @@ export default async function HabitoPage({
           mode="single"
           color={color}
           items={months.map((m) => ({
-            overview: monthOverview(m, doneByDay, [{ since }], today),
+            overview: monthOverview(m, doneByDay, [{ since, weekdays: habit.weekdays }], today),
             href: monthHref(m),
             selected: m === month,
           }))}
@@ -338,7 +336,11 @@ export default async function HabitoPage({
   }
 
   const meta = [
-    frequency.type === "weekly" ? `${frequency.target} por semana` : "Diario",
+    frequency.type === "weekly"
+      ? `${frequency.target} por semana`
+      : frequency.weekdays
+        ? weekdaysLabel(frequency.weekdays)
+        : "Diario",
     habit.requires_photo ? "foto en vivo" : null,
     VISIBILITY_LABEL[habit.visibility as Visibility].toLowerCase(),
   ].filter(Boolean);

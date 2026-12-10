@@ -1,3 +1,4 @@
+import { frequencyFromRow } from "@/domain/weekdays";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { HabitForm } from "@/components/HabitForm";
@@ -23,7 +24,7 @@ export default async function EditarHabitoPage({ params }: { params: Promise<{ i
   const habit = read(await supabase
     .from("habits")
     .select(
-      "id,name,icon,visibility,requires_photo,frequency_type,target_per_week,preset,color,log_type,quantity_unit,quantity_label,quantity_target,quantity_step,quantity_display,glass_ml,reminder_time",
+      "id,name,icon,visibility,requires_photo,frequency_type,target_per_week,weekdays,preset,color,log_type,quantity_unit,quantity_label,quantity_target,quantity_step,quantity_display,glass_ml,reminder_time",
     )
     .eq("id", id)
     .eq("user_id", user.id)
@@ -44,10 +45,7 @@ export default async function EditarHabitoPage({ params }: { params: Promise<{ i
   const draft: HabitDraft = {
     name: habit.name,
     icon: habit.icon as IconKey,
-    frequency:
-      habit.frequency_type === "weekly"
-        ? { type: "weekly", target: habit.target_per_week ?? 1 }
-        : { type: "daily" },
+    frequency: frequencyFromRow(habit),
     requiresPhoto: habit.requires_photo,
     items: readRows(itemsRes).map((i) => ({ label: i.label, requiresPhoto: i.requires_photo })),
     visibility: habit.visibility as Visibility,

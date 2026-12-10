@@ -63,6 +63,20 @@ function Status({ entry }: { entry: HabitDay }) {
           Pendiente
         </p>
       );
+    case "frozen":
+      return (
+        <p className={`${row} text-ink`}>
+          <span aria-hidden>❄️</span>
+          Salvado por un protector
+        </p>
+      );
+    case "rest":
+      return (
+        <p className={`${row} text-muted`}>
+          <MinusCircle size={16} weight="light" aria-hidden />
+          Descansa
+        </p>
+      );
     default:
       return (
         <p className={`${row} text-muted`}>

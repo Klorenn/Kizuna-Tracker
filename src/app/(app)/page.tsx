@@ -92,6 +92,7 @@ export default async function Home() {
     itemChecks,
     logs: todayLogs.logs,
     quantity: todayLogs.quantity,
+    frozen: data.freezes?.byHabit,
     today,
     timeZone: timeZone,
   });
@@ -148,7 +149,7 @@ export default async function Home() {
       {shouldShowFirstRunCard({ habitCount: habits.length, stepsLeft: steps.some((step) => !step.done) }) ? (
         <FirstRunCard steps={steps} />
       ) : null}
-      {view.total === 0 ? (
+      {view.rows.length === 0 ? (
         <>
           <QuickStart />
           <p className="flex items-center gap-3 text-small text-muted">
@@ -166,7 +167,7 @@ export default async function Home() {
                 </p>
                 {/* fixed minimum height: the streak figure (body-size mono) must not make this line taller once a streak starts */}
                 <p className="flex min-h-6 flex-wrap items-center gap-1 text-small text-muted">
-                  {view.doneCount} de {view.total} hechos
+                  {view.total === 0 ? "Hoy descansan todos" : `${view.doneCount} de ${view.total} hechos`}
                   {view.bestDailyStreak > 0 ? (
                     <>
                       {" "}· racha de

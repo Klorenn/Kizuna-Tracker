@@ -1,5 +1,6 @@
 import { dailyStreak } from './streaks'
 import type { Frequency, LocalDate } from './types'
+import { scheduledOn } from './weekdays'
 
 /** A streak shorter than this is not worth a push. */
 export const MIN_RISK_STREAK = 3
@@ -12,6 +13,8 @@ export type RiskHabit = {
   frequency: Frequency
   /** non-rejected check-in dates */
   dates: LocalDate[]
+  /** days a streak freeze protected */
+  frozen?: LocalDate[]
 }
 
 export type StreakRisk = { habitName: string; streak: number; /** other habits at risk besides the named one */ more: number }
@@ -25,8 +28,12 @@ export type StreakRisk = { habitName: string; streak: number; /** other habits a
 export function streakAtRisk(habits: RiskHabit[], today: LocalDate): StreakRisk | null {
   const risky = habits
     .filter((h) => h.archivedAt === null && h.visibility !== 'private' && h.frequency.type === 'daily')
-    .filter((h) => !h.dates.includes(today))
-    .map((h) => ({ h, streak: dailyStreak(h.dates, today) }))
+    // a habit resting today is not pending: no push about it
+    .filter((h) => scheduledOn(h.frequency, today) && !h.dates.includes(today))
+    .map((h) => ({
+      h,
+      streak: dailyStreak(h.dates, today, { weekdays: h.frequency.type === 'daily' ? h.frequency.weekdays : null, frozen: h.frozen }),
+    }))
     .filter((r) => r.streak >= MIN_RISK_STREAK)
     .sort((a, b) => b.streak - a.streak || a.h.name.localeCompare(b.h.name) || a.h.id.localeCompare(b.h.id))
   if (risky.length === 0) return null

@@ -41,6 +41,14 @@ describe('public profile view', () => {
     expect(toPublicProfileView(row as never, '2026-11-23').habits[0].streak).toBe(2)
   })
 
+  it('a habit on some days skips its rest days (Mon 23 and Tue 24 rest for a weekend habit)', () => {
+    const weekend = { ...row, habits: [{ ...row.habits[0], weekdays: [6, 7] }] }
+    const v = toPublicProfileView(weekend as never, '2026-11-25')
+    expect(v.habits[0].streak).toBe(2)
+    expect(v.habits[0].weekdays).toEqual([6, 7])
+    expect(toPublicProfileView(row as never, '2026-11-25').habits[0].weekdays).toBeNull()
+  })
+
   it('uses weekly streaks for weekly habits', () => {
     const v = toPublicProfileView(
       { ...row, habits: [{ ...row.habits[0], frequencyType: 'weekly', targetPerWeek: 2, dates: ['2026-11-16', '2026-11-17'] }] } as never,

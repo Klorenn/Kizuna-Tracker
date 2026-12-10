@@ -5,6 +5,7 @@ import type { SummaryDebt } from '@/domain/weekly-summary'
 import { fetchAll } from '@/lib/paginate'
 import type { createAdminClient } from '@/lib/supabase/admin'
 import type { Frequency } from '@/domain/types'
+import { frequencyFromRow } from '@/domain/weekdays'
 
 type Db = ReturnType<typeof createAdminClient>
 
@@ -16,6 +17,8 @@ export type UserHabit = {
   createdAt: string
   frequency: Frequency
   dates: string[]
+  /** days a streak freeze protected */
+  frozen?: string[]
 }
 
 /** `.in()` lists travel in the URL: keep them short. */
@@ -44,10 +47,13 @@ export async function loadUserHabits(db: Db, userIds: string[], scope: 'streak-r
   const byUser = new Map<string, UserHabit[]>(userIds.map((id) => [id, []]))
   const owner = new Map<string, UserHabit>()
   for (const ids of chunks(userIds, USER_CHUNK)) {
+    // spend pending streak freezes before any streak is counted (idempotent; a failure only means
+    // the push counts without the newest freeze, never a skipped push)
+    await Promise.resolve(db.rpc('apply_streak_freezes_for', { p_users: ids })).catch(() => null)
     const rows = await fetchAll((from, to) => {
       let q = db
         .from('habits')
-        .select('id,user_id,name,visibility,archived_at,created_at,frequency_type,target_per_week')
+        .select('id,user_id,name,visibility,archived_at,created_at,frequency_type,target_per_week,weekdays')
         .in('user_id', ids)
         .is('archived_at', null)
       if (scope === 'streak-risk') q = q.eq('frequency_type', 'daily').neq('visibility', 'private')
@@ -60,8 +66,9 @@ export async function loadUserHabits(db: Db, userIds: string[], scope: 'streak-r
         visibility: r.visibility,
         archivedAt: r.archived_at,
         createdAt: r.created_at,
-        frequency: r.frequency_type === 'weekly' ? { type: 'weekly', target: r.target_per_week ?? 1 } : { type: 'daily' },
+        frequency: frequencyFromRow(r),
         dates: [],
+        frozen: [],
       }
       owner.set(r.id, h)
       byUser.get(r.user_id)?.push(h)
@@ -75,6 +82,10 @@ export async function loadUserHabits(db: Db, userIds: string[], scope: 'streak-r
       const h = owner.get(row.habit_id)
       if (h) h.dates = row.dates
     }
+    const freezes = await fetchAll((a, b) =>
+      db.from('streak_freezes').select('habit_id,local_date').in('habit_id', habitIds).gte('local_date', from).order('local_date').order('id').range(a, b),
+    ).catch(() => [] as { habit_id: string; local_date: string }[])
+    for (const f of freezes) owner.get(f.habit_id)?.frozen?.push(f.local_date)
   }
   return byUser
 }

@@ -1,6 +1,7 @@
 import "server-only";
 import { toHabitColor, type HabitColor } from "@/domain/habit-colors";
-import { dailyStreak, weeklyStreak } from "@/domain/streaks";
+import { habitStreaks } from "@/domain/streaks";
+import { frequencyFromRow } from "@/domain/weekdays";
 import type { LocalDate } from "@/domain/types";
 import { loadFeedPage } from "@/lib/activity-feed";
 import {
@@ -69,6 +70,7 @@ type PairChallenge = {
   status: string;
   frequency_type: string;
   target_per_week: number | null;
+  weekdays?: number[] | null;
   weeks: number;
   starts_on: string | null;
   cancel_requested_by: string | null;
@@ -116,7 +118,7 @@ export async function loadFriendProfile(
       const rows = must(
         await supabase
           .from("habits")
-          .select("id,name,color,frequency_type,target_per_week,visibility")
+          .select("id,name,color,frequency_type,target_per_week,weekdays,visibility")
           .eq("user_id", friendId)
           .neq("visibility", "private")
           .is("archived_at", null)
@@ -249,15 +251,13 @@ export async function loadFriendProfile(
     streaks: profileStreaks(history, today),
     record: pairRecord(me, friendId, challenges, debts),
     habits: history.map((h) => {
-      const weekly = h.frequency_type === "weekly";
+      // a friend's freezes are theirs (RLS): rest days count here, freezes do not
+      const s = habitStreaks(frequencyFromRow(h), h.dates, today);
       return {
         id: h.id,
         name: h.name,
         color: toHabitColor(h.color),
-        streak: {
-          value: weekly ? weeklyStreak(h.dates, h.target_per_week ?? 1, today) : dailyStreak(h.dates, today),
-          unit: weekly ? ("weeks" as const) : ("days" as const),
-        },
+        streak: { value: s.current, unit: s.unit },
         week: lastDays(h.dates, today),
       };
     }),

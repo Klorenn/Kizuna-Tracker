@@ -1,5 +1,6 @@
 import { addDays, weekStart } from '@/domain/dates'
-import { bestStreak, dailyStreak, weeklyStreak } from '@/domain/streaks'
+import { habitStreaks } from '@/domain/streaks'
+import { frequencyFromRow } from '@/domain/weekdays'
 import type { LocalDate } from '@/domain/types'
 
 /** The last `weeks` Monday-to-Sunday weeks (oldest first, current last), zeros included. Distinct dates only. */
@@ -132,7 +133,14 @@ export function streakWindow(today: LocalDate): { from: LocalDate; limit: number
   return { from: addDays(today, -STREAK_DAYS), limit: STREAK_DAYS + 7 }
 }
 
-type HabitFreq = { frequency_type: string; target_per_week: number | null }
+type HabitFreq = {
+  frequency_type: string
+  target_per_week: number | null
+  /** ISO weekdays of a daily habit (absent = every day) */
+  weekdays?: number[] | null
+  /** days a streak freeze protected (the owner's own views) */
+  frozen?: LocalDate[]
+}
 
 /**
  * Longest current and best streak across habits. Daily habits count days, weekly ones weeks;
@@ -149,11 +157,9 @@ export function profileStreaks(
   let best: Streak = { value: 0, unit: zeroUnit }
   const days = (x: { value: number; unit: 'days' | 'weeks' }) => (x.unit === 'weeks' ? x.value * 7 : x.value)
   for (const h of habits) {
-    const weekly = h.frequency_type === 'weekly'
-    const unit = weekly ? ('weeks' as const) : ('days' as const)
-    const target = h.target_per_week ?? 1
-    const c = { value: weekly ? weeklyStreak(h.dates, target, today) : dailyStreak(h.dates, today), unit }
-    const b = { value: bestStreak(h.dates, weekly ? { type: 'weekly', target } : { type: 'daily' }), unit }
+    const s = habitStreaks(frequencyFromRow(h), h.dates, today, h.frozen)
+    const c = { value: s.current, unit: s.unit }
+    const b = { value: s.best, unit: s.unit }
     if (days(c) > days(current)) current = c
     if (days(b) > days(best)) best = b
   }

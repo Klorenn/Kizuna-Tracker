@@ -1,8 +1,9 @@
 import { isAvatarPreset } from "@/lib/avatar-presets";
 import { addDays, weekStart } from "@/domain/dates";
 import { toHabitColor, type HabitColor } from "@/domain/habit-colors";
-import { dailyStreak, weeklyStreak } from "@/domain/streaks";
-import type { LocalDate } from "@/domain/types";
+import { habitStreaks } from "@/domain/streaks";
+import type { LocalDate, Weekday } from "@/domain/types";
+import { frequencyFromRow } from "@/domain/weekdays";
 
 /** JSON returned by the `public_profile` RPC (already whitelisted server-side). */
 export type PublicProfileRow = {
@@ -20,6 +21,8 @@ export type PublicProfileRow = {
     targetPerWeek: number | null;
     /** Palette key (0012_habit_colors); older rows may lack it. */
     color?: string;
+    /** ISO weekdays of a daily habit (20261210090000); null or missing = every day. */
+    weekdays?: number[] | null;
     dates: LocalDate[];
   }[];
 };
@@ -35,6 +38,8 @@ export type PublicProfileView = {
     icon: string;
     frequencyType: "daily" | "weekly";
     targetPerWeek: number | null;
+    /** the days a daily habit is due, or null for every day */
+    weekdays: Weekday[] | null;
     color: HabitColor;
     streak: number;
     /** 26 columns (weeks, Monday to Sunday), oldest first; days after today are `future`. */
@@ -56,6 +61,7 @@ export function toPublicProfileView(row: PublicProfileRow, today: LocalDate): Pu
     avatarUpdatedAt: row.avatarUpdatedAt ?? null,
     avatarPreset: isAvatarPreset(row.avatarPreset) ? row.avatarPreset : null,
     habits: row.habits.map((h) => {
+      const frequency = frequencyFromRow({ frequency_type: h.frequencyType, target_per_week: h.targetPerWeek, weekdays: h.weekdays });
       const done = new Set(h.dates);
       const first = addDays(weekStart(today), -7 * (HEATMAP_WEEKS - 1));
       const weeks = Array.from({ length: HEATMAP_WEEKS }, (_, w) =>
@@ -80,11 +86,9 @@ export function toPublicProfileView(row: PublicProfileRow, today: LocalDate): Pu
         icon: h.icon,
         frequencyType: h.frequencyType,
         targetPerWeek: h.targetPerWeek,
+        weekdays: frequency.type === "daily" ? (frequency.weekdays ?? null) : null,
         color: toHabitColor(h.color),
-        streak:
-          h.frequencyType === "weekly"
-            ? weeklyStreak(h.dates, h.targetPerWeek ?? 1, today)
-            : dailyStreak(h.dates, today),
+        streak: habitStreaks(frequency, h.dates, today).current,
         weeks,
         monthLabels,
       };

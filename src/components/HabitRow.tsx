@@ -301,7 +301,7 @@ function HabitRowView({
         <span aria-hidden data-habit-color={row.color} className="size-2 shrink-0 rounded-full bg-(--habit)" />
         <Link
           href={`/habitos/${row.id}`}
-          className={`truncate text-body ${done ? "text-muted line-through" : "text-ink"}`}
+          className={`truncate text-body ${done ? "text-muted line-through" : row.restsToday ? "text-muted" : "text-ink"}`}
         >
           {row.name}
         </Link>
@@ -310,6 +310,11 @@ function HabitRowView({
       <span className={`flex h-5 items-center gap-1 text-small text-muted${group ? " min-w-0 overflow-hidden whitespace-nowrap" : ""}`}>
         <VisibilityIcon value={row.visibility} />
         {quantity ? baseSubtitle(row) : habitSubtitle(row)}
+        {row.frozenYesterday ? (
+          <span className="ml-1" role="img" aria-label="Protector usado ayer">
+            ❄️
+          </span>
+        ) : null}
         {row.streak > 0 ? (
           <span className="ml-1 font-mono text-ink">
             {row.streak}
