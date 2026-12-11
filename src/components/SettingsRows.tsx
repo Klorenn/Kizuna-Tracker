@@ -72,6 +72,7 @@ export function AccountRows({
 }) {
   const [open, setOpen] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
+  const [avatarOpen, setAvatarOpen] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   // optimistic pick while the preset is being saved
   const [picked, setPicked] = useState<number | null>(null);
@@ -90,6 +91,7 @@ export function AccountRows({
   const shownPreset = picked ?? avatarPreset;
 
   const closePhoto = () => {
+    setAvatarOpen(false);
     setPhotoOpen(false);
     setPicked(null);
     photoSave.setError(null);
@@ -178,6 +180,9 @@ export function AccountRows({
               Tu foto sigue visible. Toca &apos;Quitar foto&apos; para mostrar el gatito.
             </p>
           ) : null}
+          <Button variant="secondary" onClick={() => setAvatarOpen(true)} disabled={photoSave.busy || avatar.busy}>
+            Ver avatares en grande
+          </Button>
         </div>
         <ErrorText error={photoSave.error ?? avatar.error} />
         {hasPhoto ? (
@@ -185,6 +190,29 @@ export function AccountRows({
             Quitar foto
           </Button>
         ) : null}
+      </Sheet>
+
+      <Sheet open={avatarOpen} title="Elige tu avatar" onClose={() => setAvatarOpen(false)} tall>
+        <div className="flex flex-col items-center gap-2">
+          <Avatar name={name} size="XL" src={avatarSrc} preset={picked ?? avatarPreset} />
+          <p className="text-small text-muted">Tócalo para verlo en tu perfil. Puedes cambiarlo cuando quieras.</p>
+        </div>
+        <AvatarPicker
+          layout="gridLarge"
+          label="Elige tu avatar en grande"
+          value={shownPreset}
+          onChange={choosePreset}
+          disabled={photoSave.busy || avatar.busy}
+        />
+        {hasPhoto ? (
+          <p className="text-small text-pretty text-muted">
+            Tu foto sigue visible. Toca &apos;Quitar foto&apos; para mostrar el gatito.
+          </p>
+        ) : null}
+        <ErrorText error={photoSave.error} />
+        <Button onClick={() => setAvatarOpen(false)} disabled={photoSave.busy}>
+          Listo
+        </Button>
       </Sheet>
 
       <Sheet

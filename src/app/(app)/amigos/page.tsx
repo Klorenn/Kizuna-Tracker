@@ -6,6 +6,7 @@ import { SentRequestRow } from "@/components/FriendActions";
 import { FriendRequestRow } from "@/components/FriendRequestRow";
 import { LoadFailed } from "@/components/LoadFailed";
 import { ActivityFeed } from "@/components/friends/ActivityFeed";
+import { AmigosTabs } from "@/components/friends/AmigosTabs";
 import { ShareProfileButton } from "@/components/ShareProfileButton";
 import { Avatar } from "@/components/ui/Avatar";
 import { Card } from "@/components/ui/Card";
@@ -134,22 +135,9 @@ export default async function AmigosPage({
     .filter((r) => r.username)
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
 
-  return (
-    <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-8">
-      <h1 className="text-[44px] font-semibold leading-[1.1] tracking-[-0.02em] text-ink">Amigos</h1>
-
-      {justAdded ? (
-        <p role="status" className="rounded-md bg-accent-soft px-4 py-3 text-small text-ink">
-          Ya son amigos con @{justAdded}.
-        </p>
-      ) : null}
-
-      <PeopleSearch />
-
-      <SuggestionsSection people={suggested} />
-
-      <ShareProfileButton kind="invite" />
-
+  // "Amigos" tab (the default): requests, your people and the activity feed.
+  const amigosTab = (
+    <>
       {incoming.length > 0 || sent.length > 0 ? (
         <section aria-label="Solicitudes" className="flex flex-col gap-2">
           <SectionHeader
@@ -240,6 +228,31 @@ export default async function AmigosPage({
           }
         />
       </section>
+    </>
+  );
+
+  // "Invitar" tab: find someone, or send them your link.
+  const invitarTab = (
+    <>
+      <PeopleSearch />
+
+      <SuggestionsSection people={suggested} />
+
+      <ShareProfileButton kind="invite" />
+    </>
+  );
+
+  return (
+    <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-8">
+      <h1 className="text-[44px] font-semibold leading-[1.1] tracking-[-0.02em] text-ink">Amigos</h1>
+
+      {justAdded ? (
+        <p role="status" className="rounded-md bg-accent-soft px-4 py-3 text-small text-ink">
+          Ya son amigos con @{justAdded}.
+        </p>
+      ) : null}
+
+      <AmigosTabs amigos={amigosTab} invitar={invitarTab} />
     </main>
   );
 }

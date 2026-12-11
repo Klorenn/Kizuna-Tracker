@@ -19,6 +19,44 @@ export function offerForPlan(subscription: ProductSubscription | undefined, plan
   }) ?? offers[0];
 }
 
+/** The paid phase of an offer (after any free trial), as micros + currency. */
+function regularPhase(offer: SubscriptionOffer | undefined): { micros: number; currency: string } | null {
+  const phases = offer?.pricingPhasesAndroid?.pricingPhaseList ?? [];
+  const phase = [...phases].reverse().find((p) => p.priceAmountMicros !== "0");
+  const micros = Number(phase?.priceAmountMicros ?? "");
+  if (!phase || !Number.isFinite(micros) || micros <= 0) return null;
+  return { micros, currency: phase.priceCurrencyCode || "CLP" };
+}
+
+export type PlanComparison = { savingsPct: number; annualPerMonth: string };
+
+/**
+ * Annual vs monthly, in the money Play actually charges: how much less the year costs than
+ * 12 monthly payments, and what the year works out to per month. Null until both regular
+ * prices are known (never a made-up discount).
+ */
+export function planComparison(
+  monthlyOffer: SubscriptionOffer | undefined,
+  annualOffer: SubscriptionOffer | undefined,
+): PlanComparison | null {
+  const monthly = regularPhase(monthlyOffer);
+  const annual = regularPhase(annualOffer);
+  if (!monthly || !annual) return null;
+  const yearAtMonthlyRate = monthly.micros * 12;
+  if (annual.micros >= yearAtMonthlyRate) return null;
+  const savingsPct = Math.round((1 - annual.micros / yearAtMonthlyRate) * 100);
+  if (savingsPct <= 0) return null;
+  let annualPerMonth = "";
+  try {
+    annualPerMonth = new Intl.NumberFormat("es-CL", { style: "currency", currency: annual.currency }).format(
+      annual.micros / 1_000_000 / 12,
+    );
+  } catch {
+    annualPerMonth = "";
+  }
+  return { savingsPct, annualPerMonth };
+}
+
 export function priceCopy(offer: SubscriptionOffer | undefined, plan: PlusPlan) {
   const phases = offer?.pricingPhasesAndroid?.pricingPhaseList ?? [];
   const trial = phases.some((phase) => phase.priceAmountMicros === "0" && phase.billingPeriod === "P1M");

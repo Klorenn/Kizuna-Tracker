@@ -13,6 +13,9 @@ vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND')
   },
+  redirect: (url: string) => {
+    throw new Error(`NEXT_REDIRECT:${url}`)
+  },
 }))
 
 import { requireAdmin } from '@/lib/admin/require-admin'
@@ -31,9 +34,9 @@ describe('requireAdmin', () => {
     getUser.mockResolvedValue({ data: { user: { id: OTHER } } })
     await expect(requireAdmin()).rejects.toThrow('NEXT_NOT_FOUND')
   })
-  it('404s when logged out', async () => {
+  it('sends a signed-out visitor to the admin login (returning to /admin after sign-in)', async () => {
     getUser.mockResolvedValue({ data: { user: null } })
-    await expect(requireAdmin()).rejects.toThrow('NEXT_NOT_FOUND')
+    await expect(requireAdmin()).rejects.toThrow('NEXT_REDIRECT:/login?next=/admin')
   })
   it('404s when ADMIN_USER_IDS is unset', async () => {
     delete process.env.ADMIN_USER_IDS

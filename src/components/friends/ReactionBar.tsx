@@ -30,6 +30,15 @@ export function ReactionBar({ checkinId, initial }: { checkinId: string; initial
 
   const sync = useRef<ReactionSync>({ seq: 0, confirmed: initial.mine });
 
+  // A fresh server snapshot (back to Amigos, a refresh) wins over the state this mount started
+  // with: useState(initial) alone would keep showing the pre-tap reaction forever.
+  const [seenInitial, setSeenInitial] = useState(initial);
+  if (seenInitial !== initial) {
+    setSeenInitial(initial);
+    setSummary(initial);
+    sync.current = { seq: sync.current.seq, confirmed: initial.mine };
+  }
+
   function pick(emoji: ReactionEmoji) {
     const next = summary.mine === emoji ? null : emoji;
     const seq = sync.current.seq + 1;

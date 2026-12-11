@@ -1,6 +1,6 @@
 "use client";
 
-import { Minus, Plus, Warning, X } from "@phosphor-icons/react";
+import { Info, Minus, Plus, Warning, X } from "@phosphor-icons/react";
 import { radioKeyTarget } from "@/lib/radio-keys";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition } from "react";
@@ -81,6 +81,8 @@ export function HabitForm({
   const [error, setError] = useState<string | null>(null);
   // why the quantity goal cannot be saved, reported by the fields (draft.target is NaN for both causes)
   const goalIssue = useRef<GoalIssue>(null);
+  const [stepsHelp, setStepsHelp] = useState(false);
+  const stepsHelpId = useId();
   const [pending, start] = useTransition();
   const editing = habitId !== undefined;
   const logHintId = useId();
@@ -254,9 +256,28 @@ export function HabitForm({
 
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2 text-small">
-          <p className="flex-1 text-ink">Pasos del día (opcional)</p>
+          <p className="flex-1 text-ink">
+            Pasos del día (opcional){" "}
+            <button
+              type="button"
+              aria-label="Qué son los pasos del día"
+              aria-expanded={stepsHelp}
+              aria-controls={stepsHelpId}
+              onClick={() => setStepsHelp((v) => !v)}
+              className="-my-2 inline-flex size-8 items-center justify-center align-middle text-muted"
+            >
+              <Info size={18} weight="regular" aria-hidden />
+            </button>
+          </p>
           <p className="text-muted">{draft.items.length}</p>
         </div>
+        {stepsHelp ? (
+          <p id={stepsHelpId} className="text-small text-pretty text-muted">
+            Son las partes en las que divides tu día para este hábito: por ejemplo, en &quot;Comer bien&quot;: Desayuno, Almuerzo, Once y Cena. Cada día marcas los pasos que hiciste, y el hábito cuenta como
+            cumplido cuando están todos los que dejaste escritos. Si tu hábito es una sola acción (leer, salir
+            a caminar), déjalo vacío.
+          </p>
+        ) : null}
         <div className="flex flex-col rounded-lg border border-line bg-surface px-4">
           {draft.items.map((item, index) => (
             <div key={index} className="flex min-h-12 items-center gap-3 border-b border-line">

@@ -15,10 +15,13 @@ export function LoginForm({
   next,
   profileMissing,
   accountReady = false,
+  admin = false,
 }: {
   next: string | null;
   profileMissing: boolean;
   accountReady?: boolean;
+  /** Arrived from /admin: the submit is the way into the panel. */
+  admin?: boolean;
 }) {
   const router = useRouter();
   const [identifier, setIdentifier] = useState("");
@@ -106,7 +109,7 @@ export function LoginForm({
         aria-disabled={pending || undefined}
         disabled={pending || identifier.trim() === "" || password === ""}
       >
-        {pending ? "Entrando…" : "Iniciar sesión"}
+        {pending ? "Entrando…" : admin ? "Entrar al panel" : "Iniciar sesión"}
       </Button>
       <p className="flex items-center justify-center gap-1 text-body">
         <span className="text-muted">¿No tienes cuenta?</span>

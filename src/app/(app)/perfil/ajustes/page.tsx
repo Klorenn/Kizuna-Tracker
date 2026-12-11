@@ -8,6 +8,7 @@ import { LoadFailed } from "@/components/LoadFailed";
 import { HideInNative } from "@/components/NativeShell";
 import { NativePlusRow } from "@/components/NativePlusRow";
 import { NotificationSection } from "@/components/NotificationSection";
+import { ShareProfileButton } from "@/components/ShareProfileButton";
 import { AccountRows, PreferenceRows } from "@/components/SettingsRows";
 import { SignOutButton } from "@/components/SignOutButton";
 import { ListRow, ListSection } from "@/components/ui/ListRow";
@@ -163,6 +164,7 @@ export default async function AjustesPage() {
       </ListSection>
 
       <ListSection id="ajustes-ayuda" label="Ayuda">
+        <ShareProfileButton kind="invite" label="Invitar a un amigo a Kizuna" variant="row" />
         <ListRow
           href="/perfil/comentarios"
           icon={<ChatCircleText size={20} weight="light" />}

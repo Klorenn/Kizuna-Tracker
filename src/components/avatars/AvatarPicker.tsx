@@ -7,7 +7,8 @@ import { AVATAR_PRESETS, presetUrl } from "@/lib/avatar-presets";
 /**
  * The bundled profile avatars as a radio group (arrow keys move the selection, one tab stop). The
  * selected one gets a ring and a check badge, so the state never relies on color alone.
- * `row` is a horizontal snap scroller for the compact signup step; `grid` is 4 x 2 for the sheet.
+ * `row` is a horizontal snap scroller for the compact signup step; `grid` is 4 columns for the
+ * sheet; `gridLarge` is the exclusive avatar frame: 3 big columns for people who can't decide.
  */
 export function AvatarPicker({
   value,
@@ -18,7 +19,7 @@ export function AvatarPicker({
 }: {
   value: number | null;
   onChange: (preset: number) => void;
-  layout?: "row" | "grid";
+  layout?: "row" | "grid" | "gridLarge";
   label?: string;
   disabled?: boolean;
 }) {
@@ -67,7 +68,9 @@ export function AvatarPicker({
       className={
         row
           ? "-mx-5 flex snap-x snap-proximity gap-3 overflow-x-auto px-5 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          : "grid grid-cols-4 gap-3 p-1"
+          : layout === "gridLarge"
+            ? "grid grid-cols-3 gap-4 p-1"
+            : "grid grid-cols-4 gap-3 p-1"
       }
     >
       {AVATAR_PRESETS.map((n) => {
@@ -104,9 +107,9 @@ export function AvatarPicker({
             {selected ? (
               <span
                 aria-hidden
-                className="absolute -bottom-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full border-2 border-paper bg-accent text-on-accent"
+                className={`absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full border-2 border-paper bg-accent text-on-accent ${layout === "gridLarge" ? "size-7" : "size-5"}`}
               >
-                <Check size={11} weight="bold" />
+                <Check size={layout === "gridLarge" ? 14 : 11} weight="bold" />
               </span>
             ) : null}
           </button>

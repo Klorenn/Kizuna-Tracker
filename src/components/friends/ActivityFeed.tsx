@@ -57,8 +57,24 @@ export function ActivityFeed({
   const [seen, setSeen] = useState({ initial, initialError });
   if (seen.initial !== initial || seen.initialError !== initialError) {
     setSeen({ initial, initialError });
-    setFilter("all");
-    setStreams(fresh());
+    // A refresh (e.g. after reacting, which revalidates /amigos) carries the saved reactions:
+    // overlay them (and refresh page 1 of "all") instead of dropping pages the user loaded.
+    const byId = new Map(initial.items.map((e) => [e.id, e]));
+    setStreams((s) => {
+      const merged: Partial<Record<FeedFilter, Stream>> = {};
+      (Object.keys(s) as FeedFilter[]).forEach((f) => {
+        const stream = s[f];
+        if (!stream) return;
+        merged[f] = {
+          ...stream,
+          pages: stream.pages.map((page, i) =>
+            f === "all" && i === 0 ? initial.items : page.map((e) => (byId.has(e.id) ? { ...e, reactions: byId.get(e.id)!.reactions } : e)),
+          ),
+          error: f === "all" ? initialError : stream.error,
+        };
+      });
+      return Object.keys(merged).length > 0 ? merged : fresh();
+    });
   }
   const [busy, start] = useTransition();
   const stream = streams[filter];

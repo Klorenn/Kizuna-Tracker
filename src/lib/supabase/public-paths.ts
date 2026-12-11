@@ -20,6 +20,12 @@ const GROUP_INVITE_PATH = /^\/g\/[2-9A-HJ-NP-Za-hj-np-z]{4}-?[2-9A-HJ-NP-Za-hj-n
 const FRIEND_INVITE_NEXT = /^\/invite\/[0-9a-f]{3,32}$/;
 /** What a login may return to: only the canonical form (the page redirects the variants to it). */
 const GROUP_INVITE_NEXT = /^\/g\/[2-9A-HJ-NP-Z]{8}$/;
+/**
+ * The admin panel itself: entering /admin signed out lands on the admin login and must come back
+ * here after signing in. Only the known sections (optionally one user id) are accepted; a signed-in
+ * non-admin still gets the panel's 404, so this leaks nothing.
+ */
+const ADMIN_NEXT = /^\/admin(?:\/(?:usuarios|suscripciones|reportes|errores|ajustes)(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?)?$/;
 
 /** A public group invitation path (the shape rule above). */
 export function isGroupInvitePath(path: string): boolean {
@@ -33,11 +39,12 @@ export function isPublicPath(path: string): boolean {
   return PUBLIC_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
 }
 
-/** Post-login return target: only same-origin /invite/<code>, a group invitation or /@usuario, else "/". */
+/** Post-login return target: only same-origin /invite/<code>, a group invitation, /@usuario or the admin panel, else "/". */
 export function safeNextPath(next: string | null | undefined): string {
   if (!next || next.startsWith("//") || next.includes("\\")) return "/";
   if (FRIEND_INVITE_NEXT.test(next)) return next;
   if (GROUP_INVITE_NEXT.test(next)) return next;
   if (/^\/@[a-z0-9_]{3,20}$/.test(next)) return next;
+  if (ADMIN_NEXT.test(next)) return next;
   return "/";
 }

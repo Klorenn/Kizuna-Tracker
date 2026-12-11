@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { pushUnsent } from "@/lib/notify";
 import { parseReaction, type ReactionEmoji } from "@/lib/reactions";
 import type { NudgeState } from "@/lib/nudge";
@@ -26,6 +27,9 @@ export async function reactToCheckin(
   if (!auth.ok) return { ok: false, error: auth.error };
   const { data, error } = await auth.supabase.rpc("react_to_checkin", { p_checkin: checkinId, p_emoji: parsed as string });
   if (error) return { ok: false, error: error.message?.includes("checkin_not_found") ? GONE : GENERIC };
+  // Without this, coming back to Amigos serves the cached page from before the tap and the
+  // reaction looks lost (the row is saved; the page snapshot is stale).
+  revalidatePath("/amigos");
   if (parsed) {
     const { data: row } = await auth.supabase.from("checkins").select("user_id").eq("id", checkinId).maybeSingle();
     if (row?.user_id && row.user_id !== auth.userId) await pushUnsent(row.user_id, "checkin_reaction", { defer: true });

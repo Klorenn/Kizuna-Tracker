@@ -11,7 +11,14 @@ import { env } from "../../src/lib/env";
 import { useTheme } from "../../src/theme/ThemeProvider";
 import { applyPremiumResult, formatLocalDay, giftCopy, loadPremiumState, type PremiumState } from "../../src/lib/plus-status";
 import { leavePremium } from "../../src/lib/premium-back";
-import { offerForPlan, PLUS_PRODUCT_ID, priceCopy, type PlusPlan } from "../../src/lib/plus-offer";
+import { offerForPlan, planComparison, PLUS_PRODUCT_ID, priceCopy, type PlusPlan } from "../../src/lib/plus-offer";
+
+const BENEFITS: { title: string; detail: string }[] = [
+  { title: "Hasta 3 años de estadísticas", detail: "En el plan gratis ves 1 año; con Plus, tu progreso completo." },
+  { title: "3 protectores de racha al mes", detail: "El plan gratis incluye 1: un día fallado no rompe tu racha." },
+  { title: "Todos los colores de Kizuna", detail: "13 colores extra para personalizar tu espacio." },
+  { title: "Exporta tus registros en CSV", detail: "Lleva tus check-ins contigo, en un archivo tuyo." },
+];
 
 type Plan = PlusPlan;
 const PLAN_TITLE: Record<Plan, string> = { monthly: "Mensual", annual: "Anual" };
@@ -39,6 +46,9 @@ export default function PremiumScreen() {
   const { connected, subscriptions, fetchProducts, requestPurchase, finishTransaction, getAvailablePurchases, availablePurchases } = iap;
   const subscription = useMemo(() => subscriptions.find((item) => item.id === PLUS_PRODUCT_ID), [subscriptions]);
   const offer = offerForPlan(subscription, plan);
+  const monthlyOffer = offerForPlan(subscription, "monthly");
+  const annualOffer = offerForPlan(subscription, "annual");
+  const comparison = planComparison(monthlyOffer, annualOffer);
   // same rule as the web: Play entitlement OR an active owner gift (timed or forever)
   const plusActive = premium?.plus ?? false;
   const gift = premium?.gift ?? null;
@@ -171,9 +181,17 @@ export default function PremiumScreen() {
         <Text style={{ color: colors.muted, fontSize: 16, lineHeight: 23 }}>Conoce mejor tu progreso, personaliza tu espacio y lleva tus datos contigo.</Text>
       </View>
       <View style={[styles.benefits, { borderColor: colors.line, borderRadius: radius.lg, backgroundColor: colors.surface }]}>
-        <Text style={[styles.benefit, { color: colors.text }]}>Hasta 3 años de estadísticas de tus hábitos</Text>
-        <Text style={[styles.benefit, { color: colors.text }]}>13 colores adicionales para Kizuna</Text>
-        <Text style={[styles.benefit, { color: colors.text }]}>Exporta tus check-ins en CSV</Text>
+        {BENEFITS.map((benefit) => (
+          <View key={benefit.title} style={styles.benefitRow} accessibilityLabel={`${benefit.title}. ${benefit.detail}`}>
+            <View style={[styles.check, { backgroundColor: colors.accentSoft }]} accessibilityElementsHidden>
+              <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "700" }}>✓</Text>
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[styles.benefit, { color: colors.text, fontWeight: "600" }]}>{benefit.title}</Text>
+              <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 18 }}>{benefit.detail}</Text>
+            </View>
+          </View>
+        ))}
       </View>
       {gift ? (
         <View accessibilityRole="summary" style={[styles.exportBox, { borderColor: colors.accent, borderRadius: radius.md, backgroundColor: colors.accentSoft }]}>
@@ -188,10 +206,36 @@ export default function PremiumScreen() {
           <View style={{ flexDirection: "row", gap: 8 }}>
             {(["monthly", "annual"] as const).map((item) => {
               const selected = plan === item;
+              const itemOffer = item === "monthly" ? monthlyOffer : annualOffer;
+              const isAnnualDeal = item === "annual" && comparison !== null;
               return (
-                <Pressable key={item} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => setPlan(item)} style={[styles.plan, { borderColor: selected ? colors.accent : colors.line, backgroundColor: selected ? colors.accentSoft : colors.surface, borderRadius: radius.md }]}>
+                <Pressable
+                  key={item}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`${PLAN_TITLE[item]}${isAnnualDeal ? `. Mejor valor: ahorras ${comparison.savingsPct}% frente al plan mensual` : ""}`}
+                  onPress={() => setPlan(item)}
+                  style={[styles.plan, { borderColor: selected ? colors.accent : colors.line, backgroundColor: selected ? colors.accentSoft : colors.surface, borderRadius: radius.md }]}
+                >
                   <Text style={{ color: colors.text, fontWeight: selected ? "700" : "500" }}>{PLAN_TITLE[item]}</Text>
                   <Text style={{ color: colors.muted, fontSize: 12 }}>{item === "monthly" ? "Cada mes" : "Cada año"}</Text>
+                  {itemOffer?.displayPrice ? (
+                    <Text style={{ color: colors.text, fontSize: 15, fontWeight: "700" }}>{itemOffer.displayPrice}</Text>
+                  ) : null}
+                  {item === "monthly" ? (
+                    <Text style={{ color: colors.muted, fontSize: 12 }}>Paga mes a mes, sin compromiso</Text>
+                  ) : isAnnualDeal ? (
+                    <>
+                      <View style={[styles.badge, { backgroundColor: colors.accent, borderRadius: radius.md }]}>
+                        <Text style={{ color: colors.onAccent, fontSize: 11, fontWeight: "700" }}>Mejor valor · ahorras {comparison.savingsPct}%</Text>
+                      </View>
+                      {comparison.annualPerMonth ? (
+                        <Text style={{ color: colors.muted, fontSize: 12 }}>≈ {comparison.annualPerMonth} al mes</Text>
+                      ) : null}
+                    </>
+                  ) : (
+                    <Text style={{ color: colors.muted, fontSize: 12 }}>Un solo pago al año</Text>
+                  )}
                 </Pressable>
               );
             })}
@@ -240,6 +284,9 @@ const styles = StyleSheet.create({
   back: { minHeight: 44, justifyContent: "center" },
   benefits: { borderWidth: 1, padding: 16, gap: 14 },
   benefit: { fontSize: 15 },
+  benefitRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  check: { width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", marginTop: 1 },
+  badge: { alignSelf: "flex-start", paddingHorizontal: 8, paddingVertical: 3, marginTop: 2 },
   exportBox: { borderWidth: 1, padding: 16, gap: 10 },
   secondary: { minHeight: 44, borderWidth: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
   plan: { flex: 1, minHeight: 60, padding: 12, borderWidth: 1, gap: 4 },

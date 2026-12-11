@@ -11,7 +11,7 @@ import { Toast, useToast } from "./ui/Toast";
 import { Button } from "./ui/Button";
 
 type Props =
-  | { kind: "invite"; label?: string }
+  | { kind: "invite"; label?: string; variant?: "button" | "row" }
   | { kind: "profile"; url: string; label?: string; icon?: "link" | "share"; variant?: "button" | "row" };
 
 type Invite = { url: string } | null;
@@ -84,13 +84,14 @@ export function ShareProfileButton(props: Props) {
 
   const Icon = props.kind === "profile" && props.icon === "link" ? LinkSimple : ShareNetwork;
   const label = props.label ?? (props.kind === "invite" ? "Invitar con un link" : "Compartir perfil");
+  const hint = props.kind === "invite" ? "Envía un link para que se una a Kizuna" : "Envía tu link o cópialo";
   return (
     <div className="flex w-full flex-col">
-      {props.kind === "profile" && props.variant === "row" ? (
+      {props.variant === "row" ? (
         <ListRow
           icon={<Icon size={20} weight="light" />}
           label={label}
-          hint="Envía tu link o cópialo"
+          hint={hint}
           onClick={onClick}
           disabled={busy}
         />
