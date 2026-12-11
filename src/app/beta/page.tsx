@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/LegalPage";
 import { ButtonLink } from "@/components/ui/Button";
+import { safeNextPath } from "@/lib/supabase/public-paths";
 
 export const metadata: Metadata = {
   title: "Prueba Kizuna en Android",
@@ -11,8 +12,14 @@ export const metadata: Metadata = {
 const GROUP_URL = "https://groups.google.com/g/kizuna-tester";
 const OPT_IN_URL = "https://play.google.com/apps/testing/com.kizunatracker.app";
 
-/** Public, static: the one link to share so friends join the Play closed test (Google group, then opt in and install). */
-export default function BetaPage() {
+/**
+ * Public: the one link to share so friends join the Play closed test (Google group, then opt in and install).
+ * Arriving from a friend invite (`?next=/invite/<code>`), a way back to accept it shows at the end.
+ */
+export default async function BetaPage({ searchParams }: { searchParams?: Promise<{ next?: string }> }) {
+  const { next } = (await searchParams) ?? {};
+  const backToInvite = safeNextPath(next);
+  const hasInviteReturn = backToInvite.startsWith("/invite/");
   return (
     <LegalPage title="Prueba Kizuna en Android" other={{ href: "/", label: "Ir a Kizuna en la web" }}>
       <div className="flex flex-col gap-5 text-body leading-relaxed text-muted">
@@ -34,6 +41,13 @@ export default function BetaPage() {
         <p>
           Si Google Play dice que no encuentra la app, espera unos minutos y vuelve a intentarlo. Revisa también que la Play Store tenga abierta la misma cuenta.
         </p>
+        {hasInviteReturn ? (
+          <section className="flex flex-col gap-2">
+            <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-ink">¿Ya eres tester?</h2>
+            <p>Vuelve para aceptar la invitación de tu amigo y empezar a sumar rachas juntos.</p>
+            <ButtonLink href={backToInvite}>Volver a aceptar la invitación</ButtonLink>
+          </section>
+        ) : null}
       </div>
     </LegalPage>
   );
