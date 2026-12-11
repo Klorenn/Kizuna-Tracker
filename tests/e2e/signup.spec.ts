@@ -36,8 +36,10 @@ test("five-step signup, sign out, login by @usuario", async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { name: "Hoy" })).toBeVisible();
 
-  // sign out by clearing the session cookies, then log back in
-  await page.context().clearCookies();
+  // sign out through the real Ajustes button (never by clearing cookies behind its back)
+  await page.goto("/perfil/ajustes");
+  await page.getByRole("button", { name: /Cerrar sesión/ }).click();
+  await expect(page).toHaveURL(/\/bienvenida$/);
   await page.goto("/login");
   await page.getByLabel("Correo o @usuario").fill(`@${handle}`);
   await page.getByLabel("Contraseña", { exact: true }).fill(PASSWORD);

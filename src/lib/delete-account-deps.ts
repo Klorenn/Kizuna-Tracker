@@ -129,20 +129,35 @@ export function supabaseDeleteDeps(
       must(error);
     },
     // admin_actions, plus_grants and subscription_entitlements are kept on purpose (owner audit and billing).
+    // Every purge runs even if an earlier one fails (e.g. a table missing in this deployment):
+    // the first error is thrown only after all of them were attempted.
     async purgeSocial(userId) {
-      must((await admin.from("friendships").delete().or(`requester_id.eq.${userId},addressee_id.eq.${userId}`)).error);
-      must((await admin.from("invites").delete().eq("inviter_id", userId)).error);
-      must((await admin.from("notifications").delete().eq("user_id", userId)).error);
-      await removeOutingPhotos(userId);
-      must((await admin.from("outing_invites").delete().eq("invitee_id", userId)).error);
-      must((await admin.from("outings").delete().eq("owner_id", userId)).error);
-      must((await admin.from("trips").delete().eq("owner_id", userId)).error);
-      must((await admin.from("push_subscriptions").delete().eq("user_id", userId)).error);
+      const failures: string[] = [];
+      const purge = async (run: () => PromiseLike<{ error: { message: string } | null }>) => {
+        try {
+          must((await run()).error);
+        } catch (e) {
+          failures.push(e instanceof Error ? e.message : String(e));
+        }
+      };
+      await purge(() => admin.from("friendships").delete().or(`requester_id.eq.${userId},addressee_id.eq.${userId}`));
+      await purge(() => admin.from("invites").delete().eq("inviter_id", userId));
+      await purge(() => admin.from("notifications").delete().eq("user_id", userId));
+      try {
+        await removeOutingPhotos(userId);
+      } catch (e) {
+        failures.push(e instanceof Error ? e.message : String(e));
+      }
+      await purge(() => admin.from("outing_invites").delete().eq("invitee_id", userId));
+      await purge(() => admin.from("outings").delete().eq("owner_id", userId));
+      await purge(() => admin.from("trips").delete().eq("owner_id", userId));
+      await purge(() => admin.from("push_subscriptions").delete().eq("user_id", userId));
       // a soft delete never fires the FK cascade: the widget tokens and pairing codes are purged explicitly
-      must((await admin.from("widget_tokens").delete().eq("user_id", userId)).error);
-      must((await admin.from("widget_pairing_codes").delete().eq("user_id", userId)).error);
+      await purge(() => admin.from("widget_tokens").delete().eq("user_id", userId));
+      await purge(() => admin.from("widget_pairing_codes").delete().eq("user_id", userId));
       // same for feedback: the soft delete leaves auth.users in place, so the cascade never purges it
-      must((await admin.from("feedback").delete().eq("user_id", userId)).error);
+      await purge(() => admin.from("feedback").delete().eq("user_id", userId));
+      if (failures.length > 0) throw new Error(failures[0]);
     },
     async scrubProfile(userId, patch) {
       must((await admin.from("profiles").update(patch).eq("id", userId)).error);

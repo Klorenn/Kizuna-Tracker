@@ -51,28 +51,48 @@ export async function enablePush(): Promise<"granted" | "denied" | "unavailable"
   }
 }
 
+/** One hygiene step on sign-out never waits longer than this: a hung SW/fetch must not eat the tap. */
+const SIGNOUT_STEP_TIMEOUT_MS = 1500;
+
 /**
  * Sign-out hygiene: unsubscribe this device (so it stops notifying the account that is leaving),
- * delete its server row while the session is still valid, and drop runtime caches. Best effort.
+ * delete its server row while the session is still valid, and drop runtime caches. Best effort,
+ * and every step is time-boxed: closing the session can never hang on this cleanup.
  */
 export async function cleanupOnSignOut(): Promise<void> {
+  const step = async (p: Promise<unknown>): Promise<void> => {
+    try {
+      await withTimeout(p, SIGNOUT_STEP_TIMEOUT_MS);
+    } catch {
+      // best effort per step; the remaining steps still run
+    }
+  };
   try {
     if ("serviceWorker" in navigator) {
-      const reg = await navigator.serviceWorker.getRegistration();
-      const sub = await reg?.pushManager?.getSubscription();
+      const regRes = await withTimeout(navigator.serviceWorker.getRegistration(), SIGNOUT_STEP_TIMEOUT_MS).catch(() => "timeout" as const);
+      const reg = regRes === "timeout" ? undefined : regRes;
+      const subRes =
+        reg?.pushManager != null
+          ? await withTimeout(reg.pushManager.getSubscription(), SIGNOUT_STEP_TIMEOUT_MS).catch(() => "timeout" as const)
+          : null;
+      const sub = subRes === "timeout" ? null : subRes;
       if (sub) {
-        await fetch("/api/push/subscribe", {
-          method: "DELETE",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ endpoint: sub.endpoint }),
-        }).catch(() => {});
-        await sub.unsubscribe().catch(() => {});
+        await step(
+          fetch("/api/push/subscribe", {
+            method: "DELETE",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ endpoint: sub.endpoint }),
+          }),
+        );
+        await step(sub.unsubscribe());
       }
       reg?.active?.postMessage({ type: "CLEAR_CACHES" });
     }
     if ("caches" in window) {
-      const names = await caches.keys();
-      await Promise.all(names.filter((n) => !n.includes("precache")).map((n) => caches.delete(n)));
+      const namesRes = await withTimeout(caches.keys(), SIGNOUT_STEP_TIMEOUT_MS).catch(() => "timeout" as const);
+      if (namesRes !== "timeout") {
+        await Promise.all(namesRes.filter((n) => !n.includes("precache")).map((n) => caches.delete(n)));
+      }
     }
   } catch {
     // never block the sign-out

@@ -73,20 +73,36 @@ export interface DeleteAccountDeps {
  * Soft delete: scrubs personal data, blocks login and frees the email. Debts are never
  * touched, so they survive and show "Cuenta eliminada". Blocking login goes last: until
  * then a retry is still possible (every step is idempotent).
+ *
+ * The data-removal steps are best-effort-collected: one failing table or bucket (drift between
+ * code and the deployed schema) must not abort the whole deletion and leave the account alive
+ * but half-stripped. Every removal is still attempted; scrub + revoke + ban always run, and any
+ * collected failure is logged after the account is already dead.
  */
 export async function deleteAccountWith(deps: DeleteAccountDeps, userId: string, now: Date): Promise<void> {
-  const proofs = [
-    ...(await deps.listObjects('proofs', userId)),
-    ...(await deps.listObjects('proofs', `${userId}/items`)),
-  ]
-  if (proofs.length > 0) await deps.removeObjects('proofs', proofs)
-  await deps.removeObjects('avatars', [`${userId}.jpg`])
-
-  await deps.cancelChallenges(userId)
-  for (const table of DELETE_ORDER) {
-    await deps.deleteRows(table, userId)
+  const failures: unknown[] = []
+  const attempt = async (step: () => Promise<unknown>): Promise<void> => {
+    try {
+      await step()
+    } catch (e) {
+      failures.push(e)
+    }
   }
-  await deps.purgeSocial(userId)
+
+  await attempt(async () => {
+    const proofs = [
+      ...(await deps.listObjects('proofs', userId)),
+      ...(await deps.listObjects('proofs', `${userId}/items`)),
+    ]
+    if (proofs.length > 0) await deps.removeObjects('proofs', proofs)
+  })
+  await attempt(() => deps.removeObjects('avatars', [`${userId}.jpg`]))
+
+  await attempt(() => deps.cancelChallenges(userId))
+  for (const table of DELETE_ORDER) {
+    await attempt(() => deps.deleteRows(table, userId))
+  }
+  await attempt(() => deps.purgeSocial(userId))
   await deps.scrubProfile(userId, {
     // `deleted_` + 12 hex chars = 20, the username limit; re-running writes the same value
     username: `deleted_${userId.replace(/-/g, '').slice(0, 12)}`,
@@ -99,4 +115,7 @@ export async function deleteAccountWith(deps: DeleteAccountDeps, userId: string,
   })
   await deps.revokeSessions(userId)
   await deps.banAndFreeEmail(userId, `deleted-${userId}@invalid.kizuna`)
+  if (failures.length > 0) {
+    console.error(`deleteAccountWith: ${failures.length} removal step(s) failed for ${userId} (account already scrubbed and banned)`, failures)
+  }
 }

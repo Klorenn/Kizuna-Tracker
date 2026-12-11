@@ -108,6 +108,25 @@ describe('deleteAccountWith', () => {
     expect(calls.slice(-2)).toEqual([`revoke:${UID}`, `ban:${UID}:deleted-${UID}@invalid.kizuna`])
   })
 
+  test('un paso de borrado que falla no aborta la cuenta: igual se limpia el perfil y se banea', async () => {
+    const { deps, calls } = fake()
+    const baseDelete = deps.deleteRows
+    deps.deleteRows = async (table, userId) => {
+      if (table === 'habits' || table === 'checkins') throw new Error(`boom:${table}`)
+      return baseDelete(table, userId)
+    }
+    deps.listObjects = async () => {
+      throw new Error('bucket missing')
+    }
+    await expect(deleteAccountWith(deps, UID, NOW)).resolves.toBeUndefined()
+    // every table was still attempted, and scrub/ban closed the sequence
+    expect(calls).toContain(`delete:goals:${UID}`)
+    expect(calls.some((c) => c.startsWith('scrub:'))).toBe(true)
+    expect(calls.at(-1)!.startsWith('ban:')).toBe(true)
+    // the avatar removal is its own step: a failing proofs listing does not skip it
+    expect(calls).toContain('remove:avatars')
+  })
+
   test('el perfil y el login se bloquean al final', async () => {
     const { deps, calls } = fake()
     await deleteAccountWith(deps, UID, NOW)
