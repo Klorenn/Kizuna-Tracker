@@ -23,12 +23,28 @@ export const BACKGROUNDS = [
   'sakura',
   'asahi',
   'fuji',
+  'prisma',
+  'ondas',
+  'facetas',
+  'horizonte',
+  'circulo',
+  'arco',
+  'diagonal',
+  'ola',
+  'fuji-rojo',
+  'kajikazawa',
+  'cascada',
+  'lluvia',
+  'hanabi',
+  'asakusa',
+  'momiji',
+  'ciruelos',
   'foto',
 ] as const
 export type Background = (typeof BACKGROUNDS)[number]
 
 /** Free for everyone; the rest, and the own photo, need Kizuna Plus. */
-export const FREE_BACKGROUNDS: readonly Background[] = ['liso', 'bruma', 'puntos', 'lineas']
+export const FREE_BACKGROUNDS: readonly Background[] = ['liso', 'bruma', 'puntos', 'lineas', 'horizonte']
 
 export const BACKGROUND_COOKIE = 'bg'
 /** localStorage key of the own photo (a JPEG data URL). */
@@ -48,6 +64,22 @@ export const BACKGROUND_LABEL: Readonly<Record<Background, string>> = {
   sakura: 'Sakura',
   asahi: 'Asahi',
   fuji: 'Fuji',
+  'prisma': 'Prisma',
+  'ondas': 'Ondas',
+  'facetas': 'Facetas',
+  'horizonte': 'Horizonte',
+  'circulo': 'Círculo',
+  'arco': 'Arco',
+  'diagonal': 'Diagonal',
+  'ola': 'La gran ola',
+  'fuji-rojo': 'Fuji rojo',
+  'kajikazawa': 'Kajikazawa',
+  'cascada': 'Cascada',
+  'lluvia': 'Lluvia',
+  'hanabi': 'Hanabi',
+  'asakusa': 'Asakusa',
+  'momiji': 'Momiji',
+  'ciruelos': 'Ciruelos',
   foto: 'Tu foto',
 }
 
@@ -74,6 +106,22 @@ export const BACKGROUND_NAME: Readonly<Record<Background, string>> = {
   sakura: 'Sakura, flores de cerezo',
   asahi: 'Asahi, sol naciente',
   fuji: 'Fuji, el monte bajo el sol',
+  'prisma': 'Prisma, manchas de varios colores',
+  'ondas': 'Ondas, bandas curvas de color',
+  'facetas': 'Facetas, cortes de color en ángulo',
+  'horizonte': 'Horizonte, una línea y media página de color',
+  'circulo': 'Círculo, un solo círculo grande',
+  'arco': 'Arco, arcos en una esquina',
+  'diagonal': 'Diagonal, la página partida en dos tonos',
+  'ola': 'La gran ola de Kanagawa, grabado de Hokusai',
+  'fuji-rojo': 'Fuji rojo, grabado de Hokusai',
+  'kajikazawa': 'Kajikazawa, pescador frente al Fuji, grabado de Hokusai',
+  'cascada': 'La cascada de Amida, grabado de Hokusai',
+  'lluvia': 'Lluvia repentina sobre el puente, grabado de Hiroshige',
+  'hanabi': 'Fuegos artificiales en Ryōgoku, grabado de Hiroshige',
+  'asakusa': 'El templo de Asakusa bajo la nieve, grabado de Hiroshige',
+  'momiji': 'Arces en Mama, grabado de Hiroshige',
+  'ciruelos': 'El jardín de ciruelos de Kamata, grabado de Hiroshige',
   foto: 'Tu foto',
 }
 
@@ -152,10 +200,20 @@ export function isPhotoDataUrl(v: unknown): v is string {
 }
 
 /** The picker's sections, in order. Every background is in exactly one. */
+/**
+ * Woodblock prints painted from files in public/backgrounds (full size, and thumb/ for the tiles).
+ * All are public domain, from The Metropolitan Museum of Art's Open Access collection.
+ */
+export const PRINT_BACKGROUNDS: readonly Background[] = ['ola', 'fuji-rojo', 'kajikazawa', 'cascada', 'lluvia', 'hanabi', 'asakusa', 'momiji', 'ciruelos']
+export const PRINT_CREDIT = 'Grabados de Hokusai y Hiroshige, de dominio público. Imágenes: The Metropolitan Museum of Art, Open Access.'
+
 export const BACKGROUND_GROUPS: readonly { label: string; items: readonly Background[] }[] = [
   { label: 'Básicos', items: ['liso', 'bruma', 'puntos', 'lineas'] },
+  { label: 'Minimalistas', items: ['horizonte', 'circulo', 'arco', 'diagonal'] },
   { label: 'Con color', items: ['aurora', 'atardecer', 'cuadros'] },
+  { label: 'Abstractos', items: ['prisma', 'ondas', 'facetas'] },
   { label: 'Japoneses', items: ['olas', 'asanoha', 'shippo', 'sakura', 'asahi', 'fuji'] },
+  { label: 'Grabados japoneses', items: PRINT_BACKGROUNDS },
   { label: 'Tuyo', items: ['foto'] },
 ]
 

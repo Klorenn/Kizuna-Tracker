@@ -26,6 +26,7 @@ import {
   DEFAULT_PHOTO_FRAME,
   FREE_BACKGROUND_STRENGTHS,
   MAX_PHOTO_ZOOM,
+  PRINT_CREDIT,
   SURFACE_LABEL,
   SURFACE_LEVELS,
   surfaceAttr,
@@ -284,6 +285,7 @@ export function BackgroundRow({
           if (file) void savePhoto(file);
         }}
       />
+      <p className="text-small text-muted">{PRINT_CREDIT}</p>
       <p className="text-small text-muted">{BACKGROUND_PHOTO_HINT}</p>
       {bg === "foto" ? (
         <div className="flex flex-col gap-2 rounded-md bg-field p-3">
@@ -333,7 +335,7 @@ export function BackgroundRow({
 
       {!hasPlus ? (
         <p className="text-small text-muted">
-          {PLUS_COUNT} fondos más (seis japoneses), tu propia foto, la intensidad máxima y la transparencia de botones y tarjetas con{" "}
+          {PLUS_COUNT} fondos más (abstractos, minimalistas, motivos y grabados japoneses), tu propia foto, la intensidad máxima y la transparencia de botones y tarjetas con{" "}
           {native ? (
             <a href="kizuna://app/premium" className="text-accent underline underline-offset-4">
               Kizuna Plus

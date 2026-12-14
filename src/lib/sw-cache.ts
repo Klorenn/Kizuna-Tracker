@@ -8,7 +8,7 @@ export type CacheMatch = { url: URL; sameOrigin: boolean; request: Pick<Request,
 export function isStaticAsset({ url, sameOrigin, request }: CacheMatch): boolean {
   if (!sameOrigin) return false
   const p = url.pathname
-  return p.startsWith('/_next/static/') || p.startsWith('/icons/') || p.startsWith('/brand/') || p.startsWith('/avatars/') || request.destination === 'font'
+  return p.startsWith('/_next/static/') || p.startsWith('/icons/') || p.startsWith('/brand/') || p.startsWith('/avatars/') || p.startsWith('/backgrounds/') || request.destination === 'font'
 }
 
 /** Brand art (cat GIFs and stills): same-origin /brand/ files. Cached apart so it can be bounded. */

@@ -180,6 +180,118 @@ html[data-bg-strength="intenso"] {
   --bg-pattern-repeat: no-repeat;
   --bg-pattern-color: color-mix(in srgb, var(--color-accent) 50%, transparent);
 }
+/* ---- abstract: the accent and its neighbours on the colour wheel (relative colours) ---- */
+[data-bg="prisma"],
+[data-bg-preview="prisma"] {
+  --bg-image: radial-gradient(55% 38% at 0% 0%, color-mix(in srgb, oklch(from var(--color-accent) l c calc(h + 0)) 58%, transparent), transparent 72%), radial-gradient(50% 36% at 100% 18%, color-mix(in srgb, oklch(from var(--color-accent) l c calc(h + 70)) 50%, transparent), transparent 72%), radial-gradient(60% 40% at 85% 100%, color-mix(in srgb, oklch(from var(--color-accent) l c calc(h + -70)) 50%, transparent), transparent 72%), radial-gradient(50% 34% at 0% 78%, color-mix(in srgb, oklch(from var(--color-accent) l c calc(h + 140)) 40%, transparent), transparent 72%);
+}
+[data-bg="ondas"],
+[data-bg-preview="ondas"] {
+  --bg-image: radial-gradient(140% 60% at 50% 118%, color-mix(in srgb, oklch(from var(--color-accent) l c calc(h + 40)) 46%, transparent) 0 49.6%, transparent 50%), radial-gradient(150% 70% at 20% 125%, color-mix(in srgb, var(--color-accent) 34%, transparent) 0 49.6%, transparent 50%), radial-gradient(160% 80% at 80% 130%, color-mix(in srgb, oklch(from var(--color-accent) l c calc(h + -40)) 26%, transparent) 0 49.6%, transparent 50%), linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 55%);
+}
+[data-bg="facetas"],
+[data-bg-preview="facetas"] {
+  --bg-image: conic-gradient(from 200deg at 28% 34%, color-mix(in srgb, var(--color-accent) 44%, transparent) 0 62deg, color-mix(in srgb, oklch(from var(--color-accent) l c calc(h + 50)) 34%, transparent) 62deg 128deg, transparent 128deg 196deg, color-mix(in srgb, oklch(from var(--color-accent) l c calc(h + -50)) 30%, transparent) 196deg 262deg, color-mix(in srgb, var(--color-accent) 16%, transparent) 262deg 320deg, transparent 320deg);
+}
+/* ---- minimal: one shape, lots of paper ---- */
+[data-bg="horizonte"],
+[data-bg-preview="horizonte"] {
+  --bg-image: linear-gradient(180deg, transparent 0 61.8%, color-mix(in srgb, var(--color-accent) 46%, transparent) 61.8% 62%, color-mix(in srgb, var(--color-accent) 16%, transparent) 62% 100%);
+}
+[data-bg="circulo"],
+[data-bg-preview="circulo"] {
+  --bg-image: radial-gradient(circle at 72% 26%, color-mix(in srgb, var(--color-accent) 40%, transparent) 0 17vmax, transparent calc(17vmax + 1px));
+}
+[data-bg-preview="circulo"] {
+  --bg-image: radial-gradient(circle at 72% 40%, color-mix(in srgb, var(--color-accent) 40%, transparent) 0 28%, transparent 29%);
+}
+[data-bg="arco"],
+[data-bg-preview="arco"] {
+  --bg-image: repeating-radial-gradient(circle at 100% 100%, transparent 0 9%, color-mix(in srgb, var(--color-accent) 40%, transparent) 9% 9.5%, transparent 9.5% 18%);
+}
+[data-bg="diagonal"],
+[data-bg-preview="diagonal"] {
+  --bg-image: linear-gradient(118deg, transparent 0 58%, color-mix(in srgb, var(--color-accent) 22%, transparent) 58.1% 100%);
+}
+/* ---- woodblock prints (public domain, files in public/backgrounds), faded into the paper ---- */
+[data-bg="ola"],
+[data-bg-preview="ola"],
+[data-bg="fuji-rojo"],
+[data-bg-preview="fuji-rojo"],
+[data-bg="kajikazawa"],
+[data-bg-preview="kajikazawa"],
+[data-bg="cascada"],
+[data-bg-preview="cascada"],
+[data-bg="lluvia"],
+[data-bg-preview="lluvia"],
+[data-bg="hanabi"],
+[data-bg-preview="hanabi"],
+[data-bg="asakusa"],
+[data-bg-preview="asakusa"],
+[data-bg="momiji"],
+[data-bg-preview="momiji"],
+[data-bg="ciruelos"],
+[data-bg-preview="ciruelos"] {
+  --bg-size: cover;
+  --bg-position: center;
+  --bg-repeat: no-repeat;
+  /* busy pictures: kept fainter than the patterns so text on the page stays readable */
+  --bg-scale: 0.45;
+}
+[data-bg="ola"] {
+  --bg-image: url("/backgrounds/ola.webp");
+}
+[data-bg-preview="ola"] {
+  --bg-image: url("/backgrounds/thumb/ola.webp");
+}
+[data-bg="fuji-rojo"] {
+  --bg-image: url("/backgrounds/fuji-rojo.webp");
+}
+[data-bg-preview="fuji-rojo"] {
+  --bg-image: url("/backgrounds/thumb/fuji-rojo.webp");
+}
+[data-bg="kajikazawa"] {
+  --bg-image: url("/backgrounds/kajikazawa.webp");
+}
+[data-bg-preview="kajikazawa"] {
+  --bg-image: url("/backgrounds/thumb/kajikazawa.webp");
+}
+[data-bg="cascada"] {
+  --bg-image: url("/backgrounds/cascada.webp");
+}
+[data-bg-preview="cascada"] {
+  --bg-image: url("/backgrounds/thumb/cascada.webp");
+}
+[data-bg="lluvia"] {
+  --bg-image: url("/backgrounds/lluvia.webp");
+}
+[data-bg-preview="lluvia"] {
+  --bg-image: url("/backgrounds/thumb/lluvia.webp");
+}
+[data-bg="hanabi"] {
+  --bg-image: url("/backgrounds/hanabi.webp");
+}
+[data-bg-preview="hanabi"] {
+  --bg-image: url("/backgrounds/thumb/hanabi.webp");
+}
+[data-bg="asakusa"] {
+  --bg-image: url("/backgrounds/asakusa.webp");
+}
+[data-bg-preview="asakusa"] {
+  --bg-image: url("/backgrounds/thumb/asakusa.webp");
+}
+[data-bg="momiji"] {
+  --bg-image: url("/backgrounds/momiji.webp");
+}
+[data-bg-preview="momiji"] {
+  --bg-image: url("/backgrounds/thumb/momiji.webp");
+}
+[data-bg="ciruelos"] {
+  --bg-image: url("/backgrounds/ciruelos.webp");
+}
+[data-bg-preview="ciruelos"] {
+  --bg-image: url("/backgrounds/thumb/ciruelos.webp");
+}
 /* the own photo (set by BackgroundPhoto from this device's storage), faded into the paper */
 [data-bg="foto"],
 [data-bg-preview="foto"] {

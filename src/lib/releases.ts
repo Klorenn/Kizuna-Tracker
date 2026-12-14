@@ -38,6 +38,22 @@ export const CHANGE_TYPE_LABEL: Readonly<Record<ChangeType, string>> = {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.0.5',
+    date: '2026-12-14',
+    kind: 'version',
+    title: 'Muchos más fondos: grabados japoneses, abstractos y minimalistas',
+    changes: [
+      { type: 'new', text: 'Nueve grabados japoneses clásicos de Hokusai y Hiroshige como fondo, entre ellos La gran ola y el Fuji rojo (Kizuna Plus).' },
+      { type: 'new', text: 'Fondos abstractos (Prisma, Ondas, Facetas) y minimalistas (Círculo, Arco, Diagonal) que toman tu color (Kizuna Plus).' },
+      { type: 'new', text: 'Nuevo fondo gratis para todos: Horizonte.' },
+    ],
+    internal: [
+      'Grabados: public/backgrounds/*.webp y thumb/, de dominio público (The Met, Open Access); crédito visible en Ajustes > Fondo.',
+      'El service worker cachea /backgrounds/ como recurso estático.',
+      'Abstractos: usan colores relativos de CSS (oklch from); en navegadores antiguos esas manchas no se pintan.',
+    ],
+  },
+  {
     version: '0.0.4',
     date: '2026-12-14',
     kind: 'version',
