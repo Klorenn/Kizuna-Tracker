@@ -1,9 +1,15 @@
 "use client";
 
 import { Check, ImageSquare, LockSimple, Warning } from "@phosphor-icons/react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { setBackground, setBackgroundStrength, setSurface } from "@/app/theme-actions";
-import { applyBackgroundPhoto, readBackgroundPhoto } from "@/components/BackgroundPhoto";
+import {
+  applyBackgroundPhoto,
+  applyPhotoFrame,
+  readBackgroundPhoto,
+  readPhotoFrame,
+  savePhotoFrame,
+} from "@/components/BackgroundPhoto";
 import { useNativeShell } from "@/components/NativeShell";
 import { Segmented } from "@/components/ui/Segmented";
 import {
@@ -12,19 +18,24 @@ import {
   BACKGROUND_LABEL,
   BACKGROUND_NAME,
   BACKGROUND_PHOTO_COMPRESSION,
+  BACKGROUND_PHOTO_HINT,
   BACKGROUND_PHOTO_KEY,
   BACKGROUND_STRENGTHS,
   BACKGROUND_STRENGTH_LABEL,
   FREE_BACKGROUNDS,
+  DEFAULT_PHOTO_FRAME,
   FREE_BACKGROUND_STRENGTHS,
-  FREE_SURFACES,
-  SURFACES,
+  MAX_PHOTO_ZOOM,
   SURFACE_LABEL,
+  SURFACE_LEVELS,
+  surfaceAttr,
+  surfaceVars,
   isFreeBackground,
   isPhotoDataUrl,
   type Background,
   type BackgroundStrength,
-  type Surface,
+  type PhotoFrame,
+  type SurfaceLevel,
 } from "@/lib/background";
 
 type Saved = { ok: true } | { ok: false; error: string };
@@ -70,6 +81,43 @@ async function commit<T>(
   return result.error;
 }
 
+/** A labelled range input with its current value at the end. */
+function Slider({
+  label,
+  value,
+  min,
+  max,
+  step,
+  shown,
+  onChange,
+  hideLabel = false,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  shown: string;
+  onChange: (v: number) => void;
+  hideLabel?: boolean;
+}) {
+  return (
+    <label className="flex min-h-11 items-center gap-3">
+      <span className={hideLabel ? "sr-only" : "w-20 shrink-0 text-small text-ink"}>{label}</span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="h-11 min-w-0 flex-1 accent-(--color-accent)"
+      />
+      <span className="w-24 shrink-0 text-right text-small tabular-nums text-muted">{shown}</span>
+    </label>
+  );
+}
+
 /**
  * Ajustes > Preferencias > Fondo. A tile per background, in sections, each painting itself with
  * `data-bg-preview` (same CSS as the page); then how strong it is painted and whether cards and
@@ -79,23 +127,26 @@ async function commit<T>(
 export function BackgroundRow({
   initial,
   initialStrength = "normal",
-  initialSurface = "solida",
+  initialSurface = 0,
   hasPlus = false,
 }: {
   initial: Background;
   initialStrength?: BackgroundStrength;
-  initialSurface?: Surface;
+  initialSurface?: SurfaceLevel;
   hasPlus?: boolean;
 }) {
   const native = useNativeShell();
   const [bg, setBg] = useState<Background>(initial);
   const [strength, setStrength] = useState<BackgroundStrength>(initialStrength);
-  const [surface, setSurfaceState] = useState<Surface>(initialSurface);
+  const [surface, setSurfaceState] = useState<SurfaceLevel>(initialSurface);
+  const [frame, setFrame] = useState<PhotoFrame>(DEFAULT_PHOTO_FRAME);
+  // the frame lives on this device: read it once the page is in the browser
+  useEffect(() => setFrame(readPhotoFrame()), []);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const shownBg = useRef<Background>(initial);
   const shownStrength = useRef<BackgroundStrength>(initialStrength);
-  const shownSurface = useRef<Surface>(initialSurface);
+  const shownSurface = useRef<SurfaceLevel>(initialSurface);
   const fileRef = useRef<HTMLInputElement>(null);
 
   function applyBg(next: Background) {
@@ -109,10 +160,18 @@ export function BackgroundRow({
     setStrength(next);
     document.documentElement.dataset.bgStrength = next;
   }
-  function applySurface(next: Surface) {
+  function applySurface(next: SurfaceLevel) {
     shownSurface.current = next;
     setSurfaceState(next);
-    document.documentElement.dataset.surface = next;
+    const root = document.documentElement;
+    root.dataset.surface = surfaceAttr(next);
+    for (const [name, value] of Object.entries(surfaceVars(next))) root.style.setProperty(name, value);
+  }
+  function changeFrame(patch: Partial<PhotoFrame>) {
+    const next = { ...frame, ...patch };
+    setFrame(next);
+    applyPhotoFrame(next);
+    savePhotoFrame(next);
   }
 
   function choose(next: Background) {
@@ -129,8 +188,8 @@ export function BackgroundRow({
     setError(null);
     void commit(next, shownStrength, applyStrength, setBackgroundStrength).then(setError);
   }
-  function chooseSurface(next: Surface) {
-    if (!hasPlus && !FREE_SURFACES.includes(next)) return setError(SURFACE_PLUS_ONLY);
+  function chooseSurface(next: SurfaceLevel) {
+    if (!hasPlus && next > 0) return setError(SURFACE_PLUS_ONLY);
     if (next === surface) return;
     setError(null);
     void commit(next, shownSurface, applySurface, setSurface).then(setError);
@@ -145,6 +204,9 @@ export function BackgroundRow({
       const dataUrl = await readAsDataUrl(small);
       if (!isPhotoDataUrl(dataUrl)) throw new Error("not an image");
       window.localStorage.setItem(BACKGROUND_PHOTO_KEY, dataUrl);
+      // a new photo starts centred and unzoomed
+      setFrame(DEFAULT_PHOTO_FRAME);
+      savePhotoFrame(DEFAULT_PHOTO_FRAME);
       setError(await commit<Background>("foto", shownBg, applyBg, setBackground));
     } catch {
       setError(PHOTO_FAILED);
@@ -222,8 +284,20 @@ export function BackgroundRow({
           if (file) void savePhoto(file);
         }}
       />
+      <p className="text-small text-muted">{BACKGROUND_PHOTO_HINT}</p>
       {bg === "foto" ? (
-        <p className="text-small text-muted">Tu foto se guarda solo en este teléfono. Toca Tu foto para cambiarla.</p>
+        <div className="flex flex-col gap-2 rounded-md bg-field p-3">
+          <p className="section-label text-muted">Ajustar tu foto</p>
+          <Slider label="Zoom" value={frame.zoom} min={1} max={MAX_PHOTO_ZOOM} step={0.05} shown={`${frame.zoom.toFixed(1).replace(".", ",")}x`} onChange={(zoom) => changeFrame({ zoom })} />
+          <Slider label="Horizontal" value={frame.x} min={0} max={100} step={1} shown={`${Math.round(frame.x)}%`} onChange={(x) => changeFrame({ x })} />
+          <Slider label="Vertical" value={frame.y} min={0} max={100} step={1} shown={`${Math.round(frame.y)}%`} onChange={(y) => changeFrame({ y })} />
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-small text-muted">Se guarda solo en este teléfono. Toca Tu foto para cambiarla.</p>
+            <button type="button" onClick={() => changeFrame(DEFAULT_PHOTO_FRAME)} className="section-label min-h-11 shrink-0 px-2 text-accent">
+              Centrar
+            </button>
+          </div>
+        </div>
       ) : null}
 
       <div className="flex flex-col gap-1.5">
@@ -240,23 +314,26 @@ export function BackgroundRow({
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <p className="section-label text-muted">Botones y tarjetas</p>
-        <Segmented
-          label="Botones y tarjetas"
+        <p className="section-label flex items-center gap-1.5 text-muted">
+          Transparencia de botones y tarjetas
+          {hasPlus ? null : lock}
+        </p>
+        <Slider
+          label="Transparencia de botones y tarjetas"
           value={surface}
-          onChange={chooseSurface}
-          options={SURFACES.map((s) => ({
-            value: s,
-            label: SURFACE_LABEL[s],
-            leading: !hasPlus && !FREE_SURFACES.includes(s) ? lock : undefined,
-          }))}
+          min={SURFACE_LEVELS[0]}
+          max={SURFACE_LEVELS[SURFACE_LEVELS.length - 1]}
+          step={SURFACE_LEVELS[1] - SURFACE_LEVELS[0]}
+          shown={surface === 0 ? SURFACE_LABEL[0] : `${SURFACE_LABEL[surface]} · ${surface}%`}
+          onChange={(v) => chooseSurface(v as SurfaceLevel)}
+          hideLabel
         />
-        <p className="text-small text-muted">Translúcidos dejan ver el fondo a través de tarjetas y botones.</p>
+        <p className="text-small text-muted">Cuanto más alto, más se ve el fondo a través de tarjetas y botones.</p>
       </div>
 
       {!hasPlus ? (
         <p className="text-small text-muted">
-          {PLUS_COUNT} fondos más (seis japoneses), tu propia foto, la intensidad máxima y los botones translúcidos con{" "}
+          {PLUS_COUNT} fondos más (seis japoneses), tu propia foto, la intensidad máxima y la transparencia de botones y tarjetas con{" "}
           {native ? (
             <a href="kizuna://app/premium" className="text-accent underline underline-offset-4">
               Kizuna Plus

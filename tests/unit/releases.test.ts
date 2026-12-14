@@ -20,12 +20,14 @@ describe('novedades', () => {
     expect(latestRelease()).toBe(RELEASES[0])
   })
 
-  it('un mini cambio solo sube el último número; una versión deja el último en 0', () => {
-    for (const r of RELEASES) {
-      const patch = parseVersion(r.version)![2]
-      if (r.kind === 'version') expect(patch, r.version).toBe(0)
-      else expect(patch, r.version).toBeGreaterThan(0)
-    }
+  it('parten en 0.0.1 y cada entrada sube el último número en uno', () => {
+    const oldestFirst = [...RELEASES].reverse()
+    expect(oldestFirst[0].version).toBe('0.0.1')
+    oldestFirst.forEach((r, i) => {
+      const [major, minor, patch] = parseVersion(r.version)!
+      expect([major, minor], r.version).toEqual([0, 0])
+      expect(patch, r.version).toBe(i + 1)
+    })
   })
 
   it('compara versiones por número, no por texto', () => {

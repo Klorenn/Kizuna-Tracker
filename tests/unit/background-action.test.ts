@@ -21,7 +21,10 @@ import {
   isPhotoDataUrl,
   parseBackground,
   parseBackgroundStrength,
-  parseSurface,
+  parsePhotoFrame,
+  parseSurfaceLevel,
+  surfaceAttr,
+  surfaceVars,
 } from '@/lib/background'
 
 beforeEach(() => {
@@ -93,28 +96,49 @@ describe('intensidad y superficies', () => {
     await expect(setBackgroundStrength('intenso')).resolves.toEqual({ ok: true })
   })
 
-  it('los botones sólidos son gratis y los translúcidos piden Kizuna Plus', async () => {
-    await expect(setSurface('solida')).resolves.toEqual({ ok: true })
-    expect(set).toHaveBeenCalledWith('surface', 'solida', expect.objectContaining({ httpOnly: true }))
+  it('botones sólidos gratis; cualquier transparencia pide Kizuna Plus', async () => {
+    await expect(setSurface(0)).resolves.toEqual({ ok: true })
+    expect(set).toHaveBeenCalledWith('surface', '0', expect.objectContaining({ httpOnly: true }))
     set.mockReset()
-    await expect(setSurface('cristal')).resolves.toEqual({ ok: false, error: 'Inicia sesión para usar esta opción.' })
+    await expect(setSurface(40)).resolves.toEqual({ ok: false, error: 'Inicia sesión para usar esta opción.' })
     expect(set).not.toHaveBeenCalled()
     getUser.mockResolvedValue({ data: { user: { id: 'user-1' } } })
     maybeSingle.mockResolvedValue({ data: { status: 'active', expires_at: '2099-01-01T00:00:00.000Z' } })
-    await expect(setSurface('cristal')).resolves.toEqual({ ok: true })
+    await expect(setSurface(40)).resolves.toEqual({ ok: true })
+    expect(set).toHaveBeenCalledWith('surface', '40', expect.objectContaining({ httpOnly: true }))
   })
 
   it('rechazan valores desconocidos', async () => {
     await expect(setBackgroundStrength('máximo')).resolves.toEqual({ ok: false, error: 'Esa intensidad no está disponible.' })
-    await expect(setSurface('vidrio')).resolves.toEqual({ ok: false, error: 'Esa opción no está disponible.' })
+    await expect(setSurface(35)).resolves.toEqual({ ok: false, error: 'Esa opción no está disponible.' })
     expect(set).not.toHaveBeenCalled()
   })
 
   it('sin cookie: intensidad normal y superficies sólidas', () => {
     expect(parseBackgroundStrength(undefined)).toBe('normal')
     expect(parseBackgroundStrength('intenso')).toBe('intenso')
-    expect(parseSurface('x')).toBe('solida')
-    expect(parseSurface('cristal')).toBe('cristal')
+    expect(parseSurfaceLevel(undefined)).toBe(0)
+    expect(parseSurfaceLevel('x')).toBe(0)
+    expect(parseSurfaceLevel('60')).toBe(60)
+    expect(parseSurfaceLevel('35')).toBe(0)
+    // what an earlier version stored
+    expect(parseSurfaceLevel('cristal')).toBe(40)
+    expect(parseSurfaceLevel('solida')).toBe(0)
+  })
+
+  it('cada nivel deja más fondo a la vista, y los botones llenos ceden menos', () => {
+    expect(surfaceAttr(0)).toBe('solida')
+    expect(surfaceAttr(20)).toBe('cristal')
+    expect(surfaceVars(0)).toEqual({ '--glass-solid': '100%', '--glass-accent': '100%', '--glass-bar': '100%' })
+    expect(surfaceVars(80)).toEqual({ '--glass-solid': '20%', '--glass-accent': '60%', '--glass-bar': '44%' })
+  })
+
+  it('el encuadre de la foto vuelve a valores usables', () => {
+    expect(parsePhotoFrame(null)).toEqual({ x: 50, y: 50, zoom: 1 })
+    expect(parsePhotoFrame('no json')).toEqual({ x: 50, y: 50, zoom: 1 })
+    expect(parsePhotoFrame('{"x":10,"y":90,"zoom":2}')).toEqual({ x: 10, y: 90, zoom: 2 })
+    expect(parsePhotoFrame('{"x":-5,"y":400,"zoom":99}')).toEqual({ x: 0, y: 100, zoom: 3 })
+    expect(parsePhotoFrame('{"x":"a","zoom":null}')).toEqual({ x: 50, y: 50, zoom: 1 })
   })
 
   it('cada fondo está en un grupo del selector, una sola vez', () => {

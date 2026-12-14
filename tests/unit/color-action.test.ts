@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const set = vi.fn()
-vi.mock('next/headers', () => ({ cookies: async () => ({ set }) }))
+const del = vi.fn()
+vi.mock('next/headers', () => ({ cookies: async () => ({ set, delete: del }) }))
 const getUser = vi.fn()
 const maybeSingle = vi.fn()
 vi.mock('@/lib/supabase/server', () => ({
@@ -17,6 +18,7 @@ import { setColor } from '@/app/theme-actions'
 
 beforeEach(() => {
   set.mockReset()
+  del.mockReset()
   getUser.mockResolvedValue({ data: { user: null } })
   maybeSingle.mockResolvedValue({ data: null })
 })
@@ -36,6 +38,11 @@ describe('setColor', () => {
   it('needs no session: it only touches the cookie store (the mock exposes nothing else)', async () => {
     await expect(setColor('sakura')).resolves.toEqual({ ok: true })
     expect(set).toHaveBeenCalledTimes(1)
+  })
+
+  it('a named colour replaces an active custom one', async () => {
+    await expect(setColor('sakura')).resolves.toEqual({ ok: true })
+    expect(del).toHaveBeenCalledWith('color_custom')
   })
 
   it('requires an active Plus account for premium colors', async () => {

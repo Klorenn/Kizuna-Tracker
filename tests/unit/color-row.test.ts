@@ -79,7 +79,10 @@ describe('ColorRow markup', () => {
     const h = html('umi')
     for (const r of radios(h)) expect(r).toMatch(/\bsize-11\b/)
     for (const c of COLORS) expect(h).toContain(`data-color="${c}"`)
-    expect(h).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgb\(|style=/)
+    // the named swatches only: the custom colour picker below them shows the person's own hex
+    const swatches = h.slice(h.indexOf('role="radiogroup"'), h.indexOf('Color personalizado'))
+    expect(swatches.length).toBeGreaterThan(0)
+    expect(swatches).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgb\(|style=/)
   })
 
   it('the selected state does not rely on colour alone: a check mark and a ring', () => {

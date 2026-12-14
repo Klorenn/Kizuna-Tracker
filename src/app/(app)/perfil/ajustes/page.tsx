@@ -26,11 +26,12 @@ import {
   SURFACE_COOKIE,
   parseBackground,
   parseBackgroundStrength,
-  parseSurface,
+  parseSurfaceLevel,
 } from "@/lib/background";
 import { AdminBarSwitch } from "@/components/AdminBar";
 import { ADMIN_BAR_COOKIE, adminBarVisible } from "@/lib/admin/admin-bar";
 import { isAdminUser } from "@/lib/client-errors/admin";
+import { CUSTOM_COLOR_COOKIE, SAVED_COLORS_COOKIE, parseHexColor, parseSavedColors } from "@/lib/custom-color";
 import { latestRelease } from "@/lib/releases";
 import { COLOR_COOKIE, THEME_COOKIE, parseColor, parseTheme } from "@/lib/theme";
 import { DiscoverableSwitch } from "./DiscoverableSwitch";
@@ -109,7 +110,9 @@ export default async function AjustesPage() {
           color={color}
           background={background}
           backgroundStrength={parseBackgroundStrength((await cookies()).get(BACKGROUND_STRENGTH_COOKIE)?.value)}
-          surface={parseSurface((await cookies()).get(SURFACE_COOKIE)?.value)}
+          surface={parseSurfaceLevel((await cookies()).get(SURFACE_COOKIE)?.value)}
+          customColor={parseHexColor((await cookies()).get(CUSTOM_COLOR_COOKIE)?.value)}
+          savedColors={parseSavedColors((await cookies()).get(SAVED_COLORS_COOKIE)?.value)}
           hasPlus={plus?.hasPlus ?? false}
           tzLock={tzLock}
           reminderOn={notifyPrefs?.reminder ?? null}

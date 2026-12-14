@@ -17,8 +17,9 @@ import {
   SURFACE_COOKIE,
   parseBackground,
   parseBackgroundStrength,
-  parseSurface,
+  parseSurfaceLevel,
 } from "@/lib/background";
+import { CUSTOM_COLOR_COOKIE, SAVED_COLORS_COOKIE, parseHexColor, parseSavedColors } from "@/lib/custom-color";
 import { supabaseUrl } from "@/lib/supabase/env";
 import { COLOR_COOKIE, THEME_COOKIE, parseColor, parseTheme } from "@/lib/theme";
 
@@ -89,11 +90,16 @@ export default async function AjustesPage({ searchParams }: { searchParams: Prom
       >
         <div className="-mb-px overflow-hidden rounded-md border border-line">
           <ThemeRow initial={parseTheme(jar.get(THEME_COOKIE)?.value)} />
-          <ColorRow initial={parseColor(jar.get(COLOR_COOKIE)?.value)} hasPlus />
+          <ColorRow
+            initial={parseColor(jar.get(COLOR_COOKIE)?.value)}
+            hasPlus
+            custom={parseHexColor(jar.get(CUSTOM_COLOR_COOKIE)?.value)}
+            saved={parseSavedColors(jar.get(SAVED_COLORS_COOKIE)?.value)}
+          />
           <BackgroundRow
             initial={parseBackground(jar.get(BACKGROUND_COOKIE)?.value)}
             initialStrength={parseBackgroundStrength(jar.get(BACKGROUND_STRENGTH_COOKIE)?.value)}
-            initialSurface={parseSurface(jar.get(SURFACE_COOKIE)?.value)}
+            initialSurface={parseSurfaceLevel(jar.get(SURFACE_COOKIE)?.value)}
             hasPlus
           />
         </div>

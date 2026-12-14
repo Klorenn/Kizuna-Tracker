@@ -3,8 +3,9 @@
  * Shown in Ajustes > Novedades and, with the internal notes, in the admin panel.
  *
  * To publish a release, add an entry at the TOP of RELEASES (newest first) in the same commit as the
- * change. `version` grows with each entry: a "version" bumps the middle number (1.2.0 -> 1.3.0), a
- * "mini" bumps the last (1.2.0 -> 1.2.1). tests/unit/releases.test.ts checks the order and the shape.
+ * change. Versions started at 0.0.1 and go up by one in the last number with every entry (0.0.4 ->
+ * 0.0.5), whatever its size; `kind` only says whether it reads as a new version or a mini change.
+ * tests/unit/releases.test.ts checks the order and the shape.
  */
 export type ReleaseKind = 'version' | 'mini'
 export type ChangeType = 'new' | 'improved' | 'fixed'
@@ -12,7 +13,7 @@ export type ChangeType = 'new' | 'improved' | 'fixed'
 export type ReleaseChange = { type: ChangeType; text: string }
 
 export type Release = {
-  /** Semantic version, e.g. "1.2.0". */
+  /** Three numbers, e.g. "0.0.4". */
   version: string
   /** Day it went out (yyyy-MM-dd). */
   date: string
@@ -37,23 +38,25 @@ export const CHANGE_TYPE_LABEL: Readonly<Record<ChangeType, string>> = {
 
 export const RELEASES: readonly Release[] = [
   {
-    version: '1.3.1',
+    version: '0.0.4',
     date: '2026-12-14',
-    kind: 'mini',
-    title: 'Vista previa del enlace de la beta',
+    kind: 'version',
+    title: 'Tu propio color, más color en toda la app y fondos a tu medida',
     changes: [
-      { type: 'improved', text: 'Al compartir el enlace para probar Kizuna en Android, el chat muestra una tarjeta con título e imagen.' },
+      { type: 'new', text: 'Color personalizado: elige cualquier color para la app y guarda tus favoritos (Kizuna Plus).' },
+      { type: 'improved', text: 'El color que eliges ahora se nota en toda la app: el fondo, los campos y las líneas toman su tono.' },
+      { type: 'new', text: 'Elige cuánta transparencia tienen botones y tarjetas, en cinco niveles (Kizuna Plus).' },
+      { type: 'new', text: 'Tu foto de fondo se puede mover y acercar, y la app te sugiere el tamaño ideal.' },
     ],
     internal: [
-      'Open Graph y Twitter card propios en /beta (antes heredaba el título genérico de la portada).',
-      'Admins: siempre tienen Kizuna Plus (regalo sin fecha de fin creado automáticamente en plus_grants, motivo "Admin").',
-      'Admins: franja "Ver panel de administración" arriba en la app, ocultable; se recupera en Ajustes > Administración.',
-      'Admin > Ajustes > Apariencia: tema, color, fondo, intensidad y translúcidos también en el panel.',
-      'Quitar a alguien de ADMIN_USER_IDS no le quita el Plus: hay que revocar el regalo desde el panel.',
+      'Sin migración. Color personalizado y guardados: cookies color_custom y color_saved, por dispositivo.',
+      'La foto de fondo y su encuadre viven solo en el localStorage del teléfono; nunca se suben.',
+      'La cookie surface ahora guarda un nivel (0 a 80); los valores antiguos solida/cristal se siguen leyendo.',
+      'El tinte de color está al final de tokens.css (--base-* repite los neutros de cada tema).',
     ],
   },
   {
-    version: '1.3.0',
+    version: '0.0.3',
     date: '2026-12-14',
     kind: 'version',
     title: 'Personalización: fondos japoneses, más color y botones translúcidos',
@@ -63,15 +66,21 @@ export const RELEASES: readonly Release[] = [
       { type: 'new', text: 'Botones y tarjetas translúcidos, que dejan ver tu fondo (Kizuna Plus).' },
       { type: 'improved', text: 'Los fondos se ven con más color que antes.' },
       { type: 'new', text: 'Novedades: en Ajustes ves qué cambió en cada versión.' },
+      { type: 'improved', text: 'Al compartir el enlace para probar Kizuna en Android, el chat muestra una tarjeta con título e imagen.' },
     ],
     internal: [
       'Sin migración: fondo, intensidad y superficie son cookies por dispositivo (bg, bg_strength, surface).',
       'Los motivos japoneses son SVG generados dentro de globals.css y toman el color elegido.',
       'Las notas viven en src/lib/releases.ts: cada cambio que se publique añade su entrada arriba.',
+      'Open Graph y Twitter card propios en /beta (antes heredaba el título genérico de la portada).',
+      'Admins: siempre tienen Kizuna Plus (regalo sin fecha de fin creado automáticamente en plus_grants, motivo "Admin").',
+      'Admins: franja "Ver panel de administración" arriba en la app, ocultable; se recupera en Ajustes > Administración.',
+      'Admin > Ajustes > Apariencia: tema, color, fondo, intensidad y translúcidos también en el panel.',
+      'Quitar a alguien de ADMIN_USER_IDS no le quita el Plus: hay que revocar el regalo desde el panel.',
     ],
   },
   {
-    version: '1.2.0',
+    version: '0.0.2',
     date: '2026-12-14',
     kind: 'version',
     title: 'Zoom en la cámara, fecha de inicio y fondos',
@@ -90,7 +99,7 @@ export const RELEASES: readonly Release[] = [
     ],
   },
   {
-    version: '1.1.0',
+    version: '0.0.1',
     date: '2026-12-10',
     kind: 'version',
     title: 'Rachas, recordatorios y amigos',

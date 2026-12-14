@@ -10,8 +10,11 @@ import {
   SURFACE_COOKIE,
   parseBackground,
   parseBackgroundStrength,
-  parseSurface,
+  parseSurfaceLevel,
+  surfaceAttr,
+  surfaceVars,
 } from "@/lib/background";
+import { CUSTOM_COLOR, CUSTOM_COLOR_COOKIE, paletteFrom, parseHexColor } from "@/lib/custom-color";
 import { COLOR_COOKIE, THEME_COOKIE, appleStatusBarStyle, parseColor, parseTheme, themeColorFor } from "@/lib/theme";
 import { resolveSiteUrl } from "@/lib/site-metadata-url";
 import "./globals.css";
@@ -70,14 +73,18 @@ export default async function RootLayout({
   const jar = await cookies();
   const color = parseColor(jar.get(COLOR_COOKIE)?.value);
   const background = parseBackground(jar.get(BACKGROUND_COOKIE)?.value);
+  // a custom colour (Plus) carries its own palette as inline variables; the named one stays the fallback
+  const custom = parseHexColor(jar.get(CUSTOM_COLOR_COOKIE)?.value);
+  const surface = parseSurfaceLevel(jar.get(SURFACE_COOKIE)?.value);
   return (
     <html
       lang="es"
       data-theme={theme}
-      data-color={color}
+      data-color={custom ? CUSTOM_COLOR : color}
+      style={{ ...(custom ? paletteFrom(custom) : null), ...surfaceVars(surface) } as React.CSSProperties}
       data-bg={background}
       data-bg-strength={parseBackgroundStrength(jar.get(BACKGROUND_STRENGTH_COOKIE)?.value)}
-      data-surface={parseSurface(jar.get(SURFACE_COOKIE)?.value)}
+      data-surface={surfaceAttr(surface)}
       className={`${inter.variable} ${geistMono.variable}`}>
       <body className="antialiased">
         <ErrorReporter />

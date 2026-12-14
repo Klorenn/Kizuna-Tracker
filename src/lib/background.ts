@@ -95,25 +95,48 @@ export function parseBackgroundStrength(raw: string | undefined | null): Backgro
 }
 
 /**
- * Cards and buttons (<html data-surface>): `solida` is the normal opaque surface, `cristal` lets the
- * background show through and needs Kizuna Plus.
+ * How see-through cards and buttons are, as a percentage (<html data-surface> plus the --glass-*
+ * variables of surfaceVars). 0 is the normal opaque surface; anything above it needs Kizuna Plus.
  */
-export const SURFACES = ['solida', 'cristal'] as const
-export type Surface = (typeof SURFACES)[number]
-export const FREE_SURFACES: readonly Surface[] = ['solida']
+export const SURFACE_LEVELS = [0, 20, 40, 60, 80] as const
+export type SurfaceLevel = (typeof SURFACE_LEVELS)[number]
 export const SURFACE_COOKIE = 'surface'
-export const SURFACE_LABEL: Readonly<Record<Surface, string>> = { solida: 'Sólidos', cristal: 'Translúcidos' }
-export function parseSurface(raw: string | undefined | null): Surface {
-  return (SURFACES as readonly string[]).includes(raw ?? '') ? (raw as Surface) : 'solida'
+export const SURFACE_LABEL: Readonly<Record<SurfaceLevel, string>> = {
+  0: 'Sólidos',
+  20: 'Poco',
+  40: 'Medio',
+  60: 'Bastante',
+  80: 'Mucho',
+}
+/** Reads the cookie; the two words an earlier version stored still mean what they meant. */
+export function parseSurfaceLevel(raw: string | undefined | null): SurfaceLevel {
+  if (raw === 'cristal') return 40
+  const n = Number(raw)
+  return raw != null && raw !== '' && (SURFACE_LEVELS as readonly number[]).includes(n) ? (n as SurfaceLevel) : 0
+}
+/** <html data-surface>: the translucent rules in globals.css only apply to "cristal". */
+export function surfaceAttr(level: SurfaceLevel): 'solida' | 'cristal' {
+  return level > 0 ? 'cristal' : 'solida'
+}
+/**
+ * How much of each surface's own colour is kept at a level: cards and secondary buttons follow it
+ * fully, filled buttons and the bottom bar give way less so their labels stay readable.
+ */
+export function surfaceVars(level: SurfaceLevel): Record<'--glass-solid' | '--glass-accent' | '--glass-bar', string> {
+  return {
+    '--glass-solid': `${100 - level}%`,
+    '--glass-accent': `${100 - level / 2}%`,
+    '--glass-bar': `${Math.round(100 - level * 0.7)}%`,
+  }
 }
 
 /** Same options as the theme cookie: one year, site-wide, lax, httpOnly, secure in production. */
 export const backgroundCookieOptions = themeCookieOptions
 
-/** Small enough for localStorage (about 5 MB per site, shared) and plenty under the veil. */
+/** Small enough for localStorage (about 5 MB per site, shared), with room to zoom in. */
 export const BACKGROUND_PHOTO_COMPRESSION = {
-  maxSizeMB: 0.3,
-  maxWidthOrHeight: 1440,
+  maxSizeMB: 0.5,
+  maxWidthOrHeight: 1920,
   useWebWorker: true,
   fileType: 'image/jpeg',
 } as const
@@ -135,3 +158,32 @@ export const BACKGROUND_GROUPS: readonly { label: string; items: readonly Backgr
   { label: 'Japoneses', items: ['olas', 'asanoha', 'shippo', 'sakura', 'asahi', 'fuji'] },
   { label: 'Tuyo', items: ['foto'] },
 ]
+
+/** What to tell people before they pick a photo. */
+export const BACKGROUND_PHOTO_HINT = 'Mejor una foto vertical de 1080 × 1920 px o más. Después puedes moverla y acercarla.'
+
+/** How the own photo is framed: where its focus sits (0 to 100 on each axis) and how far it is zoomed in. */
+export type PhotoFrame = { x: number; y: number; zoom: number }
+export const DEFAULT_PHOTO_FRAME: PhotoFrame = { x: 50, y: 50, zoom: 1 }
+export const MAX_PHOTO_ZOOM = 3
+/** localStorage key of the frame (JSON), next to the photo. */
+export const BACKGROUND_PHOTO_FRAME_KEY = 'kizuna:bg-photo-frame'
+
+const clamp = (n: unknown, min: number, max: number, fallback: number) =>
+  typeof n === 'number' && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback
+
+/** A stored frame, with anything missing or out of range brought back to a usable value. */
+export function parsePhotoFrame(raw: string | null | undefined): PhotoFrame {
+  let v: Partial<PhotoFrame> = {}
+  try {
+    const parsed: unknown = JSON.parse(raw ?? '')
+    if (parsed && typeof parsed === 'object') v = parsed as Partial<PhotoFrame>
+  } catch {
+    // not JSON: the default frame
+  }
+  return {
+    x: clamp(v.x, 0, 100, DEFAULT_PHOTO_FRAME.x),
+    y: clamp(v.y, 0, 100, DEFAULT_PHOTO_FRAME.y),
+    zoom: clamp(v.zoom, 1, MAX_PHOTO_ZOOM, DEFAULT_PHOTO_FRAME.zoom),
+  }
+}
