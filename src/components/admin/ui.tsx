@@ -55,7 +55,7 @@ export function Panel({
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={title ? id : undefined} className={`rounded-lg border border-line bg-surface p-4 shadow-card sm:p-5 ${className}`}>
+    <section aria-labelledby={title ? id : undefined} data-glass="" className={`rounded-lg border border-line bg-surface p-4 shadow-card sm:p-5 ${className}`}>
       {title ? (
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">

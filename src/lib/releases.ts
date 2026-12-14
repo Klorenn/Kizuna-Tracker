@@ -37,6 +37,22 @@ export const CHANGE_TYPE_LABEL: Readonly<Record<ChangeType, string>> = {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.3.1',
+    date: '2026-12-14',
+    kind: 'mini',
+    title: 'Vista previa del enlace de la beta',
+    changes: [
+      { type: 'improved', text: 'Al compartir el enlace para probar Kizuna en Android, el chat muestra una tarjeta con título e imagen.' },
+    ],
+    internal: [
+      'Open Graph y Twitter card propios en /beta (antes heredaba el título genérico de la portada).',
+      'Admins: siempre tienen Kizuna Plus (regalo sin fecha de fin creado automáticamente en plus_grants, motivo "Admin").',
+      'Admins: franja "Ver panel de administración" arriba en la app, ocultable; se recupera en Ajustes > Administración.',
+      'Admin > Ajustes > Apariencia: tema, color, fondo, intensidad y translúcidos también en el panel.',
+      'Quitar a alguien de ADMIN_USER_IDS no le quita el Plus: hay que revocar el regalo desde el panel.',
+    ],
+  },
+  {
     version: '1.3.0',
     date: '2026-12-14',
     kind: 'version',

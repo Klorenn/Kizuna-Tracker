@@ -275,7 +275,7 @@ const city = (tz: string) => tz.split("/").pop()?.replace(/_/g, " ") ?? tz;
 const THEME_OPTIONS = THEMES.map((value) => ({ value, label: THEME_LABEL[value] }));
 
 /** Sistema / Claro / Oscuro. Applies at once on <html>, then the cookie keeps it for the next SSR. */
-function ThemeRow({ initial }: { initial: Theme }) {
+export function ThemeRow({ initial }: { initial: Theme }) {
   const router = useRouter();
   const [theme, setThemeState] = useState<Theme>(initial);
   const [error, setError] = useState<string | null>(null);

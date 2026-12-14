@@ -3,10 +3,32 @@ import { LegalPage } from "@/components/LegalPage";
 import { ButtonLink } from "@/components/ui/Button";
 import { safeNextPath } from "@/lib/supabase/public-paths";
 
+const TITLE = "Prueba Kizuna en Android";
+const DESCRIPTION = "Únete a la prueba de Kizuna en Google Play en dos pasos y empieza a sumar rachas con tus amigos.";
+const CARD_ALT = "Kizuna Tracker: rachas y retos con tus amigos.";
+
+// This is the link people paste in chats, so it carries its own card. A page-level `openGraph` replaces
+// the root layout's whole object: the site name, locale and the root card images are stated again here.
 export const metadata: Metadata = {
-  title: "Prueba Kizuna en Android",
-  description: "Únete a la prueba de Kizuna en Google Play en dos pasos.",
+  title: TITLE,
+  description: DESCRIPTION,
   robots: { index: false, follow: false },
+  alternates: { canonical: "/beta" },
+  openGraph: {
+    type: "website",
+    siteName: "Kizuna",
+    locale: "es_CL",
+    url: "/beta",
+    title: TITLE,
+    description: DESCRIPTION,
+    images: [{ url: "/opengraph-image.png", width: 1200, height: 630, alt: CARD_ALT }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: TITLE,
+    description: DESCRIPTION,
+    images: [{ url: "/twitter-image.png", alt: CARD_ALT }],
+  },
 };
 
 const GROUP_URL = "https://groups.google.com/g/kizuna-tester";

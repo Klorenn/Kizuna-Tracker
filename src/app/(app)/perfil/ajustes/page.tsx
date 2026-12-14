@@ -1,4 +1,4 @@
-import { Archive, CaretLeft, ChatCircleText, FileText, GlobeSimple, LockSimple, Scales, ShieldCheck, Sparkle } from "@phosphor-icons/react/dist/ssr";
+import { Archive, CaretLeft, ChatCircleText, FileText, GlobeSimple, LockSimple, Scales, ShieldCheck, ShieldStar, Sparkle } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -28,6 +28,9 @@ import {
   parseBackgroundStrength,
   parseSurface,
 } from "@/lib/background";
+import { AdminBarSwitch } from "@/components/AdminBar";
+import { ADMIN_BAR_COOKIE, adminBarVisible } from "@/lib/admin/admin-bar";
+import { isAdminUser } from "@/lib/client-errors/admin";
 import { latestRelease } from "@/lib/releases";
 import { COLOR_COOKIE, THEME_COOKIE, parseColor, parseTheme } from "@/lib/theme";
 import { DiscoverableSwitch } from "./DiscoverableSwitch";
@@ -193,6 +196,13 @@ export default async function AjustesPage() {
           chevron
         />
       </ListSection>
+
+      {isAdminUser(profile.id, process.env.ADMIN_USER_IDS) ? (
+        <ListSection id="ajustes-admin" label="Administración" footer="Esta sección solo la ven las cuentas de administración.">
+          <ListRow href="/admin" icon={<ShieldStar size={20} weight="light" />} label="Panel de administración" chevron />
+          <AdminBarSwitch initial={adminBarVisible((await cookies()).get(ADMIN_BAR_COOKIE)?.value)} />
+        </ListSection>
+      ) : null}
 
       <ListSection id="ajustes-legal" label="Legal">
         <ListRow href="/legal/terminos" icon={<FileText size={20} weight="light" />} label="Términos de uso" chevron />

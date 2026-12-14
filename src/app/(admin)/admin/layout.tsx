@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AdminNavActive } from "@/components/admin/AdminNavActive";
 import { Kanji } from "@/components/brand/Kanji";
 import { Avatar } from "@/components/ui/Avatar";
+import { ensureAdminPlus } from "@/lib/admin/admin-plus";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { avatarMap } from "@/lib/admin/view";
 import { createServerClient } from "@/lib/supabase/server";
@@ -19,6 +20,8 @@ export const metadata: Metadata = {
  */
 export default async function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const { userId } = await requireAdmin();
+  // an admin always has Plus, also when they open the panel before the app (see ensureAdminPlus)
+  await ensureAdminPlus(userId);
   const supabase = await createServerClient();
   const { data: me } = await supabase
     .from("profiles")

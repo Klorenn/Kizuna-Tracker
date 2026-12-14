@@ -1,13 +1,26 @@
 import { ArrowSquareOut, Info } from "@phosphor-icons/react/dist/ssr";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { saveSettings } from "@/app/(admin)/admin/ajustes/actions";
+import { BackgroundRow } from "@/components/BackgroundRow";
+import { ColorRow } from "@/components/ColorRow";
+import { ThemeRow } from "@/components/SettingsRows";
 import { SettingsForm } from "@/components/admin/SettingsForm";
 import { AdminShell, Alert, Panel, When } from "@/components/admin/ui";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { isUuid } from "@/lib/admin/users";
 import { publicSettingsFrom, settingsMessage, supabaseProjectHost } from "@/lib/app-settings";
 import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  BACKGROUND_COOKIE,
+  BACKGROUND_STRENGTH_COOKIE,
+  SURFACE_COOKIE,
+  parseBackground,
+  parseBackgroundStrength,
+  parseSurface,
+} from "@/lib/background";
 import { supabaseUrl } from "@/lib/supabase/env";
+import { COLOR_COOKIE, THEME_COOKIE, parseColor, parseTheme } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Ajustes", robots: { index: false, follow: false } };
@@ -46,6 +59,7 @@ export default async function AjustesPage({ searchParams }: { searchParams: Prom
   const editor = row?.updated_by ? handle.get(row.updated_by) : null;
   const commit = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null;
   const host = supabaseProjectHost(supabaseUrl());
+  const jar = await cookies();
 
   return (
     <AdminShell
@@ -67,6 +81,23 @@ export default async function AjustesPage({ searchParams }: { searchParams: Prom
       ) : (
         <SettingsForm initial={publicSettingsFrom(row)} action={saveSettings} />
       )}
+
+      <Panel
+        title="Apariencia"
+        id="apariencia"
+        description="Tema, color y fondo del panel y de la app en este dispositivo. Como admin tienes todas las opciones de Kizuna Plus."
+      >
+        <div className="-mb-px overflow-hidden rounded-md border border-line">
+          <ThemeRow initial={parseTheme(jar.get(THEME_COOKIE)?.value)} />
+          <ColorRow initial={parseColor(jar.get(COLOR_COOKIE)?.value)} hasPlus />
+          <BackgroundRow
+            initial={parseBackground(jar.get(BACKGROUND_COOKIE)?.value)}
+            initialStrength={parseBackgroundStrength(jar.get(BACKGROUND_STRENGTH_COOKIE)?.value)}
+            initialSurface={parseSurface(jar.get(SURFACE_COOKIE)?.value)}
+            hasPlus
+          />
+        </div>
+      </Panel>
 
       <Panel title="Información" id="informacion" description="Solo lectura.">
         <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-body sm:grid-cols-[auto_minmax(0,1fr)]">
