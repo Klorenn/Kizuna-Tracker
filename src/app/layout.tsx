@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
 import { cookies } from "next/headers";
+import { BackgroundPhoto } from "@/components/BackgroundPhoto";
 import { ErrorReporter } from "@/components/ErrorReporter";
 import { PhotoZoomProvider } from "@/components/ui/PhotoZoom";
+import { BACKGROUND_COOKIE, parseBackground } from "@/lib/background";
 import { COLOR_COOKIE, THEME_COOKIE, appleStatusBarStyle, parseColor, parseTheme, themeColorFor } from "@/lib/theme";
 import { resolveSiteUrl } from "@/lib/site-metadata-url";
 import "./globals.css";
@@ -58,11 +60,14 @@ export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const theme = await currentTheme();
-  const color = parseColor((await cookies()).get(COLOR_COOKIE)?.value);
+  const jar = await cookies();
+  const color = parseColor(jar.get(COLOR_COOKIE)?.value);
+  const background = parseBackground(jar.get(BACKGROUND_COOKIE)?.value);
   return (
-    <html lang="es" data-theme={theme} data-color={color} className={`${inter.variable} ${geistMono.variable}`}>
+    <html lang="es" data-theme={theme} data-color={color} data-bg={background} className={`${inter.variable} ${geistMono.variable}`}>
       <body className="antialiased">
         <ErrorReporter />
+        {background === "foto" ? <BackgroundPhoto /> : null}
         <PhotoZoomProvider>{children}</PhotoZoomProvider>
       </body>
     </html>

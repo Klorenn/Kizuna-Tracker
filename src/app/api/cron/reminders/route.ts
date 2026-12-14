@@ -21,6 +21,16 @@ export async function POST(request: Request) {
   try {
     const db = createAdminClient()
     const now = new Date()
+    // 0) habits whose start day has come in their owner's zone go live, before any reminder looks at
+    //    them. Never fails the cron: Hoy starts them too when the owner opens the app.
+    let startedHabits: number | null = null
+    try {
+      const { data, error } = await db.rpc('activate_due_habits')
+      if (error) console.error('habit activation failed', error.message)
+      else startedHabits = data
+    } catch (e) {
+      console.error('habit activation failed', e)
+    }
     // 1) push notifications inserted by SQL (photo_rejected) or by the debts cron (new_debt)
     const swept = await pushPendingNotifications()
     // 2) evening pushes: streak at risk (daily 20:00 local) and weekly summary (Sunday 21:00 local)
@@ -60,7 +70,7 @@ export async function POST(request: Request) {
     } catch (e) {
       console.error('client_errors purge failed', e)
     }
-    return NextResponse.json({ swept, reminded: targets.length, habitReminders, ...scheduled, monthNudges, receipts, purgedErrors })
+    return NextResponse.json({ startedHabits, swept, reminded: targets.length, habitReminders, ...scheduled, monthNudges, receipts, purgedErrors })
   } catch (e) {
     console.error('reminders failed', e)
     return NextResponse.json({ error: 'failed' }, { status: 500 })

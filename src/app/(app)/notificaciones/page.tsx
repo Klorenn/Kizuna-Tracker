@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MarkReadButton } from "@/components/MarkReadButton";
+import { ClearNotificationsButton, DeleteNotificationButton } from "@/components/NotificationDelete";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -93,8 +94,8 @@ export default async function NotificacionesPage() {
                   const view = notificationView(r.type, payload);
                   const Icon = ICONS[r.type as keyof typeof ICONS] ?? Bell;
                   return (
-                    <li key={r.id} className="border-line [&:not(:last-child)]:border-b">
-                      <Link href={view.url} className="flex items-start gap-3 py-3">
+                    <li key={r.id} className="flex items-start border-line [&:not(:last-child)]:border-b">
+                      <Link href={view.url} className="flex min-w-0 flex-1 items-start gap-3 py-3">
                         <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-field text-ink">
                           <Icon size={20} weight="light" aria-hidden />
                         </span>
@@ -109,6 +110,7 @@ export default async function NotificacionesPage() {
                           )}
                         </span>
                       </Link>
+                      <DeleteNotificationButton id={r.id} title={view.title} />
                     </li>
                   );
                 })}
@@ -117,6 +119,7 @@ export default async function NotificacionesPage() {
           </section>
         ))
       )}
+      {rows.length > 0 ? <ClearNotificationsButton /> : null}
     </main>
   );
 }

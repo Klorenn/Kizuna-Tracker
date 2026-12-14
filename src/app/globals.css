@@ -78,6 +78,91 @@ body {
   line-height: 1.5;
 }
 
+/* ---------- Backgrounds (Ajustes > Fondo, <html data-bg>) ----------
+   Built from the theme tokens, so each one follows light/dark and the chosen colour. Kept faint: page
+   titles and muted text sit straight on it. `data-bg-preview` paints the same thing on a settings tile.
+   The layer is a fixed pseudo-element, not `background-attachment: fixed` (janky on iOS). */
+/* a tile never inherits the page's own background settings */
+[data-bg-preview] {
+  --bg-image: none;
+  --bg-size: auto;
+  --bg-position: 0 0;
+  --bg-repeat: repeat;
+}
+[data-bg="bruma"],
+[data-bg-preview="bruma"] {
+  --bg-image: linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 18%, var(--color-paper)) 0%, var(--color-paper) 60%);
+}
+[data-bg="puntos"],
+[data-bg-preview="puntos"] {
+  --bg-image: radial-gradient(color-mix(in srgb, var(--color-ink) 16%, transparent) 1px, transparent 1.5px);
+  --bg-size: 18px 18px;
+}
+[data-bg="lineas"],
+[data-bg-preview="lineas"] {
+  --bg-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-ink) 7%, transparent) 0 1px, transparent 1px 12px);
+}
+[data-bg="aurora"],
+[data-bg-preview="aurora"] {
+  --bg-image:
+    radial-gradient(60% 40% at 10% 0%, color-mix(in srgb, var(--color-accent) 30%, transparent), transparent 70%),
+    radial-gradient(55% 35% at 100% 35%, color-mix(in srgb, var(--color-accent) 18%, transparent), transparent 70%),
+    radial-gradient(70% 40% at 25% 100%, color-mix(in srgb, var(--color-accent) 16%, transparent), transparent 70%);
+}
+[data-bg="atardecer"],
+[data-bg-preview="atardecer"] {
+  --bg-image: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--color-accent) 24%, var(--color-paper)) 0%,
+    var(--color-paper) 48%,
+    color-mix(in srgb, var(--color-accent) 12%, var(--color-paper)) 100%
+  );
+}
+[data-bg="cuadros"],
+[data-bg-preview="cuadros"] {
+  --bg-image:
+    linear-gradient(color-mix(in srgb, var(--color-ink) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--color-ink) 7%, transparent) 1px, transparent 1px);
+  --bg-size: 24px 24px;
+}
+/* seigaiha: rows of concentric arcs, every other row shifted half a wave */
+[data-bg="olas"],
+[data-bg-preview="olas"] {
+  --bg-wave: color-mix(in srgb, var(--color-accent) 13%, transparent);
+  --bg-image:
+    radial-gradient(circle at 50% 100%, transparent 5px, var(--bg-wave) 5px 6px, transparent 6px 10px, var(--bg-wave) 10px 11px, transparent 11px 15px, var(--bg-wave) 15px 16px, transparent 16px),
+    radial-gradient(circle at 0% 50%, transparent 5px, var(--bg-wave) 5px 6px, transparent 6px 10px, var(--bg-wave) 10px 11px, transparent 11px 15px, var(--bg-wave) 15px 16px, transparent 16px),
+    radial-gradient(circle at 100% 50%, transparent 5px, var(--bg-wave) 5px 6px, transparent 6px 10px, var(--bg-wave) 10px 11px, transparent 11px 15px, var(--bg-wave) 15px 16px, transparent 16px);
+  --bg-size: 32px 32px;
+}
+/* the own photo (set by BackgroundPhoto from this device's storage) under a paper veil */
+[data-bg="foto"],
+[data-bg-preview="foto"] {
+  --bg-veil: color-mix(in srgb, var(--color-paper) 78%, transparent);
+  --bg-image: linear-gradient(var(--bg-veil), var(--bg-veil)), var(--bg-photo, none);
+  --bg-size: cover;
+  --bg-position: center;
+  --bg-repeat: no-repeat;
+}
+html[data-bg]:not([data-bg="liso"]) body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--bg-image, none);
+  background-size: var(--bg-size, auto);
+  background-position: var(--bg-position, 0 0);
+  background-repeat: var(--bg-repeat, repeat);
+}
+.bg-preview {
+  background-color: var(--color-paper);
+  background-image: var(--bg-image, none);
+  background-size: var(--bg-size, auto);
+  background-position: var(--bg-position, 0 0);
+  background-repeat: var(--bg-repeat, repeat);
+}
+
 @layer base {
   :focus-visible {
     outline: 2px solid var(--color-accent);

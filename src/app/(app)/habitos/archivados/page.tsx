@@ -22,6 +22,8 @@ export default async function ArchivedHabitsPage() {
     .select("id,name,icon")
     .eq("user_id", user.id)
     .not("archived_at", "is", null)
+    // a habit waiting for its start day is stored archived too: it lives in Hoy > Programados, not here
+    .is("starts_on", null)
     .order("archived_at", { ascending: false });
   const habits = data ?? [];
 

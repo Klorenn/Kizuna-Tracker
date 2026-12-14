@@ -17,6 +17,7 @@ import { LoadFailed } from "@/components/LoadFailed";
 import { OrderableHabits } from "@/components/OrderableHabits";
 import { MonthFloorRow } from "@/components/map/MonthFloorRow";
 import { PomodoroBannerLazy } from "@/components/PomodoroBannerLazy";
+import { ScheduledHabits, type ScheduledHabit } from "@/components/ScheduledHabits";
 import { NotificationBell } from "@/components/NotificationBell";
 import { ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -50,7 +51,7 @@ export default async function Home() {
     const { count, error } = await q;
     return error ? true : (count ?? 0) > 0;
   };
-  const [data, month, trips, hasFriend, hasWebPush, hasDevicePush, totalCheckins] = await Promise.all([
+  const [data, month, trips, hasFriend, hasWebPush, hasDevicePush, totalCheckins, scheduled] = await Promise.all([
     loadTodayData(supabase, user.id, getViewerProfile(), now),
     loadMyMonth(rpc),
     loadMyTrips(rpc),
@@ -69,6 +70,14 @@ export default async function Home() {
       .select("id", { count: "exact", head: true })
       .eq("user_id", user.id)
       .then(({ count, error }) => (error ? null : (count ?? 0))),
+    // habits waiting for their start day (decoration: a failed read shows none)
+    supabase
+      .from("habits")
+      .select("id,name,icon,starts_on")
+      .eq("user_id", user.id)
+      .not("starts_on", "is", null)
+      .order("starts_on")
+      .then(({ data: rows }) => (rows ?? []).filter((h): h is ScheduledHabit => h.starts_on !== null)),
   ]);
   if (!data.ok && data.missingProfile) redirect("/login?error=perfil");
   if (!data.ok) {
@@ -85,6 +94,13 @@ export default async function Home() {
   }
 
   const { today, timeZone, habits, items, itemChecks, todayCheckins, todayLogs, checkins, books, groupChips } = data;
+  // A habit whose day has come and the cron has not started yet (it runs every 15 minutes): start it
+  // now and load Hoy again with it. Only when something did start, so a refused habit never loops.
+  if (scheduled.some((h) => h.starts_on <= today)) {
+    const { data: started } = await supabase.rpc("activate_due_habits");
+    if ((started ?? 0) > 0) redirect("/");
+  }
+  const waiting = scheduled.filter((h) => h.starts_on > today);
   const view = buildToday({
     habits,
     items,
@@ -236,6 +252,7 @@ export default async function Home() {
           />
         </>
       )}
+      <ScheduledHabits habits={waiting} today={today} />
     </main>
   );
 }

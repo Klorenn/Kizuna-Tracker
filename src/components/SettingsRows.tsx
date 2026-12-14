@@ -6,7 +6,9 @@ import { useState, useTransition } from "react";
 import { setTimezone, updateSettings } from "@/app/(app)/perfil/actions";
 import { ReminderSwitch } from "@/app/(app)/perfil/ajustes/NotifyPrefSwitches";
 import { removeAvatar, setAvatarPreset } from "@/app/(app)/perfil/avatar-actions";
+import { BackgroundRow } from "@/components/BackgroundRow";
 import { ColorRow } from "@/components/ColorRow";
+import type { Background } from "@/lib/background";
 import { AvatarPicker } from "@/components/avatars/AvatarPicker";
 import { setTheme } from "@/app/theme-actions";
 import { useAvatarUpload } from "@/components/profile/useAvatarUpload";
@@ -316,6 +318,7 @@ export function PreferenceRows({
   timezone,
   theme,
   color,
+  background = "liso",
   hasPlus = false,
   tzLock,
   reminderOn = null,
@@ -328,6 +331,7 @@ export function PreferenceRows({
   timezone: string;
   theme: Theme;
   color: Color;
+  background?: Background;
   hasPlus?: boolean;
   tzLock: TimezoneLock;
 }) {
@@ -346,6 +350,7 @@ export function PreferenceRows({
     <>
       <ThemeRow initial={theme} />
       <ColorRow initial={color} hasPlus={hasPlus} />
+      <BackgroundRow initial={background} hasPlus={hasPlus} />
       {reminderOn === null ? null : <ReminderSwitch initial={reminderOn} />}
       <ListRow
         icon={<Bell size={20} weight="light" />}

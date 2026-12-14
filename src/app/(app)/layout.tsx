@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { BottomNav } from "@/components/BottomNav";
 import { NativeBackBridge } from "@/components/NativeBackBridge";
 import { NativeShellProvider } from "@/components/NativeShell";
+import { OfflineBanner } from "@/components/OfflineBanner";
 import { AppAnnouncement } from "@/components/app-settings/AppAnnouncement";
 import { MaintenancePill, MaintenanceScreen } from "@/components/app-settings/MaintenanceScreen";
 import { appGate, needsUserForGate } from "@/lib/app-settings";
@@ -34,6 +35,7 @@ export default async function AppLayout({
     <SerwistProvider swUrl="/serwist/sw.js" disable={process.env.NODE_ENV === "development"}>
       <NativeShellProvider native={native}>
         {gate.pill ? <MaintenancePill /> : null}
+        <OfflineBanner />
         {gate.announcement ? <AppAnnouncement text={gate.announcement.text} tone={gate.announcement.tone} /> : null}
         <div className="pb-[calc(3.5rem+env(safe-area-inset-bottom))]">{children}</div>
         <BottomNav />

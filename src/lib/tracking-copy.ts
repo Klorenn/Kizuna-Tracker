@@ -18,6 +18,8 @@ export const ERRORS: Record<string, string> = {
   photo_required: "Este hábito pide una foto de prueba.",
   date_locked: "Ayer ya se cerró. Se marca hasta el mediodía.",
   item_not_found: "No encontramos ese paso.",
+  invalid_start_date: "La fecha de inicio tiene que ser desde mañana y hasta dentro de un año.",
+  habit_already_started: "Este hábito ya empezó: no se puede cambiar su fecha de inicio.",
   habit_not_found: "No encontramos ese hábito.",
   checkin_rejected: "Tu amigo rechazó esta prueba. No puedes deshacerla.",
   not_authenticated: "Inicia sesión para continuar.",

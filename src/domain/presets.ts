@@ -56,6 +56,11 @@ export type HabitDraft = {
    * daily reminder. Null clears it; absent (presets, older callers) leaves the stored value alone.
    */
   reminderTime?: string | null
+  /**
+   * Optional future start day (owner's local date): the habit waits, hidden, until then. Null starts it
+   * today; absent leaves a scheduled habit's day alone. Only read on create and for a habit still waiting.
+   */
+  startsOn?: string | null
 }
 
 export const MAX_ITEMS = 12

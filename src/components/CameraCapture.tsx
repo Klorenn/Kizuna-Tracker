@@ -3,6 +3,33 @@
 import { ArrowsClockwise, X } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { drawSnapshot, isMirrored, type CameraFacing } from "@/lib/camera-snapshot";
+import {
+  DIGITAL_ZOOM,
+  hardwareZoomRange,
+  nextZoomStep,
+  pinchZoom,
+  tapToFramePoint,
+  zoomCrop,
+  zoomLabel,
+  type ZoomRange,
+} from "@/lib/camera-zoom";
+
+/** Camera controls that lib.dom does not type yet (Image Capture spec). */
+type CameraCapabilities = { zoom?: unknown; focusMode?: string[] };
+type CameraConstraints = { zoom?: number; focusMode?: string; pointsOfInterest?: { x: number; y: number }[] };
+
+/** `hardware`: the camera itself zooms. Otherwise the preview is scaled and the photo cropped. */
+type ZoomMode = { range: ZoomRange; hardware: boolean };
+const DIGITAL_MODE: ZoomMode = { range: DIGITAL_ZOOM, hardware: false };
+
+/** A touch that moves less than this (px) and lifts quickly is a tap to focus. */
+const TAP_SLOP = 12;
+const TAP_MS = 350;
+
+function applyCamera(track: MediaStreamTrack | undefined, set: CameraConstraints): Promise<void> {
+  if (!track) return Promise.resolve();
+  return track.applyConstraints({ advanced: [set as MediaTrackConstraintSet] }).catch(() => {});
+}
 
 /**
  * Live camera (Figma 06). `getUserMedia` into a <video>, snapshot to a <canvas>.
@@ -21,6 +48,16 @@ export function CameraCapture({
   const streamRef = useRef<MediaStream | null>(null);
   const [facing, setFacing] = useState<CameraFacing>("environment");
   const [mode, setMode] = useState<"starting" | "live" | "fallback">("starting");
+  const [zoomMode, setZoomMode] = useState<ZoomMode>(DIGITAL_MODE);
+  const [zoom, setZoom] = useState(DIGITAL_MODE.range.min);
+  /** Focus mode to request on tap, or null when this camera cannot be told where to focus. */
+  const [focusMode, setFocusMode] = useState<string | null>(null);
+  const [focusRing, setFocusRing] = useState<{ x: number; y: number; key: number } | null>(null);
+  const zoomRef = useRef(zoom);
+  const zoomJob = useRef<{ busy: boolean; wanted: number | null }>({ busy: false, wanted: null });
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ distance: number; zoom: number } | null>(null);
+  const tap = useRef<{ x: number; y: number; at: number } | null>(null);
   useEffect(() => {
     let cancelled = false;
     async function start() {
@@ -38,6 +75,16 @@ export function CameraCapture({
           return;
         }
         streamRef.current = stream;
+        const track = stream.getVideoTracks()[0];
+        const caps = (track?.getCapabilities?.() ?? {}) as CameraCapabilities;
+        const range = hardwareZoomRange(caps.zoom);
+        const next = range ? { range, hardware: true } : DIGITAL_MODE;
+        setZoomMode(next);
+        zoomRef.current = next.range.min;
+        setZoom(next.range.min);
+        if (range) void applyCamera(track, { zoom: range.min });
+        const modes = Array.isArray(caps.focusMode) ? caps.focusMode : [];
+        setFocusMode(modes.includes("single-shot") ? "single-shot" : modes.includes("continuous") ? "continuous" : null);
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
@@ -56,17 +103,102 @@ export function CameraCapture({
     };
   }, [facing]);
 
+  const digitalZoom = zoomMode.hardware ? 1 : zoom;
+
   const snap = useCallback(() => {
     const video = videoRef.current;
     if (!video || !video.videoWidth) return;
+    const crop = digitalZoom > 1 ? zoomCrop(video.videoWidth, video.videoHeight, digitalZoom) : undefined;
     const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    canvas.width = crop ? crop.sw : video.videoWidth;
+    canvas.height = crop ? crop.sh : video.videoHeight;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    drawSnapshot(ctx, video, canvas.width, canvas.height, facing);
+    drawSnapshot(ctx, video, canvas.width, canvas.height, facing, crop);
     canvas.toBlob((b) => b && onCapture(b), "image/jpeg", 0.92);
-  }, [onCapture, facing]);
+  }, [onCapture, facing, digitalZoom]);
+
+  /** The camera takes a moment per zoom change: send one at a time, always ending on the latest. */
+  const sendHardwareZoom = useCallback((value: number) => {
+    const job = zoomJob.current;
+    job.wanted = value;
+    if (job.busy) return;
+    job.busy = true;
+    void (async () => {
+      while (job.wanted !== null) {
+        const z = job.wanted;
+        job.wanted = null;
+        await applyCamera(streamRef.current?.getVideoTracks()[0], { zoom: z });
+      }
+      job.busy = false;
+    })();
+  }, []);
+
+  const changeZoom = useCallback(
+    (value: number) => {
+      zoomRef.current = value;
+      setZoom(value);
+      if (zoomMode.hardware) sendHardwareZoom(value);
+    },
+    [zoomMode.hardware, sendHardwareZoom],
+  );
+
+  const focusAt = useCallback(
+    (x: number, y: number, box: DOMRect) => {
+      const video = videoRef.current;
+      if (!focusMode || !video?.videoWidth) return;
+      const point = tapToFramePoint(
+        { x, y },
+        { width: box.width, height: box.height },
+        { width: video.videoWidth, height: video.videoHeight },
+        { mirrored: isMirrored(facing), digitalZoom },
+      );
+      void applyCamera(streamRef.current?.getVideoTracks()[0], { focusMode, pointsOfInterest: [point] });
+      setFocusRing({ x, y, key: Date.now() });
+    },
+    [focusMode, facing, digitalZoom],
+  );
+
+  useEffect(() => {
+    if (!focusRing) return;
+    const t = setTimeout(() => setFocusRing(null), 900);
+    return () => clearTimeout(t);
+  }, [focusRing]);
+
+  function pinchDistance(): number {
+    const [a, b] = [...pointers.current.values()];
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  }
+
+  function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size === 1) {
+      tap.current = { x: e.clientX, y: e.clientY, at: e.timeStamp };
+    } else {
+      tap.current = null;
+      pinch.current = pointers.current.size === 2 ? { distance: pinchDistance(), zoom: zoomRef.current } : null;
+    }
+  }
+
+  function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (!pointers.current.has(e.pointerId)) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch.current && pointers.current.size === 2) {
+      changeZoom(pinchZoom(pinch.current.zoom, pinch.current.distance, pinchDistance(), zoomMode.range));
+    } else if (tap.current && Math.hypot(e.clientX - tap.current.x, e.clientY - tap.current.y) > TAP_SLOP) {
+      tap.current = null;
+    }
+  }
+
+  function onPointerEnd(e: React.PointerEvent<HTMLDivElement>) {
+    pointers.current.delete(e.pointerId);
+    pinch.current = null;
+    const t = tap.current;
+    tap.current = null;
+    if (e.type !== "pointerup" || !t || e.timeStamp - t.at > TAP_MS) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    focusAt(e.clientX - box.left, e.clientY - box.top, box);
+  }
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-media text-on-media">
@@ -75,8 +207,29 @@ export function CameraCapture({
           ref={videoRef}
           playsInline
           muted
+          style={digitalZoom > 1 ? { transform: `scale(${digitalZoom})` } : undefined}
           className={`absolute inset-0 size-full object-cover ${isMirrored(facing) ? "-scale-x-100" : ""} ${mode === "live" ? "" : "invisible"}`}
         />
+        {mode === "live" ? (
+          // Pinch to zoom, tap to focus. touch-none keeps the browser from zooming the page instead.
+          <div
+            className="absolute inset-0 touch-none"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerEnd}
+            onPointerCancel={onPointerEnd}
+            onPointerLeave={onPointerEnd}
+          >
+            {focusRing ? (
+              <span
+                key={focusRing.key}
+                aria-hidden
+                style={{ left: focusRing.x, top: focusRing.y }}
+                className="pointer-events-none absolute size-16 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full border-2 border-on-media"
+              />
+            ) : null}
+          </div>
+        ) : null}
         <div className="relative z-10 flex flex-col items-center gap-3 px-4 pt-[calc(1rem+env(safe-area-inset-top))]">
           <div className="flex w-full items-center">
             <button
@@ -98,7 +251,11 @@ export function CameraCapture({
       </div>
       <div className="flex flex-col items-center gap-4 bg-media px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5">
         <p className="text-small">
-          Toma la foto ahora.
+          {mode === "live"
+            ? focusMode
+              ? "Pellizca para acercar. Toca para enfocar."
+              : "Pellizca para acercar."
+            : "Toma la foto ahora."}
         </p>
         <div className="relative flex w-full items-center justify-center">
           {mode === "fallback" ? (
@@ -126,6 +283,16 @@ export function CameraCapture({
               <span className="size-[62px] rounded-full bg-on-media" />
             </button>
           )}
+          {mode === "live" ? (
+            <button
+              type="button"
+              aria-label={`Zoom ${zoomLabel(zoom, zoomMode.range)}. Cambiar zoom`}
+              onClick={() => changeZoom(nextZoomStep(zoom, zoomMode.range))}
+              className="absolute left-0 inline-flex size-11 items-center justify-center rounded-full bg-on-media/15 text-small font-medium tabular-nums"
+            >
+              {zoomLabel(zoom, zoomMode.range)}
+            </button>
+          ) : null}
           {mode === "live" ? (
             <button
               type="button"

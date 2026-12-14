@@ -15,6 +15,7 @@ import {
   type HabitDraft,
   type PresetKey,
 } from "@/domain/presets";
+import { startsOnError } from "@/domain/habit-start";
 import { LOG_TYPES, LOG_TYPE_LABEL, type LogType } from "@/domain/logs";
 import type { QuantityConfig } from "@/domain/quantity";
 import { draftExtraError } from "@/lib/habit-draft-checks";
@@ -30,6 +31,7 @@ import { Segmented } from "./ui/Segmented";
 import { Toggle } from "./ui/Toggle";
 import { QuantityFields } from "./logs/QuantityFields";
 import { ReminderTimeField } from "./ReminderTimeField";
+import { StartDateField } from "./StartDateField";
 import { WeekdayPicker } from "./WeekdayPicker";
 import type { Weekday } from "@/domain/types";
 
@@ -67,9 +69,15 @@ export function HabitForm({
   initial,
   habitId,
   quantityLockedReason = null,
+  today,
+  scheduled = false,
 }: {
   initial: HabitDraft;
   habitId?: string;
+  /** The owner's local today (yyyy-MM-dd), for the start day picker. */
+  today: string;
+  /** Editing a habit that is still waiting for its start day. */
+  scheduled?: boolean;
   /** Set when the habit is in a proposed or active challenge: the unit is fixed and the goal cannot go down. */
   quantityLockedReason?: string | null;
 }) {
@@ -97,7 +105,11 @@ export function HabitForm({
   function pick(key: PresetKey | "other") {
     setChosen(key);
     // a picked reminder time survives switching presets
-    setDraft((d) => ({ ...(key === "other" ? customDraft() : presetDraft(key)), reminderTime: d.reminderTime ?? null }));
+    setDraft((d) => ({
+      ...(key === "other" ? customDraft() : presetDraft(key)),
+      reminderTime: d.reminderTime ?? null,
+      startsOn: d.startsOn ?? null,
+    }));
     setError(null);
   }
   // a locked quantity habit keeps its type (the database refuses leaving it)
@@ -125,11 +137,15 @@ export function HabitForm({
     if (!valid.ok) return setError(valid.error);
     const extra = draftExtraError(draft);
     if (extra) return setError(extra);
+    const canSchedule = !editing || scheduled;
+    const startError = canSchedule ? startsOnError(draft.startsOn, today) : null;
+    if (startError) return setError(startError);
     setError(null);
     start(async () => {
       const result = editing ? await updateHabit(habitId, draft) : await createHabit(draft);
       if (!result.ok) return setError(result.error);
-      router.push(editing ? `/habitos/${habitId}` : "/");
+      // a habit still waiting has no page of its own yet: back to Hoy, where it is listed
+      router.push(editing && !(scheduled && draft.startsOn) ? `/habitos/${habitId}` : "/");
       router.refresh();
     });
   }
@@ -383,6 +399,10 @@ export function HabitForm({
 
       <ReminderTimeField value={draft.reminderTime ?? null} onChange={(reminderTime) => patch({ reminderTime })} />
 
+      {!editing || scheduled ? (
+        <StartDateField value={draft.startsOn ?? null} today={today} onChange={(startsOn) => patch({ startsOn })} />
+      ) : null}
+
       <VisibilityPicker value={draft.visibility} onChange={(visibility) => patch({ visibility })} />
 
       {error ? (
@@ -392,7 +412,7 @@ export function HabitForm({
         </p>
       ) : null}
       <Button type="submit" disabled={pending}>
-        {editing ? "Guardar cambios" : "Crear hábito"}
+        {editing ? "Guardar cambios" : draft.startsOn ? "Programar hábito" : "Crear hábito"}
       </Button>
     </form>
   );

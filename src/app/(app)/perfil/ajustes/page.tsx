@@ -20,6 +20,7 @@ import { createServerClient } from "@/lib/supabase/server";
 import { loadPlusAccess } from "@/lib/subscription-access";
 import { timezoneLock } from "@/lib/profile-view";
 import { getSessionUser, getViewerProfile, viewerMissingDestination } from "@/lib/viewer";
+import { BACKGROUND_COOKIE, parseBackground } from "@/lib/background";
 import { COLOR_COOKIE, THEME_COOKIE, parseColor, parseTheme } from "@/lib/theme";
 import { DiscoverableSwitch } from "./DiscoverableSwitch";
 import { ExportDataRow } from "./ExportDataRow";
@@ -60,6 +61,7 @@ export default async function AjustesPage() {
 
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   const color = parseColor((await cookies()).get(COLOR_COOKIE)?.value);
+  const background = parseBackground((await cookies()).get(BACKGROUND_COOKIE)?.value);
   const reminderTime = profile.reminderTime.slice(0, 5);
   const tzLock = timezoneLock(profile.timezoneChangedAt, new Date(), profile.timezone);
 
@@ -94,6 +96,7 @@ export default async function AjustesPage() {
           timezone={profile.timezone}
           theme={theme}
           color={color}
+          background={background}
           hasPlus={plus?.hasPlus ?? false}
           tzLock={tzLock}
           reminderOn={notifyPrefs?.reminder ?? null}

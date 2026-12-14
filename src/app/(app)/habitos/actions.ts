@@ -22,7 +22,7 @@ type Supabase = Awaited<ReturnType<typeof createServerClient>>;
 async function ownHabit(supabase: Supabase, uid: string, id: string) {
   const { data } = await supabase
     .from("habits")
-    .select("id,log_type,quantity_unit,visibility")
+    .select("id,log_type,quantity_unit,visibility,starts_on")
     .eq("id", id)
     .eq("user_id", uid)
     .maybeSingle();
@@ -84,6 +84,16 @@ export async function createHabit(
     .select("id")
     .single();
   if (error || !habit) return { ok: false, error: messageFor(error?.message, { logType: draft.logType }) };
+
+  // "Empieza el lunes": the habit waits, hidden, until its day (schedule_habit checks the date in the
+  // owner's zone). Before the steps, so a refused date leaves nothing behind.
+  if (draft.startsOn) {
+    const { error: startError } = await supabase.rpc("schedule_habit", { p_habit: habit.id, p_starts_on: draft.startsOn });
+    if (startError) {
+      await supabase.from("habits").delete().eq("id", habit.id);
+      return { ok: false, error: messageFor(startError.message) };
+    }
+  }
 
   if (draft.items.length > 0) {
     const { error: itemsError } = await supabase.from("habit_items").insert(
@@ -225,6 +235,12 @@ export async function updateHabit(id: string, input: HabitDraft): Promise<Result
   if (inserts.length > 0) {
     const { error: insertError } = await supabase.from("habit_items").insert(inserts);
     if (insertError) return { ok: false, error: messageFor(insertError.message) };
+  }
+  // a habit still waiting to start: a new day moves it, no day starts it today
+  const startsOn = draft.startsOn === "" ? null : draft.startsOn;
+  if (own.starts_on !== null && startsOn !== undefined && startsOn !== own.starts_on) {
+    const { error: startError } = await supabase.rpc("schedule_habit", { p_habit: id, p_starts_on: startsOn });
+    if (startError) return { ok: false, error: messageFor(startError.message) };
   }
   refresh();
   return { ok: true };
