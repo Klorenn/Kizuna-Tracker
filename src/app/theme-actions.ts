@@ -15,9 +15,9 @@ import {
 import {
   BACKGROUNDS,
   BACKGROUND_COOKIE,
-  BACKGROUND_STRENGTHS,
+  BACKGROUND_LEVELS,
   BACKGROUND_STRENGTH_COOKIE,
-  FREE_BACKGROUND_STRENGTHS,
+  FREE_BACKGROUND_LEVEL,
   SURFACE_COOKIE,
   SURFACE_LEVELS,
   backgroundCookieOptions,
@@ -85,16 +85,16 @@ export async function setBackground(bg: string): Promise<Saved> {
   return { ok: true };
 }
 
-/** Ajustes > Fondo > Intensidad. Suave and normal are free; intenso needs Plus. */
-export async function setBackgroundStrength(strength: string): Promise<Saved> {
-  if (typeof strength !== "string" || !(BACKGROUND_STRENGTHS as readonly string[]).includes(strength)) {
+/** Ajustes > Fondo > Cuánto se ve el fondo (10 to 100). Above FREE_BACKGROUND_LEVEL needs Plus. */
+export async function setBackgroundStrength(level: number): Promise<Saved> {
+  if (typeof level !== "number" || !(BACKGROUND_LEVELS as readonly number[]).includes(level)) {
     return { ok: false, error: "Esa intensidad no está disponible." };
   }
-  if (!(FREE_BACKGROUND_STRENGTHS as readonly string[]).includes(strength)) {
+  if (level > FREE_BACKGROUND_LEVEL) {
     const refused = await plusRefusal("Inicia sesión para usar esta intensidad.", "La intensidad máxima está disponible con Kizuna Plus.");
     if (refused) return refused;
   }
-  (await cookies()).set(BACKGROUND_STRENGTH_COOKIE, strength, backgroundCookieOptions(process.env.NODE_ENV === "production"));
+  (await cookies()).set(BACKGROUND_STRENGTH_COOKIE, String(level), backgroundCookieOptions(process.env.NODE_ENV === "production"));
   return { ok: true };
 }
 

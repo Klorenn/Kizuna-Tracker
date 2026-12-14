@@ -11,7 +11,6 @@ import {
   savePhotoFrame,
 } from "@/components/BackgroundPhoto";
 import { useNativeShell } from "@/components/NativeShell";
-import { Segmented } from "@/components/ui/Segmented";
 import {
   BACKGROUNDS,
   BACKGROUND_GROUPS,
@@ -20,11 +19,11 @@ import {
   BACKGROUND_PHOTO_COMPRESSION,
   BACKGROUND_PHOTO_HINT,
   BACKGROUND_PHOTO_KEY,
-  BACKGROUND_STRENGTHS,
-  BACKGROUND_STRENGTH_LABEL,
+  BACKGROUND_LEVELS,
   FREE_BACKGROUNDS,
   DEFAULT_PHOTO_FRAME,
-  FREE_BACKGROUND_STRENGTHS,
+  FREE_BACKGROUND_LEVEL,
+  backgroundVars,
   MAX_PHOTO_ZOOM,
   PRINT_CREDIT,
   SURFACE_LABEL,
@@ -34,7 +33,7 @@ import {
   isFreeBackground,
   isPhotoDataUrl,
   type Background,
-  type BackgroundStrength,
+  type BackgroundLevel,
   type PhotoFrame,
   type SurfaceLevel,
 } from "@/lib/background";
@@ -127,18 +126,18 @@ function Slider({
  */
 export function BackgroundRow({
   initial,
-  initialStrength = "normal",
+  initialStrength = 80,
   initialSurface = 0,
   hasPlus = false,
 }: {
   initial: Background;
-  initialStrength?: BackgroundStrength;
+  initialStrength?: BackgroundLevel;
   initialSurface?: SurfaceLevel;
   hasPlus?: boolean;
 }) {
   const native = useNativeShell();
   const [bg, setBg] = useState<Background>(initial);
-  const [strength, setStrength] = useState<BackgroundStrength>(initialStrength);
+  const [strength, setStrength] = useState<BackgroundLevel>(initialStrength);
   const [surface, setSurfaceState] = useState<SurfaceLevel>(initialSurface);
   const [frame, setFrame] = useState<PhotoFrame>(DEFAULT_PHOTO_FRAME);
   // the frame lives on this device: read it once the page is in the browser
@@ -146,7 +145,7 @@ export function BackgroundRow({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const shownBg = useRef<Background>(initial);
-  const shownStrength = useRef<BackgroundStrength>(initialStrength);
+  const shownStrength = useRef<BackgroundLevel>(initialStrength);
   const shownSurface = useRef<SurfaceLevel>(initialSurface);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -156,10 +155,10 @@ export function BackgroundRow({
     document.documentElement.dataset.bg = next;
     if (next === "foto") applyBackgroundPhoto(readBackgroundPhoto());
   }
-  function applyStrength(next: BackgroundStrength) {
+  function applyStrength(next: BackgroundLevel) {
     shownStrength.current = next;
     setStrength(next);
-    document.documentElement.dataset.bgStrength = next;
+    for (const [name, value] of Object.entries(backgroundVars(next))) document.documentElement.style.setProperty(name, value);
   }
   function applySurface(next: SurfaceLevel) {
     shownSurface.current = next;
@@ -183,8 +182,8 @@ export function BackgroundRow({
     setError(null);
     void commit(next, shownBg, applyBg, setBackground).then(setError);
   }
-  function chooseStrength(next: BackgroundStrength) {
-    if (!hasPlus && !FREE_BACKGROUND_STRENGTHS.includes(next)) return setError(STRENGTH_PLUS_ONLY);
+  function chooseStrength(next: BackgroundLevel) {
+    if (!hasPlus && next > FREE_BACKGROUND_LEVEL) return setError(STRENGTH_PLUS_ONLY);
     if (next === strength) return;
     setError(null);
     void commit(next, shownStrength, applyStrength, setBackgroundStrength).then(setError);
@@ -303,17 +302,20 @@ export function BackgroundRow({
       ) : null}
 
       <div className="flex flex-col gap-1.5">
-        <p className="section-label text-muted">Intensidad del color</p>
-        <Segmented
-          label="Intensidad del color"
+        <p className="section-label text-muted">Cuánto se ve el fondo</p>
+        <Slider
+          label="Cuánto se ve el fondo"
           value={strength}
-          onChange={chooseStrength}
-          options={BACKGROUND_STRENGTHS.map((s) => ({
-            value: s,
-            label: BACKGROUND_STRENGTH_LABEL[s],
-            leading: !hasPlus && !FREE_BACKGROUND_STRENGTHS.includes(s) ? lock : undefined,
-          }))}
+          min={BACKGROUND_LEVELS[0]}
+          max={BACKGROUND_LEVELS[BACKGROUND_LEVELS.length - 1]}
+          step={BACKGROUND_LEVELS[1] - BACKGROUND_LEVELS[0]}
+          shown={`${strength}%`}
+          onChange={(v) => chooseStrength(v as BackgroundLevel)}
+          hideLabel
         />
+        {hasPlus ? null : (
+          <p className="text-small text-muted">Hasta {FREE_BACKGROUND_LEVEL}% es gratis; más arriba, con Kizuna Plus.</p>
+        )}
       </div>
       <div className="flex flex-col gap-1.5">
         <p className="section-label flex items-center gap-1.5 text-muted">

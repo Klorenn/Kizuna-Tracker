@@ -16,7 +16,7 @@ import {
   BACKGROUND_STRENGTH_COOKIE,
   SURFACE_COOKIE,
   parseBackground,
-  parseBackgroundStrength,
+  parseBackgroundLevel,
   parseSurfaceLevel,
 } from "@/lib/background";
 import { CUSTOM_COLOR_COOKIE, SAVED_COLORS_COOKIE, parseHexColor, parseSavedColors } from "@/lib/custom-color";
@@ -98,7 +98,7 @@ export default async function AjustesPage({ searchParams }: { searchParams: Prom
           />
           <BackgroundRow
             initial={parseBackground(jar.get(BACKGROUND_COOKIE)?.value)}
-            initialStrength={parseBackgroundStrength(jar.get(BACKGROUND_STRENGTH_COOKIE)?.value)}
+            initialStrength={parseBackgroundLevel(jar.get(BACKGROUND_STRENGTH_COOKIE)?.value)}
             initialSurface={parseSurfaceLevel(jar.get(SURFACE_COOKIE)?.value)}
             hasPlus
           />

@@ -46,10 +46,12 @@ export const RELEASES: readonly Release[] = [
       { type: 'new', text: 'Nueve grabados japoneses clásicos de Hokusai y Hiroshige como fondo, entre ellos La gran ola y el Fuji rojo (Kizuna Plus).' },
       { type: 'new', text: 'Fondos abstractos (Prisma, Ondas, Facetas) y minimalistas (Círculo, Arco, Diagonal) que toman tu color (Kizuna Plus).' },
       { type: 'new', text: 'Nuevo fondo gratis para todos: Horizonte.' },
+      { type: 'new', text: 'Tú decides cuánto se ve el fondo: un deslizador de 10% a 100% (hasta 80% gratis, el resto con Kizuna Plus).' },
     ],
     internal: [
       'Grabados: public/backgrounds/*.webp y thumb/, de dominio público (The Met, Open Access); crédito visible en Ajustes > Fondo.',
       'El service worker cachea /backgrounds/ como recurso estático.',
+      'La cookie bg_strength ahora guarda un porcentaje; suave/normal/intenso se leen como 50/80/100.',
       'Abstractos: usan colores relativos de CSS (oklch from); en navegadores antiguos esas manchas no se pintan.',
     ],
   },

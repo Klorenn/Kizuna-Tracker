@@ -126,20 +126,26 @@ export const BACKGROUND_NAME: Readonly<Record<Background, string>> = {
 }
 
 /**
- * How strong the background is painted (<html data-bg-strength>, --bg-k in globals.css).
- * `intenso` is the full colour and needs Kizuna Plus.
+ * How much of the background shows, as a percentage (the --bg-k variable on <html>, see
+ * backgroundVars). Up to FREE_BACKGROUND_LEVEL is free; above it needs Kizuna Plus.
  */
-export const BACKGROUND_STRENGTHS = ['suave', 'normal', 'intenso'] as const
-export type BackgroundStrength = (typeof BACKGROUND_STRENGTHS)[number]
-export const FREE_BACKGROUND_STRENGTHS: readonly BackgroundStrength[] = ['suave', 'normal']
+export const BACKGROUND_LEVELS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100] as const
+export type BackgroundLevel = (typeof BACKGROUND_LEVELS)[number]
+export const DEFAULT_BACKGROUND_LEVEL: BackgroundLevel = 80
+export const FREE_BACKGROUND_LEVEL: BackgroundLevel = 80
 export const BACKGROUND_STRENGTH_COOKIE = 'bg_strength'
-export const BACKGROUND_STRENGTH_LABEL: Readonly<Record<BackgroundStrength, string>> = {
-  suave: 'Suave',
-  normal: 'Normal',
-  intenso: 'Intenso',
+/** Reads the cookie; the three words an earlier version stored map to the closest level. */
+export function parseBackgroundLevel(raw: string | undefined | null): BackgroundLevel {
+  if (raw === 'suave') return 50
+  if (raw === 'normal') return 80
+  if (raw === 'intenso') return 100
+  const n = Number(raw)
+  return raw != null && raw !== '' && (BACKGROUND_LEVELS as readonly number[]).includes(n)
+    ? (n as BackgroundLevel)
+    : DEFAULT_BACKGROUND_LEVEL
 }
-export function parseBackgroundStrength(raw: string | undefined | null): BackgroundStrength {
-  return (BACKGROUND_STRENGTHS as readonly string[]).includes(raw ?? '') ? (raw as BackgroundStrength) : 'normal'
+export function backgroundVars(level: BackgroundLevel): Record<'--bg-k', string> {
+  return { '--bg-k': String(level / 100) }
 }
 
 /**

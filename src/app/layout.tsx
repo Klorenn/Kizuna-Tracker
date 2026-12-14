@@ -9,7 +9,8 @@ import {
   BACKGROUND_STRENGTH_COOKIE,
   SURFACE_COOKIE,
   parseBackground,
-  parseBackgroundStrength,
+  backgroundVars,
+  parseBackgroundLevel,
   parseSurfaceLevel,
   surfaceAttr,
   surfaceVars,
@@ -81,9 +82,8 @@ export default async function RootLayout({
       lang="es"
       data-theme={theme}
       data-color={custom ? CUSTOM_COLOR : color}
-      style={{ ...(custom ? paletteFrom(custom) : null), ...surfaceVars(surface) } as React.CSSProperties}
+      style={{ ...(custom ? paletteFrom(custom) : null), ...surfaceVars(surface), ...backgroundVars(parseBackgroundLevel(jar.get(BACKGROUND_STRENGTH_COOKIE)?.value)) } as React.CSSProperties}
       data-bg={background}
-      data-bg-strength={parseBackgroundStrength(jar.get(BACKGROUND_STRENGTH_COOKIE)?.value)}
       data-surface={surfaceAttr(surface)}
       className={`${inter.variable} ${geistMono.variable}`}>
       <body className="antialiased">

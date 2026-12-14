@@ -8,7 +8,7 @@ import { ReminderSwitch } from "@/app/(app)/perfil/ajustes/NotifyPrefSwitches";
 import { removeAvatar, setAvatarPreset } from "@/app/(app)/perfil/avatar-actions";
 import { BackgroundRow } from "@/components/BackgroundRow";
 import { ColorRow } from "@/components/ColorRow";
-import type { Background, BackgroundStrength, SurfaceLevel } from "@/lib/background";
+import type { Background, BackgroundLevel, SurfaceLevel } from "@/lib/background";
 import { AvatarPicker } from "@/components/avatars/AvatarPicker";
 import { setTheme } from "@/app/theme-actions";
 import { useAvatarUpload } from "@/components/profile/useAvatarUpload";
@@ -319,7 +319,7 @@ export function PreferenceRows({
   theme,
   color,
   background = "liso",
-  backgroundStrength = "normal",
+  backgroundStrength = 80,
   surface = 0,
   customColor = null,
   savedColors = [],
@@ -336,7 +336,7 @@ export function PreferenceRows({
   theme: Theme;
   color: Color;
   background?: Background;
-  backgroundStrength?: BackgroundStrength;
+  backgroundStrength?: BackgroundLevel;
   surface?: SurfaceLevel;
   customColor?: string | null;
   savedColors?: readonly string[];

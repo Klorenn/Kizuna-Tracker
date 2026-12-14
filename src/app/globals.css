@@ -79,7 +79,7 @@ body {
 }
 
 /* ---------- Backgrounds (Ajustes > Fondo) ----------
-   <html data-bg> picks the background, data-bg-strength how strong it is, data-surface whether cards
+   <html data-bg> picks the background, --bg-k how much of it shows, data-surface whether cards
    and buttons let it show through. Everything is built from the theme tokens, so each background
    follows light/dark and the chosen colour.
 
@@ -87,14 +87,9 @@ body {
    iOS): body::before paints --bg-image (gradients); body::after paints --bg-pattern-color through
    the --bg-pattern mask (an SVG, so it takes the theme colour). The Japanese patterns are generated:
    see the header of each rule for the motif. `data-bg-preview` paints the same on a settings tile. */
+/* how much of the background shows: the root layout sets --bg-k from the person's level */
 html {
-  --bg-k: 0.75;
-}
-html[data-bg-strength="suave"] {
-  --bg-k: 0.45;
-}
-html[data-bg-strength="intenso"] {
-  --bg-k: 1;
+  --bg-k: 0.8;
 }
 [data-bg],
 [data-bg-preview] {
@@ -236,7 +231,7 @@ html[data-bg-strength="intenso"] {
   --bg-position: center;
   --bg-repeat: no-repeat;
   /* busy pictures: kept fainter than the patterns so text on the page stays readable */
-  --bg-scale: 0.45;
+  --bg-scale: 0.75;
 }
 [data-bg="ola"] {
   --bg-image: url("/backgrounds/ola.webp");
@@ -300,7 +295,7 @@ html[data-bg-strength="intenso"] {
   /* where the person put the photo and how far they zoomed (BackgroundPhoto sets both) */
   --bg-position: var(--bg-photo-position, center);
   --bg-repeat: no-repeat;
-  --bg-scale: 0.55;
+  --bg-scale: 0.75;
 }
 html[data-bg="foto"] {
   --bg-zoom: var(--bg-photo-zoom, 1);

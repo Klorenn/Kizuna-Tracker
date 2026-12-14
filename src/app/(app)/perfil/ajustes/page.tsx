@@ -25,7 +25,7 @@ import {
   BACKGROUND_STRENGTH_COOKIE,
   SURFACE_COOKIE,
   parseBackground,
-  parseBackgroundStrength,
+  parseBackgroundLevel,
   parseSurfaceLevel,
 } from "@/lib/background";
 import { AdminBarSwitch } from "@/components/AdminBar";
@@ -109,7 +109,7 @@ export default async function AjustesPage() {
           theme={theme}
           color={color}
           background={background}
-          backgroundStrength={parseBackgroundStrength((await cookies()).get(BACKGROUND_STRENGTH_COOKIE)?.value)}
+          backgroundStrength={parseBackgroundLevel((await cookies()).get(BACKGROUND_STRENGTH_COOKIE)?.value)}
           surface={parseSurfaceLevel((await cookies()).get(SURFACE_COOKIE)?.value)}
           customColor={parseHexColor((await cookies()).get(CUSTOM_COLOR_COOKIE)?.value)}
           savedColors={parseSavedColors((await cookies()).get(SAVED_COLORS_COOKIE)?.value)}

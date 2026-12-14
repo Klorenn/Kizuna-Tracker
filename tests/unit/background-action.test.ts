@@ -20,7 +20,8 @@ import {
   FREE_BACKGROUNDS,
   isPhotoDataUrl,
   parseBackground,
-  parseBackgroundStrength,
+  backgroundVars,
+  parseBackgroundLevel,
   parsePhotoFrame,
   parseSurfaceLevel,
   surfaceAttr,
@@ -80,20 +81,20 @@ describe('preferencia de fondo', () => {
 })
 
 describe('intensidad y superficies', () => {
-  it.each(['suave', 'normal'])('la intensidad %s es gratis', async (v) => {
+  it.each([10, 50, 80])('ver el fondo al %s%% es gratis', async (v) => {
     await expect(setBackgroundStrength(v)).resolves.toEqual({ ok: true })
-    expect(set).toHaveBeenCalledWith('bg_strength', v, expect.objectContaining({ httpOnly: true, path: '/' }))
+    expect(set).toHaveBeenCalledWith('bg_strength', String(v), expect.objectContaining({ httpOnly: true, path: '/' }))
   })
 
   it('la intensidad máxima pide Kizuna Plus', async () => {
     getUser.mockResolvedValue({ data: { user: { id: 'user-1' } } })
-    await expect(setBackgroundStrength('intenso')).resolves.toEqual({
+    await expect(setBackgroundStrength(100)).resolves.toEqual({
       ok: false,
       error: 'La intensidad máxima está disponible con Kizuna Plus.',
     })
     expect(set).not.toHaveBeenCalled()
     maybeSingle.mockResolvedValue({ data: { status: 'active', expires_at: '2099-01-01T00:00:00.000Z' } })
-    await expect(setBackgroundStrength('intenso')).resolves.toEqual({ ok: true })
+    await expect(setBackgroundStrength(100)).resolves.toEqual({ ok: true })
   })
 
   it('botones sólidos gratis; cualquier transparencia pide Kizuna Plus', async () => {
@@ -109,14 +110,20 @@ describe('intensidad y superficies', () => {
   })
 
   it('rechazan valores desconocidos', async () => {
-    await expect(setBackgroundStrength('máximo')).resolves.toEqual({ ok: false, error: 'Esa intensidad no está disponible.' })
+    await expect(setBackgroundStrength(85)).resolves.toEqual({ ok: false, error: 'Esa intensidad no está disponible.' })
     await expect(setSurface(35)).resolves.toEqual({ ok: false, error: 'Esa opción no está disponible.' })
     expect(set).not.toHaveBeenCalled()
   })
 
   it('sin cookie: intensidad normal y superficies sólidas', () => {
-    expect(parseBackgroundStrength(undefined)).toBe('normal')
-    expect(parseBackgroundStrength('intenso')).toBe('intenso')
+    expect(parseBackgroundLevel(undefined)).toBe(80)
+    expect(parseBackgroundLevel('30')).toBe(30)
+    expect(parseBackgroundLevel('35')).toBe(80)
+    // what an earlier version stored
+    expect(parseBackgroundLevel('suave')).toBe(50)
+    expect(parseBackgroundLevel('normal')).toBe(80)
+    expect(parseBackgroundLevel('intenso')).toBe(100)
+    expect(backgroundVars(30)).toEqual({ '--bg-k': '0.3' })
     expect(parseSurfaceLevel(undefined)).toBe(0)
     expect(parseSurfaceLevel('x')).toBe(0)
     expect(parseSurfaceLevel('60')).toBe(60)
