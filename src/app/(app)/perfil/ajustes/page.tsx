@@ -1,4 +1,4 @@
-import { Archive, CaretLeft, ChatCircleText, FileText, GlobeSimple, LockSimple, Scales, ShieldCheck } from "@phosphor-icons/react/dist/ssr";
+import { Archive, CaretLeft, ChatCircleText, FileText, GlobeSimple, LockSimple, Scales, ShieldCheck, Sparkle } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -20,7 +20,15 @@ import { createServerClient } from "@/lib/supabase/server";
 import { loadPlusAccess } from "@/lib/subscription-access";
 import { timezoneLock } from "@/lib/profile-view";
 import { getSessionUser, getViewerProfile, viewerMissingDestination } from "@/lib/viewer";
-import { BACKGROUND_COOKIE, parseBackground } from "@/lib/background";
+import {
+  BACKGROUND_COOKIE,
+  BACKGROUND_STRENGTH_COOKIE,
+  SURFACE_COOKIE,
+  parseBackground,
+  parseBackgroundStrength,
+  parseSurface,
+} from "@/lib/background";
+import { latestRelease } from "@/lib/releases";
 import { COLOR_COOKIE, THEME_COOKIE, parseColor, parseTheme } from "@/lib/theme";
 import { DiscoverableSwitch } from "./DiscoverableSwitch";
 import { ExportDataRow } from "./ExportDataRow";
@@ -97,6 +105,8 @@ export default async function AjustesPage() {
           theme={theme}
           color={color}
           background={background}
+          backgroundStrength={parseBackgroundStrength((await cookies()).get(BACKGROUND_STRENGTH_COOKIE)?.value)}
+          surface={parseSurface((await cookies()).get(SURFACE_COOKIE)?.value)}
           hasPlus={plus?.hasPlus ?? false}
           tzLock={tzLock}
           reminderOn={notifyPrefs?.reminder ?? null}
@@ -168,6 +178,14 @@ export default async function AjustesPage() {
 
       <ListSection id="ajustes-ayuda" label="Ayuda">
         <ShareProfileButton kind="invite" label="Invitar a un amigo a Kizuna" variant="row" />
+        <ListRow
+          href="/perfil/ajustes/novedades"
+          icon={<Sparkle size={20} weight="light" />}
+          label="Novedades"
+          value={`v${latestRelease().version}`}
+          mono
+          chevron
+        />
         <ListRow
           href="/perfil/comentarios"
           icon={<ChatCircleText size={20} weight="light" />}

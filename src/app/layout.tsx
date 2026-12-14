@@ -4,7 +4,14 @@ import { cookies } from "next/headers";
 import { BackgroundPhoto } from "@/components/BackgroundPhoto";
 import { ErrorReporter } from "@/components/ErrorReporter";
 import { PhotoZoomProvider } from "@/components/ui/PhotoZoom";
-import { BACKGROUND_COOKIE, parseBackground } from "@/lib/background";
+import {
+  BACKGROUND_COOKIE,
+  BACKGROUND_STRENGTH_COOKIE,
+  SURFACE_COOKIE,
+  parseBackground,
+  parseBackgroundStrength,
+  parseSurface,
+} from "@/lib/background";
 import { COLOR_COOKIE, THEME_COOKIE, appleStatusBarStyle, parseColor, parseTheme, themeColorFor } from "@/lib/theme";
 import { resolveSiteUrl } from "@/lib/site-metadata-url";
 import "./globals.css";
@@ -64,7 +71,14 @@ export default async function RootLayout({
   const color = parseColor(jar.get(COLOR_COOKIE)?.value);
   const background = parseBackground(jar.get(BACKGROUND_COOKIE)?.value);
   return (
-    <html lang="es" data-theme={theme} data-color={color} data-bg={background} className={`${inter.variable} ${geistMono.variable}`}>
+    <html
+      lang="es"
+      data-theme={theme}
+      data-color={color}
+      data-bg={background}
+      data-bg-strength={parseBackgroundStrength(jar.get(BACKGROUND_STRENGTH_COOKIE)?.value)}
+      data-surface={parseSurface(jar.get(SURFACE_COOKIE)?.value)}
+      className={`${inter.variable} ${geistMono.variable}`}>
       <body className="antialiased">
         <ErrorReporter />
         {background === "foto" ? <BackgroundPhoto /> : null}

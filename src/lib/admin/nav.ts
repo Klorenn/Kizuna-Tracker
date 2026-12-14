@@ -1,4 +1,4 @@
-export type AdminSection = "resumen" | "usuarios" | "suscripciones" | "reportes" | "errores" | "ajustes";
+export type AdminSection = "resumen" | "usuarios" | "suscripciones" | "reportes" | "errores" | "novedades" | "ajustes";
 
 export const ADMIN_NAV: readonly { section: AdminSection; href: string; label: string }[] = [
   { section: "resumen", href: "/admin", label: "Resumen" },
@@ -6,6 +6,7 @@ export const ADMIN_NAV: readonly { section: AdminSection; href: string; label: s
   { section: "suscripciones", href: "/admin/suscripciones", label: "Suscripciones" },
   { section: "reportes", href: "/admin/reportes", label: "Reportes" },
   { section: "errores", href: "/admin/errores", label: "Errores" },
+  { section: "novedades", href: "/admin/novedades", label: "Novedades" },
   { section: "ajustes", href: "/admin/ajustes", label: "Ajustes" },
 ];
 

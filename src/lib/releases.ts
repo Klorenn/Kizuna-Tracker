@@ -1,0 +1,119 @@
+/**
+ * Release notes ("Novedades"): what changed in each version, written for the people who use the app.
+ * Shown in Ajustes > Novedades and, with the internal notes, in the admin panel.
+ *
+ * To publish a release, add an entry at the TOP of RELEASES (newest first) in the same commit as the
+ * change. `version` grows with each entry: a "version" bumps the middle number (1.2.0 -> 1.3.0), a
+ * "mini" bumps the last (1.2.0 -> 1.2.1). tests/unit/releases.test.ts checks the order and the shape.
+ */
+export type ReleaseKind = 'version' | 'mini'
+export type ChangeType = 'new' | 'improved' | 'fixed'
+
+export type ReleaseChange = { type: ChangeType; text: string }
+
+export type Release = {
+  /** Semantic version, e.g. "1.2.0". */
+  version: string
+  /** Day it went out (yyyy-MM-dd). */
+  date: string
+  kind: ReleaseKind
+  /** One short line naming the release. */
+  title: string
+  changes: ReleaseChange[]
+  /** Notes for the team only (migrations, things to watch). Never shown outside the admin panel. */
+  internal?: string[]
+}
+
+export const RELEASE_KIND_LABEL: Readonly<Record<ReleaseKind, string>> = {
+  version: 'Nueva versión',
+  mini: 'Mini cambio',
+}
+
+export const CHANGE_TYPE_LABEL: Readonly<Record<ChangeType, string>> = {
+  new: 'Nuevo',
+  improved: 'Mejora',
+  fixed: 'Arreglo',
+}
+
+export const RELEASES: readonly Release[] = [
+  {
+    version: '1.3.0',
+    date: '2026-12-14',
+    kind: 'version',
+    title: 'Personalización: fondos japoneses, más color y botones translúcidos',
+    changes: [
+      { type: 'new', text: 'Seis fondos japoneses con Kizuna Plus: Seigaiha, Asanoha, Shippō, Sakura, Asahi y Fuji.' },
+      { type: 'new', text: 'Elige la intensidad del color del fondo: suave, normal o intenso (intenso con Kizuna Plus).' },
+      { type: 'new', text: 'Botones y tarjetas translúcidos, que dejan ver tu fondo (Kizuna Plus).' },
+      { type: 'improved', text: 'Los fondos se ven con más color que antes.' },
+      { type: 'new', text: 'Novedades: en Ajustes ves qué cambió en cada versión.' },
+    ],
+    internal: [
+      'Sin migración: fondo, intensidad y superficie son cookies por dispositivo (bg, bg_strength, surface).',
+      'Los motivos japoneses son SVG generados dentro de globals.css y toman el color elegido.',
+      'Las notas viven en src/lib/releases.ts: cada cambio que se publique añade su entrada arriba.',
+    ],
+  },
+  {
+    version: '1.2.0',
+    date: '2026-12-14',
+    kind: 'version',
+    title: 'Zoom en la cámara, fecha de inicio y fondos',
+    changes: [
+      { type: 'new', text: 'Cámara: pellizca o usa el botón 1x para acercar, y toca la pantalla para enfocar (si tu teléfono lo permite).' },
+      { type: 'new', text: 'Elige cuándo empieza un hábito. Hasta ese día espera en Programados, sin contar para tu racha.' },
+      { type: 'new', text: 'Fondos para la app en Ajustes > Fondo: cuatro gratis, y cuatro más y tu propia foto con Kizuna Plus.' },
+      { type: 'new', text: 'Borra notificaciones una por una o todas a la vez.' },
+      { type: 'improved', text: 'Un aviso te dice cuando te quedas sin conexión.' },
+    ],
+    internal: [
+      'Migración 20261214120000_habit_start_date (habits.starts_on, schedule_habit, activate_due_habits).',
+      'El cron de recordatorios ahora activa los hábitos programados antes de enviar nada.',
+      'Pedido por testers: @fairysofi (cámara, fondos) y @vindmester (fecha de inicio, notificaciones, conexión).',
+      'Pendiente: modo sin conexión real. El service worker no guarda páginas con sesión a propósito.',
+    ],
+  },
+  {
+    version: '1.1.0',
+    date: '2026-12-10',
+    kind: 'version',
+    title: 'Rachas, recordatorios y amigos',
+    changes: [
+      { type: 'new', text: 'Hábitos en días fijos de la semana y congelación automática de la racha.' },
+      { type: 'new', text: 'Recordatorio propio para cada hábito, a la hora que elijas.' },
+      { type: 'new', text: 'Ordena tus hábitos en Hoy.' },
+      { type: 'new', text: 'Reacciona a lo que marcan tus amigos y dales un toque si les falta un hábito.' },
+      { type: 'new', text: 'Exporta tus registros en CSV desde la web.' },
+      { type: 'improved', text: 'Puedes apagar el recordatorio diario desde Ajustes.' },
+      { type: 'fixed', text: 'Recordatorios duplicados y avisos que no llegaban a quienes solo usan la app.' },
+    ],
+  },
+]
+
+/** The newest release (the list is newest first). */
+export function latestRelease(): Release {
+  return RELEASES[0]
+}
+
+/** "1.2.0" -> [1, 2, 0]; null when it is not three dot-separated numbers. */
+export function parseVersion(v: string): [number, number, number] | null {
+  const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(v)
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null
+}
+
+/** Negative when `a` is older than `b`, positive when newer, 0 when equal or unparseable. */
+export function compareVersions(a: string, b: string): number {
+  const pa = parseVersion(a)
+  const pb = parseVersion(b)
+  if (!pa || !pb) return 0
+  for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i] - pb[i]
+  return 0
+}
+
+/** "14 dic 2026" for a yyyy-MM-dd day, with no time zone shifting it. */
+export function releaseDateLabel(date: string): string {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(y, m - 1, d)),
+  )
+}

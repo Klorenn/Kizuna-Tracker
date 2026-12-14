@@ -17,6 +17,7 @@ export function Card({
       className={`relative overflow-hidden rounded-lg border border-line bg-surface shadow-card ${
         accent ? "pl-[3px]" : ""
       } ${className}`}
+      data-glass=""
       {...props}
     >
       {accent ? (

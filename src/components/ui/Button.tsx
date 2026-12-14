@@ -13,6 +13,9 @@ const variants: Record<Variant, string> = {
   ghost: "text-accent hover:bg-accent-soft",
 };
 
+/** Which translucent treatment a variant gets with the "cristal" surface (globals.css); ghost has no fill. */
+const glass = (v: Variant) => (v === "primary" ? "accent" : v === "secondary" ? "" : undefined);
+
 export function Button({
   variant = "primary",
   className = "",
@@ -22,6 +25,7 @@ export function Button({
   return (
     <button
       type={type}
+      data-glass={glass(variant)}
       className={`${base} ${variants[variant]} ${className}`}
       {...props}
     />
@@ -40,7 +44,7 @@ export function ButtonLink({
   children: ReactNode;
 }) {
   return (
-    <Link href={href} className={`${base} ${variants[variant]} ${className}`}>
+    <Link href={href} data-glass={glass(variant)} className={`${base} ${variants[variant]} ${className}`}>
       {children}
     </Link>
   );

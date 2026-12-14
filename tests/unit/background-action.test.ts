@@ -13,8 +13,16 @@ vi.mock('@/lib/supabase/server', () => ({
   }),
 }))
 
-import { setBackground } from '@/app/theme-actions'
-import { BACKGROUNDS, FREE_BACKGROUNDS, isPhotoDataUrl, parseBackground } from '@/lib/background'
+import { setBackground, setBackgroundStrength, setSurface } from '@/app/theme-actions'
+import {
+  BACKGROUNDS,
+  BACKGROUND_GROUPS,
+  FREE_BACKGROUNDS,
+  isPhotoDataUrl,
+  parseBackground,
+  parseBackgroundStrength,
+  parseSurface,
+} from '@/lib/background'
 
 beforeEach(() => {
   set.mockReset()
@@ -65,5 +73,60 @@ describe('preferencia de fondo', () => {
     expect(isPhotoDataUrl('https://example.com/a.jpg')).toBe(false)
     expect(isPhotoDataUrl('data:text/html;base64,AAAA')).toBe(false)
     expect(isPhotoDataUrl(null)).toBe(false)
+  })
+})
+
+describe('intensidad y superficies', () => {
+  it.each(['suave', 'normal'])('la intensidad %s es gratis', async (v) => {
+    await expect(setBackgroundStrength(v)).resolves.toEqual({ ok: true })
+    expect(set).toHaveBeenCalledWith('bg_strength', v, expect.objectContaining({ httpOnly: true, path: '/' }))
+  })
+
+  it('la intensidad máxima pide Kizuna Plus', async () => {
+    getUser.mockResolvedValue({ data: { user: { id: 'user-1' } } })
+    await expect(setBackgroundStrength('intenso')).resolves.toEqual({
+      ok: false,
+      error: 'La intensidad máxima está disponible con Kizuna Plus.',
+    })
+    expect(set).not.toHaveBeenCalled()
+    maybeSingle.mockResolvedValue({ data: { status: 'active', expires_at: '2099-01-01T00:00:00.000Z' } })
+    await expect(setBackgroundStrength('intenso')).resolves.toEqual({ ok: true })
+  })
+
+  it('los botones sólidos son gratis y los translúcidos piden Kizuna Plus', async () => {
+    await expect(setSurface('solida')).resolves.toEqual({ ok: true })
+    expect(set).toHaveBeenCalledWith('surface', 'solida', expect.objectContaining({ httpOnly: true }))
+    set.mockReset()
+    await expect(setSurface('cristal')).resolves.toEqual({ ok: false, error: 'Inicia sesión para usar esta opción.' })
+    expect(set).not.toHaveBeenCalled()
+    getUser.mockResolvedValue({ data: { user: { id: 'user-1' } } })
+    maybeSingle.mockResolvedValue({ data: { status: 'active', expires_at: '2099-01-01T00:00:00.000Z' } })
+    await expect(setSurface('cristal')).resolves.toEqual({ ok: true })
+  })
+
+  it('rechazan valores desconocidos', async () => {
+    await expect(setBackgroundStrength('máximo')).resolves.toEqual({ ok: false, error: 'Esa intensidad no está disponible.' })
+    await expect(setSurface('vidrio')).resolves.toEqual({ ok: false, error: 'Esa opción no está disponible.' })
+    expect(set).not.toHaveBeenCalled()
+  })
+
+  it('sin cookie: intensidad normal y superficies sólidas', () => {
+    expect(parseBackgroundStrength(undefined)).toBe('normal')
+    expect(parseBackgroundStrength('intenso')).toBe('intenso')
+    expect(parseSurface('x')).toBe('solida')
+    expect(parseSurface('cristal')).toBe('cristal')
+  })
+
+  it('cada fondo está en un grupo del selector, una sola vez', () => {
+    const grouped = BACKGROUND_GROUPS.flatMap((g) => g.items)
+    expect([...grouped].sort()).toEqual([...BACKGROUNDS].sort())
+  })
+
+  it('cada fondo tiene su regla en el CSS (menos liso, que no pinta nada)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync('src/app/globals.css', 'utf8')
+    for (const b of BACKGROUNDS) {
+      if (b !== 'liso') expect(css, b).toContain(`[data-bg="${b}"]`)
+    }
   })
 })

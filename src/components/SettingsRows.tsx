@@ -8,7 +8,7 @@ import { ReminderSwitch } from "@/app/(app)/perfil/ajustes/NotifyPrefSwitches";
 import { removeAvatar, setAvatarPreset } from "@/app/(app)/perfil/avatar-actions";
 import { BackgroundRow } from "@/components/BackgroundRow";
 import { ColorRow } from "@/components/ColorRow";
-import type { Background } from "@/lib/background";
+import type { Background, BackgroundStrength, Surface } from "@/lib/background";
 import { AvatarPicker } from "@/components/avatars/AvatarPicker";
 import { setTheme } from "@/app/theme-actions";
 import { useAvatarUpload } from "@/components/profile/useAvatarUpload";
@@ -319,6 +319,8 @@ export function PreferenceRows({
   theme,
   color,
   background = "liso",
+  backgroundStrength = "normal",
+  surface = "solida",
   hasPlus = false,
   tzLock,
   reminderOn = null,
@@ -332,6 +334,8 @@ export function PreferenceRows({
   theme: Theme;
   color: Color;
   background?: Background;
+  backgroundStrength?: BackgroundStrength;
+  surface?: Surface;
   hasPlus?: boolean;
   tzLock: TimezoneLock;
 }) {
@@ -350,7 +354,7 @@ export function PreferenceRows({
     <>
       <ThemeRow initial={theme} />
       <ColorRow initial={color} hasPlus={hasPlus} />
-      <BackgroundRow initial={background} hasPlus={hasPlus} />
+      <BackgroundRow initial={background} initialStrength={backgroundStrength} initialSurface={surface} hasPlus={hasPlus} />
       {reminderOn === null ? null : <ReminderSwitch initial={reminderOn} />}
       <ListRow
         icon={<Bell size={20} weight="light" />}

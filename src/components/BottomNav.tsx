@@ -19,7 +19,7 @@ export function BottomNav() {
   if (pathname === "/listo") return null;
   return (
     <nav aria-label="Principal" className="pointer-events-none fixed inset-x-0 bottom-0">
-      <ul className="pointer-events-auto mx-auto flex max-w-md border-t border-line bg-paper px-2 pt-1 pb-[env(safe-area-inset-bottom)]">
+      <ul data-glass="bar" className="pointer-events-auto mx-auto flex max-w-md border-t border-line bg-paper px-2 pt-1 pb-[env(safe-area-inset-bottom)]">
         {TABS.map(({ href, label, Icon }) => {
           const active = isTabActive(href, pathname);
           return (
