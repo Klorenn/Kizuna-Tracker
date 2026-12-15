@@ -74,6 +74,8 @@ function todayIn(timezone: string): string {
   }
 }
 
+const EMAIL_TAKEN_ERROR = "Ya hay una cuenta con ese correo. Inicia sesión o recupera tu contraseña.";
+
 export async function signUp(
   input: SignupInput,
   /** Where to go after sign-up (an invitation): validated here by `safeNextPath`, whatever the client sent. */
@@ -130,6 +132,11 @@ export async function signUp(
       user_metadata: metadata,
     });
     if (createError) {
+      // One account per e-mail (Supabase Auth keeps e-mails unique): say so plainly, with the way
+      // back in. The owner asked for this message over hiding whether an e-mail is registered.
+      if (createError.code === "email_exists" || /already been registered|already registered/i.test(createError.message ?? "")) {
+        return { ok: false, error: EMAIL_TAKEN_ERROR };
+      }
       // A handle taken in between makes the profile trigger fail the creation.
       const { data: stillFree } = await admin.rpc("username_available", {
         p_username: clean.username,

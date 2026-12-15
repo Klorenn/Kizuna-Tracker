@@ -1,5 +1,5 @@
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
-import { KeyboardAvoidingView, Platform, ScrollView } from "react-native";
+import { KeyboardAvoidingView, Linking, Platform, ScrollView } from "react-native";
 import { gateTarget } from "../../src/auth/gate";
 import { LoginForm, type SubmitResult } from "../../src/auth/LoginForm";
 import { loginRequest } from "../../src/auth/login-client";
@@ -24,7 +24,10 @@ export default function LoginScreen() {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ width: "100%", maxWidth: 448, alignSelf: "center", paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24 }}>
-        <LoginForm onSubmit={submit} onCreateAccount={() => router.push("/registro")} notice={creada === "1" ? "Cuenta creada. Inicia sesión." : undefined} />
+        <LoginForm onSubmit={submit} onCreateAccount={() => router.push("/registro")}
+          // the whole reset happens in the browser: the email link opens there too
+          onForgotPassword={() => void Linking.openURL(`${env().apiUrl}/recuperar`).catch(() => undefined)}
+          notice={creada === "1" ? "Cuenta creada. Inicia sesión." : undefined} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

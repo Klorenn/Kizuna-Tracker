@@ -10,6 +10,8 @@ import {
   savePhotoFrame,
 } from "@/components/BackgroundPhoto";
 import { usePhotoPicker } from "@/components/PhotoPicker";
+import { Sheet } from "@/components/ui/Sheet";
+import { Button } from "@/components/ui/Button";
 import { useNativeShell } from "@/components/NativeShell";
 import {
   BACKGROUNDS,
@@ -23,6 +25,7 @@ import {
   DEFAULT_PHOTO_FRAME,
   FREE_BACKGROUND_LEVEL,
   backgroundVars,
+  PRINT_BACKGROUNDS,
   PRINT_CREDIT,
   SURFACE_LABEL,
   SURFACE_LEVELS,
@@ -169,10 +172,19 @@ export function BackgroundRow({
     onPhoto: (photo) => void savePhoto(photo),
   });
 
+  const [gallery, setGallery] = useState(false);
+  // the category shown in the gallery: the one that holds the current background until another is picked
+  const [group, setGroup] = useState<string | null>(null);
+  const shownGroup =
+    BACKGROUND_GROUPS.find((g) => g.label === group) ?? BACKGROUND_GROUPS.find((g) => g.items.includes(bg)) ?? BACKGROUND_GROUPS[0];
+
   function choose(next: Background) {
     if (!hasPlus && !isFreeBackground(next)) return setError(PLUS_ONLY);
     // the photo tile always opens the gallery: tapping it again changes the photo
-    if (next === "foto") return picker.open();
+    if (next === "foto") {
+      setGallery(false);
+      return picker.open();
+    }
     if (next === bg) return;
     setError(null);
     void commit(next, shownBg, applyBg, setBackground).then(setError);
@@ -217,59 +229,81 @@ export function BackgroundRow({
           {busy ? "Preparando la foto…" : BACKGROUND_LABEL[bg]}
         </span>
       </div>
-      <div role="radiogroup" aria-label="Fondo" className="flex flex-col gap-3">
-        {BACKGROUND_GROUPS.map((group) => (
-          <div key={group.label} className="flex flex-col gap-1.5">
-            <p className="section-label text-muted">{group.label}</p>
-            <div className="grid grid-cols-3 gap-2">
-              {group.items.map((b) => {
-                const selected = b === bg;
-                const locked = !hasPlus && !isFreeBackground(b) && !selected;
-                return (
-                  <button
-                    key={b}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    aria-disabled={locked}
-                    aria-label={`${BACKGROUND_NAME[b]}${locked ? ", Kizuna Plus" : ""}`}
-                    disabled={busy}
-                    data-bg-option={b}
-                    onClick={() => choose(b)}
-                    className="flex flex-col items-center gap-1 disabled:opacity-60"
-                  >
-                    <span
-                      data-bg-preview={b}
-                      className={`bg-preview relative grid h-20 w-full place-items-center overflow-hidden rounded-md border-2 ${
-                        selected ? "border-ink" : "border-line"
-                      }`}
-                    >
-                      {locked || selected || b === "foto" ? (
-                        <span className="relative z-10 grid size-7 place-items-center rounded-full bg-surface text-ink shadow-card">
-                          {locked ? (
-                            <LockSimple size={14} weight="light" aria-hidden />
-                          ) : selected ? (
-                            <Check size={16} weight="bold" aria-hidden />
-                          ) : (
-                            <ImageSquare size={16} weight="light" aria-hidden />
-                          )}
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="text-small text-muted">{BACKGROUND_LABEL[b]}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
+      <div className="flex items-center gap-3">
+        <span data-bg-preview={bg} className="bg-preview relative h-14 w-20 shrink-0 overflow-hidden rounded-md border-2 border-line" aria-hidden />
+        <Button variant="secondary" onClick={() => setGallery(true)} disabled={busy}>
+          Cambiar fondo
+        </Button>
       </div>
-      {picker.ui}
-      <p className="text-small text-muted">{PRINT_CREDIT}</p>
-      <p className="text-small text-muted">{BACKGROUND_PHOTO_HINT}</p>
       {bg === "foto" ? (
-        <p className="text-small text-muted">Tu foto se guarda solo en este teléfono. Toca Tu foto para cambiarla o volver a encuadrarla.</p>
+        <p className="text-small text-muted">Tu foto se guarda solo en este teléfono.</p>
       ) : null}
+      {picker.ui}
+      {/* the whole catalogue lives in its own sheet: one category at a time, so settings stay short */}
+      <Sheet open={gallery} title="Elige un fondo" onClose={() => setGallery(false)} tall>
+        <div role="tablist" aria-label="Categorías de fondo" className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none]">
+          {BACKGROUND_GROUPS.map((g) => {
+            const on = g.label === shownGroup.label;
+            return (
+              <button
+                key={g.label}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => setGroup(g.label)}
+                className={`inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-small font-medium ${
+                  on ? "bg-accent text-on-accent" : "bg-field text-ink"
+                }`}
+              >
+                {g.label}
+              </button>
+            );
+          })}
+        </div>
+        <div role="radiogroup" aria-label={`Fondo: ${shownGroup.label}`} className="grid grid-cols-3 gap-2">
+              {shownGroup.items.map((b) => {
+            const selected = b === bg;
+            const locked = !hasPlus && !isFreeBackground(b) && !selected;
+            return (
+              <button
+                key={b}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                aria-disabled={locked}
+                aria-label={`${BACKGROUND_NAME[b]}${locked ? ", Kizuna Plus" : ""}`}
+                disabled={busy}
+                data-bg-option={b}
+                onClick={() => choose(b)}
+                className="flex flex-col items-center gap-1 disabled:opacity-60"
+              >
+                <span
+                  data-bg-preview={b}
+                  className={`bg-preview relative grid h-20 w-full place-items-center overflow-hidden rounded-md border-2 ${
+                    selected ? "border-ink" : "border-line"
+                  }`}
+                >
+                  {locked || selected || b === "foto" ? (
+                    <span className="relative z-10 grid size-7 place-items-center rounded-full bg-surface text-ink shadow-card">
+                      {locked ? (
+                        <LockSimple size={14} weight="light" aria-hidden />
+                      ) : selected ? (
+                        <Check size={16} weight="bold" aria-hidden />
+                      ) : (
+                        <ImageSquare size={16} weight="light" aria-hidden />
+                      )}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="text-small text-muted">{BACKGROUND_LABEL[b]}</span>
+              </button>
+            );
+          })}
+        </div>
+        {shownGroup.items === PRINT_BACKGROUNDS ? <p className="text-small text-muted">{PRINT_CREDIT}</p> : null}
+        {shownGroup.items.includes("foto") ? <p className="text-small text-muted">{BACKGROUND_PHOTO_HINT}</p> : null}
+        <Button onClick={() => setGallery(false)}>Listo</Button>
+      </Sheet>
 
       <div className="flex flex-col gap-1.5">
         <p className="section-label text-muted">Cuánto se ve el fondo</p>

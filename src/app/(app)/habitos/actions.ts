@@ -292,6 +292,7 @@ export async function archiveHabit(id: string): Promise<Result> {
     .eq("id", id)
     .eq("user_id", uid)
     .select("id");
+  if (error || !data || data.length === 0) console.error("archiveHabit failed", error?.code, error?.message ?? "no row updated");
   if (error) return { ok: false, error: messageFor(error.message) };
   if (!data || data.length === 0) return { ok: false, error: NOT_FOUND };
   refresh();
@@ -328,7 +329,10 @@ export async function deleteHabit(id: string, from: "habit" | "archived" = "habi
   if (!isUuid(id)) return { ok: false, error: DELETE_HABIT_NOT_FOUND };
   const habitId = id.toLowerCase();
   const { data, error } = await auth.supabase.rpc("delete_habit", { p_id: habitId });
-  if (error) return { ok: false, error: deleteHabitMessage(error.message) };
+  if (error) {
+    console.error("deleteHabit failed", error.code, error.message);
+    return { ok: false, error: deleteHabitMessage(error.message) };
+  }
 
   const paths = proofPaths(data);
   if (paths.length > 0) {

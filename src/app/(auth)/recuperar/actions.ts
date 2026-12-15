@@ -35,6 +35,19 @@ export async function requestPasswordReset(
   return { ok: true, message: RESET_SENT };
 }
 
+const RECOVERY_LINK_EXPIRED = "El enlace venció o ya se usó. Pide otro.";
+
+/** The tap on "Continuar" (recuperar/confirmar): spends the one-time recovery link and opens a session. */
+export async function confirmRecovery(tokenHash: string): Promise<{ ok: false; error: string }> {
+  if (typeof tokenHash !== "string" || !/^[A-Za-z0-9_-]{16,200}$/.test(tokenHash)) {
+    return { ok: false, error: RECOVERY_LINK_EXPIRED };
+  }
+  const supabase = await createServerClient();
+  const { error } = await supabase.auth.verifyOtp({ type: "recovery", token_hash: tokenHash });
+  if (error) return { ok: false, error: RECOVERY_LINK_EXPIRED };
+  redirect("/recuperar/nueva");
+}
+
 export async function setNewPassword(input: {
   password: string;
   confirm: string;

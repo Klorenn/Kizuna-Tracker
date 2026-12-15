@@ -58,6 +58,16 @@ describe("LoginForm", () => {
     await fireEvent.press(screen.getByLabelText("Ocultar contraseña"));
     expect(screen.getByLabelText("Contraseña").props.secureTextEntry).toBe(true);
   });
+  it("Olvidé mi contraseña calls onForgotPassword, and is absent without it", async () => {
+    const onForgotPassword = jest.fn();
+    const view = await render(<LoginForm onSubmit={jest.fn()} onForgotPassword={onForgotPassword} />);
+    await fireEvent.press(screen.getByText("Olvidé mi contraseña"));
+    expect(onForgotPassword).toHaveBeenCalledTimes(1);
+    await view.unmount();
+    await render(<LoginForm onSubmit={jest.fn()} />);
+    expect(screen.queryByText("Olvidé mi contraseña")).toBeNull();
+  });
+
   it("has no Crear cuenta without a handler, and shows the notice it is given", async () => {
     const plain = await render(<LoginForm onSubmit={jest.fn()} />);
     expect(screen.queryByText("Crea una")).toBeNull();

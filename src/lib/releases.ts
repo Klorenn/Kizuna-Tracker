@@ -38,6 +38,26 @@ export const CHANGE_TYPE_LABEL: Readonly<Record<ChangeType, string>> = {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.0.7',
+    date: '2026-12-15',
+    kind: 'mini',
+    title: 'Recuperar la contraseña funciona desde cualquier navegador',
+    changes: [
+      { type: 'fixed', text: 'El enlace para recuperar la contraseña ahora funciona aunque el correo se abra en otro navegador o fuera de la app.' },
+      { type: 'improved', text: 'Si el enlace venció, la pantalla lo dice y te deja pedir otro.' },
+      { type: 'new', text: 'La app avisa cuando te quedas sin conexión y también cuando la recuperas.' },
+      { type: 'improved', text: 'Los fondos se eligen en una galería propia, por categorías, en vez de una lista larga en Ajustes.' },
+      { type: 'improved', text: 'Al registrarte con un correo que ya tiene cuenta, la app lo dice claro: una cuenta por correo.' },
+    ],
+    internal: [
+      'Requiere cambiar la plantilla "Reset password" en Supabase: {{ .SiteURL }}/auth/recover?token_hash={{ .TokenHash }}&type=recovery. Sin eso, el correo sigue usando el enlace antiguo.',
+      'El enlace abre /recuperar/confirmar y solo se gasta al tocar Continuar (los escáneres de correo no lo consumen).',
+      'archiveHabit y deleteHabit registran el error real en los logs del servidor.',
+      'App nativa: el login tiene "Olvidé mi contraseña" (abre /recuperar en el navegador). Llega con la próxima versión de la app (APK), no con el deploy web.',
+      'El registro ya no oculta si un correo está registrado (decisión del dueño): mensaje explícito.',
+    ],
+  },
+  {
     version: '0.0.6',
     date: '2026-12-15',
     kind: 'version',

@@ -1,7 +1,7 @@
 "use client";
 
-import { WifiSlash } from "@phosphor-icons/react";
-import { useSyncExternalStore } from "react";
+import { WifiHigh, WifiSlash } from "@phosphor-icons/react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 function subscribe(onChange: () => void) {
   window.addEventListener("online", onChange);
@@ -12,10 +12,15 @@ function subscribe(onChange: () => void) {
   };
 }
 
+/** How long "Conexión recuperada" stays after the connection returns. */
+export const BACK_ONLINE_MS = 4000;
+
 /**
- * Says so when the device loses its connection: plain check-ins are kept and sent later
- * (offline-queue); anything else (photos, logs, other screens) needs the connection back. In flow at the top (like the maintenance pill): it never covers content.
- * The server render and a browser that cannot tell both count as online.
+ * Says so when the device loses its connection, and again when it gets it back. Offline, plain
+ * check-ins are kept and sent later (offline-queue); anything else (photos, logs, other screens)
+ * needs the connection. In flow at the top (like the maintenance pill): it never covers content.
+ * The server render and a browser that cannot tell both count as online; nothing shows while the
+ * connection has simply been there all along.
  */
 export function OfflineBanner() {
   const online = useSyncExternalStore(
@@ -23,15 +28,32 @@ export function OfflineBanner() {
     () => navigator.onLine,
     () => true,
   );
-  if (online) return null;
+  const wasOffline = useRef(false);
+  const [back, setBack] = useState(false);
+  useEffect(() => {
+    if (!online) {
+      wasOffline.current = true;
+      setBack(false);
+      return;
+    }
+    if (!wasOffline.current) return;
+    wasOffline.current = false;
+    setBack(true);
+    const t = setTimeout(() => setBack(false), BACK_ONLINE_MS);
+    return () => clearTimeout(t);
+  }, [online]);
+
+  if (online && !back) return null;
   return (
     <div className="flex justify-center px-4 pt-[max(0.5rem,env(safe-area-inset-top))]">
       <span
         role="status"
-        className="inline-flex min-h-7 items-center gap-1.5 rounded-full bg-ink px-3 py-1 text-label font-semibold text-paper shadow-card"
+        className={`inline-flex min-h-7 items-center gap-1.5 rounded-full px-3 py-1 text-label font-semibold shadow-card ${
+          online ? "bg-accent text-on-accent" : "bg-ink text-paper"
+        }`}
       >
-        <WifiSlash size={14} weight="fill" className="shrink-0" aria-hidden />
-        Sin conexión. Tus hábitos simples se guardan al volver la señal.
+        {online ? <WifiHigh size={14} weight="fill" className="shrink-0" aria-hidden /> : <WifiSlash size={14} weight="fill" className="shrink-0" aria-hidden />}
+        {online ? "Conexión recuperada. Ya estás en línea." : "Sin conexión. Tus hábitos simples se guardan al volver la señal."}
       </span>
     </div>
   );

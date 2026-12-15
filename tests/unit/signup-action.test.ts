@@ -151,9 +151,9 @@ describe("signUp with a service key", () => {
     expect(createUser).not.toHaveBeenCalled();
   });
 
-  it("e-mail already registered gives the generic line", async () => {
+  it("one account per e-mail: an e-mail already registered says so and points to sign-in", async () => {
     createUser.mockResolvedValue({ data: { user: null }, error: { message: "email_exists", code: "email_exists" } });
-    expect(await run()).toEqual({ ok: false, error: GENERIC });
+    expect(await run()).toEqual({ ok: false, error: "Ya hay una cuenta con ese correo. Inicia sesión o recupera tu contraseña." });
     expect(signInWithPassword).not.toHaveBeenCalled();
   });
 

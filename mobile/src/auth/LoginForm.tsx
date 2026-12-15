@@ -14,11 +14,13 @@ type Props = {
   onSubmit: (identifier: string, password: string) => Promise<SubmitResult>;
   /** "Crear cuenta": opens the web registration (the app has no native sign-up) */
   onCreateAccount?: () => void;
+  /** "Olvidé mi contraseña": opens the web recovery page in the browser (the app has no native reset) */
+  onForgotPassword?: () => void;
   /** shown above the form (for example after a registration) */
   notice?: string;
 };
 
-export function LoginForm({ onSubmit, onCreateAccount, notice }: Props) {
+export function LoginForm({ onSubmit, onCreateAccount, onForgotPassword, notice }: Props) {
   const { colors, radius, space } = useTheme();
   const [show, setShow] = useState(false);
   const [identifier, setIdentifier] = useState("");
@@ -97,6 +99,11 @@ export function LoginForm({ onSubmit, onCreateAccount, notice }: Props) {
           <Text style={{ color: disabled ? colors.muted : colors.onAccent, fontFamily: FONT.medium, fontSize: 15 }}>Iniciar sesión</Text>
         )}
       </Pressable>
+      {onForgotPassword ? (
+        <Pressable accessibilityRole="link" onPress={onForgotPassword} hitSlop={8} style={[styles.link, { alignSelf: "center" }]}>
+          <Text style={{ color: colors.accent, fontFamily: FONT.medium, fontSize: 15 }}>Olvidé mi contraseña</Text>
+        </Pressable>
+      ) : null}
       {onCreateAccount ? (
         <View style={styles.signup}>
           <Text style={{ color: colors.muted, fontSize: 15, fontFamily: FONT.regular }}>¿No tienes cuenta?</Text>
