@@ -131,7 +131,15 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
         onLoadStart={() => {
           httpFailed.current = false;
         }}
-        onError={() => setLoadFailed(true)}
+        onError={() => {
+          // already had a good page: a later offline nav must not cover the whole app —
+          // step back to the last good document (Hoy / shell) instead of a fatal overlay
+          if (loaded.current) {
+            webRef?.current?.goBack();
+            return;
+          }
+          setLoadFailed(true);
+        }}
         onHttpError={(e) => {
           const { statusCode, url } = e.nativeEvent;
           // only the first (handoff / direct) page: a 4xx/5xx of a sub-resource or later in the session is the web's own
