@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   attachQuantityQueueTriggers,
   backoffDelay,
+  clearQuantityQueueStorage,
   createQuantityQueue,
   goalMet,
+  migrateQuantityQueueFromSession,
   newEntryId,
   offlineAfter,
   parseTypedAmount,
@@ -11,6 +13,7 @@ import {
   refusalText,
   goalIssue,
   doneAfterSync,
+  QUANTITY_QUEUE_KEY,
   resetSharedQuantityQueue,
   resolveTarget,
   sharedQuantityQueue,
@@ -46,7 +49,8 @@ afterEach(() => vi.unstubAllGlobals())
 beforeEach(() => {
   storage = new MemoryStorage()
   n = 0
-  vi.stubGlobal('sessionStorage', storage)
+  vi.stubGlobal('localStorage', storage)
+  vi.stubGlobal('sessionStorage', new MemoryStorage())
 })
 
 describe('createQuantityQueue', () => {
@@ -92,12 +96,42 @@ describe('createQuantityQueue', () => {
     expect(send).toHaveBeenCalledTimes(1)
   })
 
-  it('pending survives recreating the queue over the same sessionStorage', () => {
+  it('pending survives recreating the queue over the same localStorage', () => {
     const send = vi.fn<Send>(never)
     createQuantityQueue(send, ids).add('h1', 250)
     const again = createQuantityQueue(send, ids)
     expect(again.pending()).toEqual([{ entryId: 'q1', habitId: 'h1', amount: 250 }])
-    expect(storage.getItem('kizuna:quantity-queue')).toContain('q1')
+    expect(storage.getItem(QUANTITY_QUEUE_KEY)).toContain('q1')
+  })
+
+  it('migrates a legacy sessionStorage queue into localStorage once', () => {
+    const session = new MemoryStorage()
+    session.setItem(QUANTITY_QUEUE_KEY, JSON.stringify([{ entryId: 'legacy', habitId: 'h1', amount: 100 }]))
+    migrateQuantityQueueFromSession(storage, session)
+    expect(storage.getItem(QUANTITY_QUEUE_KEY)).toContain('legacy')
+    expect(session.getItem(QUANTITY_QUEUE_KEY)).toBeNull()
+    const q = createQuantityQueue(vi.fn<Send>(never), ids)
+    expect(q.pending()).toEqual([{ entryId: 'legacy', habitId: 'h1', amount: 100 }])
+  })
+
+  it('merge on migrate keeps local entryId over a session duplicate', () => {
+    const session = new MemoryStorage()
+    storage.setItem(QUANTITY_QUEUE_KEY, JSON.stringify([{ entryId: 'same', habitId: 'h1', amount: 50 }]))
+    session.setItem(QUANTITY_QUEUE_KEY, JSON.stringify([
+      { entryId: 'same', habitId: 'h1', amount: 999 },
+      { entryId: 'only-session', habitId: 'h2', amount: 10 },
+    ]))
+    migrateQuantityQueueFromSession(storage, session)
+    const list = JSON.parse(storage.getItem(QUANTITY_QUEUE_KEY)!) as { entryId: string; amount: number }[]
+    expect(list.find((s) => s.entryId === 'same')?.amount).toBe(50)
+    expect(list.map((s) => s.entryId).sort()).toEqual(['only-session', 'same'])
+    expect(session.getItem(QUANTITY_QUEUE_KEY)).toBeNull()
+  })
+
+  it('clearQuantityQueueStorage removes the durable key', () => {
+    storage.setItem(QUANTITY_QUEUE_KEY, JSON.stringify([{ entryId: 'q1', habitId: 'h1', amount: 1 }]))
+    clearQuantityQueueStorage(storage)
+    expect(storage.getItem(QUANTITY_QUEUE_KEY)).toBeNull()
   })
 
   it('ignores corrupt stored data', () => {

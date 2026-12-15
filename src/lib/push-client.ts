@@ -2,6 +2,7 @@
 
 import { offlineQueue } from "@/lib/offline-queue";
 import { SW_READY_TIMEOUT_MS, withTimeout } from "@/lib/push-status";
+import { clearQuantityQueueStorage, resetSharedQuantityQueue } from "@/lib/quantity-queue";
 
 export function isStandalone(): boolean {
   if (typeof window === "undefined") return false;
@@ -89,8 +90,10 @@ export async function cleanupOnSignOut(): Promise<void> {
       }
       reg?.active?.postMessage({ type: "CLEAR_CACHES" });
     }
-    // check-ins waiting for a connection belong to the account that is leaving
+    // check-ins / quantity taps waiting for a connection belong to the account that is leaving
     offlineQueue.clear();
+    clearQuantityQueueStorage();
+    resetSharedQuantityQueue();
     if ("caches" in window) {
       const namesRes = await withTimeout(caches.keys(), SIGNOUT_STEP_TIMEOUT_MS).catch(() => "timeout" as const);
       if (namesRes !== "timeout") {

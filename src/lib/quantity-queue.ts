@@ -9,8 +9,9 @@ import { isStaleTap } from "@/lib/stale-day";
  * Offline-tolerant queue for quantity taps: one tap = one sum, even if the network fails.
  *
  * - One queue per browser tab, shared by every control (`sharedQuantityQueue`). The persisted list
- *   (sessionStorage, one key) is the source of truth: it is re-read before every change, so two
- *   queues over the same storage never erase each other's taps.
+ *   (localStorage, one key) is the source of truth: it is re-read before every change, so two
+ *   queues over the same storage never erase each other's taps. Survives WebView kills.
+ * - Legacy sessionStorage under the same key is migrated once into localStorage, then removed.
  * - Each sum has its own entry id, kept across retries (the RPC is idempotent by id). An id is in
  *   flight at most once at a time; sending twice is harmless, losing a tap is not.
  * - Known limit: "a tap never counts for a later day" is enforced on the client only (each tap records
@@ -81,25 +82,96 @@ export type QuantityQueue = {
 };
 
 type Options = {
-  storage?: Pick<Storage, "getItem" | "setItem"> | null;
+  storage?: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null;
   /** The clock, for tests (default `Date.now`). */
   now?: () => number;
   /** Called after the server answers a send (accepted or refused), never for network failures. */
   onSettled?: (sum: PendingSum, result: SendResult) => void;
 };
 
+function isSum(x: unknown): x is PendingSum {
+  if (typeof x !== "object" || x === null) return false;
+  const s = x as Record<string, unknown>;
+  return typeof s.entryId === "string" && typeof s.habitId === "string" && typeof s.amount === "number" && s.amount > 0;
+}
+
+function parseStored(raw: string | null): PendingSum[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter(isSum).map((s) => ({
+          entryId: s.entryId,
+          habitId: s.habitId,
+          amount: s.amount,
+          ...(typeof s.day === "string" && typeof s.zone === "string" ? { day: s.day, zone: s.zone } : {}),
+        }))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Moves a legacy sessionStorage queue into localStorage once (same key), then clears session.
+ * If both have taps, keeps each entryId once (local wins on conflict).
+ */
+export function migrateQuantityQueueFromSession(
+  local: Pick<Storage, "getItem" | "setItem">,
+  session: Pick<Storage, "getItem" | "removeItem"> | null | undefined,
+): void {
+  if (!session) return;
+  let legacy: string | null;
+  try {
+    legacy = session.getItem(QUANTITY_QUEUE_KEY);
+  } catch {
+    return;
+  }
+  if (!legacy) return;
+  try {
+    const fromSession = parseStored(legacy);
+    if (fromSession.length > 0) {
+      const fromLocal = parseStored(local.getItem(QUANTITY_QUEUE_KEY));
+      const byId = new Map<string, PendingSum>();
+      for (const s of fromSession) byId.set(s.entryId, s);
+      for (const s of fromLocal) byId.set(s.entryId, s);
+      local.setItem(QUANTITY_QUEUE_KEY, JSON.stringify([...byId.values()]));
+    }
+  } catch {
+    // blocked or full: leave session for a later attempt
+    return;
+  }
+  try {
+    session.removeItem(QUANTITY_QUEUE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 function defaultStorage(): Options["storage"] {
   try {
-    return typeof sessionStorage === "undefined" ? null : sessionStorage;
+    if (typeof localStorage === "undefined") return null;
+    try {
+      const session = typeof sessionStorage === "undefined" ? null : sessionStorage;
+      migrateQuantityQueueFromSession(localStorage, session);
+    } catch {
+      // migration best-effort
+    }
+    return localStorage;
   } catch {
     return null;
   }
 }
 
-function isSum(x: unknown): x is PendingSum {
-  if (typeof x !== "object" || x === null) return false;
-  const s = x as Record<string, unknown>;
-  return typeof s.entryId === "string" && typeof s.habitId === "string" && typeof s.amount === "number" && s.amount > 0;
+/** Clears the durable quantity outbox (e.g. on sign-out). */
+export function clearQuantityQueueStorage(
+  storage: Pick<Storage, "removeItem"> | null | undefined = typeof localStorage === "undefined" ? null : localStorage,
+): void {
+  try {
+    storage?.removeItem(QUANTITY_QUEUE_KEY);
+  } catch {
+    // ignore
+  }
 }
 
 /** The line to show for refusals nobody has seen: "Una suma de ayer…" in singular or plural, else the last one. */
@@ -130,15 +202,7 @@ export function createQuantityQueue(send: Send, idFactory: () => string, options
   function read(): PendingSum[] {
     if (!storage || storageBroken) return mem;
     try {
-      const parsed: unknown = JSON.parse(storage.getItem(QUANTITY_QUEUE_KEY) ?? "[]");
-      return Array.isArray(parsed)
-        ? parsed.filter(isSum).map((s) => ({
-            entryId: s.entryId,
-            habitId: s.habitId,
-            amount: s.amount,
-            ...(typeof s.day === "string" && typeof s.zone === "string" ? { day: s.day, zone: s.zone } : {}),
-          }))
-        : [];
+      return parseStored(storage.getItem(QUANTITY_QUEUE_KEY));
     } catch {
       return [];
     }
