@@ -1,4 +1,15 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
+// plain JSON: the config loader cannot import TypeScript from src (src/lib/app-icons.ts reads the same file)
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const APP_ICONS = require("./app-icons.json") as { key: string; name: string | null; label: string }[];
+
+/** One plugin entry per alternate icon; the default one is the app's own. */
+const appIconPluginEntries = () =>
+  APP_ICONS.filter((i) => i.name !== null).map((i) => ({
+    name: i.name as string,
+    ios: `./assets/app-icons/${i.key}-ios.png`,
+    android: { foregroundImage: `./assets/app-icons/${i.key}-foreground.png`, backgroundImage: `./assets/app-icons/${i.key}-background.png` },
+  }));
 
 /**
  * Kizuna native app. The identity (package, versionCode >= 4, release keystore) is the TWA's, so the APK installs as an
@@ -19,7 +30,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: IS_DEV ? "Kizuna Dev" : "Kizuna",
   slug: "kizuna",
-  version: "1.1.4",
+  version: "1.1.5",
   scheme: SCHEME,
   orientation: "portrait",
   icon: "./assets/icon.png",
@@ -29,7 +40,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   updates: { url: process.env.EAS_UPDATES_URL ?? `https://u.expo.dev/${EAS_PROJECT_ID}` },
   android: {
     package: IS_DEV ? "com.kizunatracker.app.dev" : "com.kizunatracker.app",
-    versionCode: 10,
+    versionCode: 11,
     permissions: ["android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"],
     adaptiveIcon: {
       backgroundColor: "#FAFAFA",
@@ -52,6 +63,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ["expo-image-picker", { cameraPermission: "Kizuna usa la cámara para tus fotos de prueba.", photosPermission: false, microphonePermission: false }],
     "expo-iap",
     "expo-sharing",
+    // Kizuna Plus: seven alternate home-screen icons next to the default one (src/lib/app-icons.ts)
+    ["expo-alternate-app-icons", appIconPluginEntries()],
   ],
   extra: { eas: { projectId: process.env.EAS_PROJECT_ID ?? EAS_PROJECT_ID } },
 });

@@ -55,14 +55,17 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
       </aside>
 
       <header className="sticky top-0 z-20 border-b border-line bg-paper px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] lg:hidden">
-        <div className="mb-2 flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <Brand badge />
           <BackToApp short />
         </div>
-        <AdminNavActive variant="tabs" />
       </header>
 
-      <div className="min-w-0">{children}</div>
+      <div className="min-w-0 pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">{children}</div>
+      {/* phones: the sections live in a bottom bar, like the app's own tabs */}
+      <div className="lg:hidden">
+        <AdminNavActive variant="tabs" />
+      </div>
     </div>
   );
 }

@@ -30,6 +30,13 @@ export const BACKGROUNDS = [
   'circulo',
   'arco',
   'diagonal',
+  'luna',
+  'esquina',
+  'franja',
+  'niveles',
+  'cintas',
+  'burbujas',
+  'eclipse',
   'ola',
   'fuji-rojo',
   'kajikazawa',
@@ -39,6 +46,13 @@ export const BACKGROUNDS = [
   'asakusa',
   'momiji',
   'ciruelos',
+  'aguacero',
+  'nihonbashi',
+  'suruga',
+  'kanda',
+  'kioto',
+  'shohei',
+  'yoshiwara',
   'foto',
 ] as const
 export type Background = (typeof BACKGROUNDS)[number]
@@ -80,6 +94,20 @@ export const BACKGROUND_LABEL: Readonly<Record<Background, string>> = {
   'asakusa': 'Asakusa',
   'momiji': 'Momiji',
   'ciruelos': 'Ciruelos',
+  'luna': 'Luna',
+  'esquina': 'Esquina',
+  'franja': 'Franja',
+  'niveles': 'Niveles',
+  'cintas': 'Cintas',
+  'burbujas': 'Burbujas',
+  'eclipse': 'Eclipse',
+  'aguacero': 'Aguacero',
+  'nihonbashi': 'Nihonbashi',
+  'suruga': 'Suruga',
+  'kanda': 'Kanda',
+  'kioto': 'Kioto',
+  'shohei': 'Shōhei',
+  'yoshiwara': 'Amanecer',
   foto: 'Tu foto',
 }
 
@@ -122,6 +150,20 @@ export const BACKGROUND_NAME: Readonly<Record<Background, string>> = {
   'asakusa': 'El templo de Asakusa bajo la nieve, grabado de Hiroshige',
   'momiji': 'Arces en Mama, grabado de Hiroshige',
   'ciruelos': 'El jardín de ciruelos de Kamata, grabado de Hiroshige',
+  'luna': 'Luna, un aro fino',
+  'esquina': 'Esquina, un cuarto de círculo abajo',
+  'franja': 'Franja, una banda vertical',
+  'niveles': 'Niveles, tres bandas al pie de la página',
+  'cintas': 'Cintas, bandas diagonales de color',
+  'burbujas': 'Burbujas, círculos de varios colores',
+  'eclipse': 'Eclipse, dos discos que se cruzan',
+  'aguacero': 'Aguacero sobre el puente de Nihonbashi, grabado de Hiroshige',
+  'nihonbashi': 'Mañana en el puente de Nihonbashi, grabado de Hiroshige',
+  'suruga': 'La calle Suruga, con el Fuji al fondo, grabado de Hiroshige',
+  'kanda': 'El barrio de los tintoreros de Kanda, grabado de Hiroshige',
+  'kioto': 'El gran puente de Sanjō, en Kioto, grabado de Hiroshige',
+  'shohei': 'El puente Shōhei y el río Kanda, grabado de Hiroshige',
+  'yoshiwara': 'La entrada de Yoshiwara al amanecer, grabado de Hiroshige',
   foto: 'Tu foto',
 }
 
@@ -211,15 +253,18 @@ export function isPhotoDataUrl(v: unknown): v is string {
  * All are public domain, from The Metropolitan Museum of Art's Open Access collection.
  */
 export const PRINT_BACKGROUNDS: readonly Background[] = ['ola', 'fuji-rojo', 'kajikazawa', 'cascada', 'lluvia', 'hanabi', 'asakusa', 'momiji', 'ciruelos']
+/** City views of old Japan (Edo and Kioto), prints too. */
+export const CITY_BACKGROUNDS: readonly Background[] = ['aguacero', 'nihonbashi', 'suruga', 'kanda', 'kioto', 'shohei', 'yoshiwara']
 export const PRINT_CREDIT = 'Grabados de Hokusai y Hiroshige, de dominio público. Imágenes: The Metropolitan Museum of Art, Open Access.'
 
-export const BACKGROUND_GROUPS: readonly { label: string; items: readonly Background[] }[] = [
+export const BACKGROUND_GROUPS: readonly { label: string; items: readonly Background[]; credit?: string }[] = [
   { label: 'Básicos', items: ['liso', 'bruma', 'puntos', 'lineas'] },
-  { label: 'Minimalistas', items: ['horizonte', 'circulo', 'arco', 'diagonal'] },
+  { label: 'Minimalistas', items: ['horizonte', 'circulo', 'arco', 'diagonal', 'luna', 'esquina', 'franja', 'niveles'] },
   { label: 'Con color', items: ['aurora', 'atardecer', 'cuadros'] },
-  { label: 'Abstractos', items: ['prisma', 'ondas', 'facetas'] },
+  { label: 'Abstractos', items: ['prisma', 'ondas', 'facetas', 'cintas', 'burbujas', 'eclipse'] },
   { label: 'Japoneses', items: ['olas', 'asanoha', 'shippo', 'sakura', 'asahi', 'fuji'] },
-  { label: 'Grabados japoneses', items: PRINT_BACKGROUNDS },
+  { label: 'Grabados japoneses', items: PRINT_BACKGROUNDS, credit: PRINT_CREDIT },
+  { label: 'Ciudades japonesas', items: CITY_BACKGROUNDS, credit: PRINT_CREDIT },
   { label: 'Tuyo', items: ['foto'] },
 ]
 

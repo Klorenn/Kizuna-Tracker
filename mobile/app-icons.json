@@ -1,0 +1,10 @@
+[
+  { "key": "indigo", "name": null, "label": "Índigo" },
+  { "key": "sumi", "name": "Sumi", "label": "Sumi" },
+  { "key": "washi", "name": "Washi", "label": "Washi" },
+  { "key": "shu", "name": "Shu", "label": "Shu" },
+  { "key": "matcha", "name": "Matcha", "label": "Matcha" },
+  { "key": "sakura", "name": "Sakura", "label": "Sakura" },
+  { "key": "yoru", "name": "Yoru", "label": "Yoru" },
+  { "key": "asahi", "name": "Asahi", "label": "Asahi" }
+]

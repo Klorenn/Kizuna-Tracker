@@ -25,8 +25,6 @@ import {
   DEFAULT_PHOTO_FRAME,
   FREE_BACKGROUND_LEVEL,
   backgroundVars,
-  PRINT_BACKGROUNDS,
-  PRINT_CREDIT,
   SURFACE_LABEL,
   SURFACE_LEVELS,
   surfaceAttr,
@@ -300,7 +298,7 @@ export function BackgroundRow({
             );
           })}
         </div>
-        {shownGroup.items === PRINT_BACKGROUNDS ? <p className="text-small text-muted">{PRINT_CREDIT}</p> : null}
+        {shownGroup.credit ? <p className="text-small text-muted">{shownGroup.credit}</p> : null}
         {shownGroup.items.includes("foto") ? <p className="text-small text-muted">{BACKGROUND_PHOTO_HINT}</p> : null}
         <Button onClick={() => setGallery(false)}>Listo</Button>
       </Sheet>

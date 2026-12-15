@@ -208,7 +208,50 @@ html {
 [data-bg-preview="diagonal"] {
   --bg-image: linear-gradient(118deg, transparent 0 58%, color-mix(in srgb, var(--color-accent) 22%, transparent) 58.1% 100%);
 }
+/* ---- more minimal and abstract ones (colour stops only, so tile and page look alike) ---- */
+[data-bg="luna"],
+[data-bg-preview="luna"] {
+  --bg-image: radial-gradient(circle at 70% 24%, transparent 0 15%, color-mix(in srgb, var(--color-accent) 46%, transparent) 15.2% 15.9%, transparent 16.1%);
+}
+[data-bg="esquina"],
+[data-bg-preview="esquina"] {
+  --bg-image: radial-gradient(circle at 0% 100%, color-mix(in srgb, var(--color-accent) 26%, transparent) 0 32%, transparent 32.2%);
+}
+[data-bg="franja"],
+[data-bg-preview="franja"] {
+  --bg-image: linear-gradient(90deg, transparent 0 78%, color-mix(in srgb, var(--color-accent) 22%, transparent) 78% 86%, transparent 86%);
+}
+[data-bg="niveles"],
+[data-bg-preview="niveles"] {
+  --bg-image: linear-gradient(180deg, transparent 0 70%, color-mix(in srgb, var(--color-accent) 12%, transparent) 70% 80%, color-mix(in srgb, var(--color-accent) 22%, transparent) 80% 90%, color-mix(in srgb, var(--color-accent) 34%, transparent) 90% 100%);
+}
+[data-bg="cintas"],
+[data-bg-preview="cintas"] {
+  --bg-image: linear-gradient(135deg, transparent 0 20%, color-mix(in srgb, oklch(from var(--color-accent) l c calc(h + 40)) 30%, transparent) 20% 34%, transparent 34% 46%, color-mix(in srgb, var(--color-accent) 26%, transparent) 46% 58%, transparent 58% 70%, color-mix(in srgb, oklch(from var(--color-accent) l c calc(h + -40)) 24%, transparent) 70% 86%, transparent 86%);
+}
+[data-bg="burbujas"],
+[data-bg-preview="burbujas"] {
+  --bg-image: radial-gradient(circle at 18% 16%, color-mix(in srgb, var(--color-accent) 40%, transparent) 0 11%, transparent 11.2%), radial-gradient(circle at 84% 34%, color-mix(in srgb, oklch(from var(--color-accent) l c calc(h + 60)) 30%, transparent) 0 17%, transparent 17.2%), radial-gradient(circle at 30% 66%, color-mix(in srgb, oklch(from var(--color-accent) l c calc(h + -60)) 28%, transparent) 0 14%, transparent 14.2%), radial-gradient(circle at 78% 90%, color-mix(in srgb, oklch(from var(--color-accent) l c calc(h + 120)) 36%, transparent) 0 9%, transparent 9.2%);
+}
+[data-bg="eclipse"],
+[data-bg-preview="eclipse"] {
+  --bg-image: radial-gradient(circle at 60% 28%, color-mix(in srgb, oklch(from var(--color-accent) l c calc(h + 50)) 38%, transparent) 0 20%, transparent 20.2%), radial-gradient(circle at 42% 36%, color-mix(in srgb, var(--color-accent) 34%, transparent) 0 20%, transparent 20.2%), radial-gradient(circle at 50% 32%, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 60%);
+}
 /* ---- woodblock prints (public domain, files in public/backgrounds), faded into the paper ---- */
+[data-bg="aguacero"],
+[data-bg-preview="aguacero"],
+[data-bg="nihonbashi"],
+[data-bg-preview="nihonbashi"],
+[data-bg="suruga"],
+[data-bg-preview="suruga"],
+[data-bg="kanda"],
+[data-bg-preview="kanda"],
+[data-bg="kioto"],
+[data-bg-preview="kioto"],
+[data-bg="shohei"],
+[data-bg-preview="shohei"],
+[data-bg="yoshiwara"],
+[data-bg-preview="yoshiwara"],
 [data-bg="ola"],
 [data-bg-preview="ola"],
 [data-bg="fuji-rojo"],
@@ -286,6 +329,48 @@ html {
 }
 [data-bg-preview="ciruelos"] {
   --bg-image: url("/backgrounds/thumb/ciruelos.webp");
+}
+[data-bg="aguacero"] {
+  --bg-image: url("/backgrounds/aguacero.webp");
+}
+[data-bg-preview="aguacero"] {
+  --bg-image: url("/backgrounds/thumb/aguacero.webp");
+}
+[data-bg="nihonbashi"] {
+  --bg-image: url("/backgrounds/nihonbashi.webp");
+}
+[data-bg-preview="nihonbashi"] {
+  --bg-image: url("/backgrounds/thumb/nihonbashi.webp");
+}
+[data-bg="suruga"] {
+  --bg-image: url("/backgrounds/suruga.webp");
+}
+[data-bg-preview="suruga"] {
+  --bg-image: url("/backgrounds/thumb/suruga.webp");
+}
+[data-bg="kanda"] {
+  --bg-image: url("/backgrounds/kanda.webp");
+}
+[data-bg-preview="kanda"] {
+  --bg-image: url("/backgrounds/thumb/kanda.webp");
+}
+[data-bg="kioto"] {
+  --bg-image: url("/backgrounds/kioto.webp");
+}
+[data-bg-preview="kioto"] {
+  --bg-image: url("/backgrounds/thumb/kioto.webp");
+}
+[data-bg="shohei"] {
+  --bg-image: url("/backgrounds/shohei.webp");
+}
+[data-bg-preview="shohei"] {
+  --bg-image: url("/backgrounds/thumb/shohei.webp");
+}
+[data-bg="yoshiwara"] {
+  --bg-image: url("/backgrounds/yoshiwara.webp");
+}
+[data-bg-preview="yoshiwara"] {
+  --bg-image: url("/backgrounds/thumb/yoshiwara.webp");
 }
 /* the own photo (set by BackgroundPhoto from this device's storage), faded into the paper */
 [data-bg="foto"],

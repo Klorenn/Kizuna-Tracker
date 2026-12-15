@@ -38,6 +38,20 @@ export const CHANGE_TYPE_LABEL: Readonly<Record<ChangeType, string>> = {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.0.8',
+    date: '2026-12-15',
+    kind: 'mini',
+    title: 'Ciudades japonesas y más fondos',
+    changes: [
+      { type: 'new', text: '14 fondos nuevos: una categoría de ciudades japonesas con siete grabados de Hiroshige, cuatro minimalistas y tres abstractos.' },
+      { type: 'new', text: 'Con Kizuna Plus puedes elegir entre 8 íconos para la app en tu pantalla de inicio. Llega con la próxima actualización de la app de Android.' },
+    ],
+    internal: [
+      'Panel de admin en el teléfono: las secciones pasan a una barra inferior, como las pestañas de la app.',
+      'App nativa 1.1.5 (versionCode 11), pendiente de compilar y publicar: 8 íconos de inicio para Plus (pantalla Kizuna Plus) con expo-alternate-app-icons. El lanzador pasa de MainActivity a alias, así que al actualizar algunos teléfonos pueden quitar el acceso directo de la pantalla de inicio una vez.',
+    ],
+  },
+  {
     version: '0.0.7',
     date: '2026-12-15',
     kind: 'mini',

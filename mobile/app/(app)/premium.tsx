@@ -5,6 +5,7 @@ import { useIAP, type Purchase } from "expo-iap";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { useSession } from "../../src/auth/session";
+import { AppIconPicker } from "../../src/components/AppIconPicker";
 import { obfuscatedPlayAccountId } from "../../src/lib/play-account-id";
 import { supabase } from "../../src/lib/supabase";
 import { env } from "../../src/lib/env";
@@ -17,6 +18,7 @@ const BENEFITS: { title: string; detail: string }[] = [
   { title: "Hasta 3 años de estadísticas", detail: "En el plan gratis ves 1 año; con Plus, tu progreso completo." },
   { title: "3 protectores de racha al mes", detail: "El plan gratis incluye 1: un día fallado no rompe tu racha." },
   { title: "Todos los colores de Kizuna", detail: "13 colores extra para personalizar tu espacio." },
+  { title: "8 íconos para la app", detail: "Elige cómo se ve Kizuna en tu pantalla de inicio." },
   { title: "Exporta tus registros en CSV", detail: "Lleva tus check-ins contigo, en un archivo tuyo." },
 ];
 
@@ -252,6 +254,7 @@ export default function PremiumScreen() {
           </Pressable>
         </View>
       ) : null}
+      {plusActive ? <AppIconPicker /> : null}
       {plusActive ? (
         <View style={[styles.exportBox, { borderColor: colors.line, borderRadius: radius.md, backgroundColor: colors.surface }]}>
           <Text style={{ color: colors.text, fontWeight: "600" }}>Tus registros</Text>

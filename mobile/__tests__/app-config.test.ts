@@ -7,8 +7,8 @@ describe("app.config", () => {
     expect(expo.android?.package).toBe("com.kizunatracker.app");
     // 1.1.0 / versionCode 4 is already published; Play releases must increase the version code.
     expect(expo.android?.versionCode).toBeGreaterThanOrEqual(5);
-    expect(expo.android?.versionCode).toBe(10);
-    expect(expo.version).toBe("1.1.4");
+    expect(expo.android?.versionCode).toBe(11);
+    expect(expo.version).toBe("1.1.5");
   });
   it("registers the kizuna:// scheme and a VIEW intent filter for it, with no https filter", () => {
     expect(expo.scheme).toBe("kizuna");
@@ -42,6 +42,17 @@ describe("app.config", () => {
     expect(entry![1].cameraPermission).toMatch(/cámara/);
     expect(entry![1].photosPermission).toBe(false);
     expect(entry![1].microphonePermission).toBe(false);
+  });
+  it("ships seven alternate home-screen icons, each with its files on disk", () => {
+    const entry = (expo.plugins as unknown[]).find((p) => Array.isArray(p) && p[0] === "expo-alternate-app-icons") as [string, { name: string; ios: string; android: { foregroundImage: string; backgroundImage: string } }[]] | undefined;
+    expect(entry?.[1].map((i) => i.name)).toEqual(["Sumi", "Washi", "Shu", "Matcha", "Sakura", "Yoru", "Asahi"]);
+    const fs = require("node:fs") as typeof import("node:fs");
+    const path = require("node:path") as typeof import("node:path");
+    for (const icon of entry![1]) {
+      for (const file of [icon.ios, icon.android.foregroundImage, icon.android.backgroundImage]) {
+        expect(fs.existsSync(path.resolve(__dirname, "..", file))).toBe(true);
+      }
+    }
   });
   it("reads secrets from the environment, never from the file", () => {
     const prev = process.env.GOOGLE_SERVICES_JSON;
