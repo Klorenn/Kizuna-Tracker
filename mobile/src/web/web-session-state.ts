@@ -34,6 +34,10 @@ export const clearWebLinked = () => {
     disk()?.remove(KEY);
   } catch {}
 };
+/** Drops only the in-memory flag (as after a process restart); the disk value stays for offline start. */
+export const clearWebLinkedMemory = () => {
+  linkedUser = null;
+};
 /** True when this user had a web session in the WebView the last time the app could reach the server. */
 export const wasWebLinked = (userId: string) => {
   try {

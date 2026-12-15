@@ -3,6 +3,7 @@ import { Geist_Mono, Inter } from "next/font/google";
 import { cookies } from "next/headers";
 import { BackgroundPhoto } from "@/components/BackgroundPhoto";
 import { ErrorReporter } from "@/components/ErrorReporter";
+import { RestoreBackground } from "@/components/RestoreBackground";
 import { PhotoZoomProvider } from "@/components/ui/PhotoZoom";
 import {
   BACKGROUND_COOKIE,
@@ -88,6 +89,7 @@ export default async function RootLayout({
       className={`${inter.variable} ${geistMono.variable}`}>
       <body className="antialiased">
         <ErrorReporter />
+        <RestoreBackground />
         {background === "foto" ? <BackgroundPhoto /> : null}
         <PhotoZoomProvider>{children}</PhotoZoomProvider>
       </body>

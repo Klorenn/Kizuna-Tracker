@@ -63,6 +63,11 @@ export const FREE_BACKGROUNDS: readonly Background[] = ['liso', 'bruma', 'puntos
 export const BACKGROUND_COOKIE = 'bg'
 /** localStorage key of the own photo (a JPEG data URL). */
 export const BACKGROUND_PHOTO_KEY = 'kizuna:bg-photo'
+/**
+ * Device mirror of the `bg` cookie. The native logout wipe clears every WebView cookie (including
+ * `bg`), but leaves localStorage; this key lets the next visit put the preset (or "foto") back.
+ */
+export const BACKGROUND_PREF_KEY = 'kizuna:bg'
 
 export const BACKGROUND_LABEL: Readonly<Record<Background, string>> = {
   liso: 'Liso',
@@ -113,6 +118,28 @@ export const BACKGROUND_LABEL: Readonly<Record<Background, string>> = {
 
 export function parseBackground(raw: string | undefined | null): Background {
   return (BACKGROUNDS as readonly string[]).includes(raw ?? '') ? (raw as Background) : 'liso'
+}
+
+/** Writes the chosen background to this device so a cookie wipe (native logout) can restore it. */
+export function rememberBackground(bg: Background): void {
+  try {
+    if (typeof window === 'undefined') return
+    window.localStorage.setItem(BACKGROUND_PREF_KEY, bg)
+  } catch {
+    // storage full or blocked: the cookie remains the source of truth until the next wipe
+  }
+}
+
+/** The mirrored background on this device, or null when nothing usable is stored. */
+export function readRememberedBackground(): Background | null {
+  try {
+    if (typeof window === 'undefined') return null
+    const raw = window.localStorage.getItem(BACKGROUND_PREF_KEY)
+    if (raw == null || raw === '') return null
+    return (BACKGROUNDS as readonly string[]).includes(raw) ? (raw as Background) : null
+  } catch {
+    return null
+  }
 }
 
 export function isFreeBackground(bg: Background): boolean {
@@ -257,6 +284,7 @@ export const PRINT_BACKGROUNDS: readonly Background[] = ['ola', 'fuji-rojo', 'ka
 export const CITY_BACKGROUNDS: readonly Background[] = ['aguacero', 'nihonbashi', 'suruga', 'kanda', 'kioto', 'shohei', 'yoshiwara']
 export const PRINT_CREDIT = 'Grabados de Hokusai y Hiroshige, de dominio público. Imágenes: The Metropolitan Museum of Art, Open Access.'
 
+/** Catalog sections only. Own photo is the separate "Subir" entry in the gallery sheet, not a tab. */
 export const BACKGROUND_GROUPS: readonly { label: string; items: readonly Background[]; credit?: string }[] = [
   { label: 'Básicos', items: ['liso', 'bruma', 'puntos', 'lineas'] },
   { label: 'Minimalistas', items: ['horizonte', 'circulo', 'arco', 'diagonal', 'luna', 'esquina', 'franja', 'niveles'] },
@@ -265,7 +293,6 @@ export const BACKGROUND_GROUPS: readonly { label: string; items: readonly Backgr
   { label: 'Japoneses', items: ['olas', 'asanoha', 'shippo', 'sakura', 'asahi', 'fuji'] },
   { label: 'Grabados japoneses', items: PRINT_BACKGROUNDS, credit: PRINT_CREDIT },
   { label: 'Ciudades japonesas', items: CITY_BACKGROUNDS, credit: PRINT_CREDIT },
-  { label: 'Tuyo', items: ['foto'] },
 ]
 
 /** What to tell people before they pick a photo. */

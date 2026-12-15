@@ -1,7 +1,7 @@
 import { act, render } from "@testing-library/react-native";
 import { BackHandler } from "react-native";
 import { WebScreen } from "./WebScreen";
-import { clearWebLinked } from "./web-session-state";
+import { clearWebLinked, clearWebLinkedMemory, markWebLinked } from "./web-session-state";
 
 jest.mock("react-native-mmkv", () => ({
   createMMKV: () => {
@@ -112,5 +112,18 @@ describe("WebScreen (the whole app in one WebView)", () => {
     mockHandoff = { ok: false, reason: "unauthorized" };
     await mount();
     expect(mockReplace).toHaveBeenCalledWith("/login");
+  });
+  it("offline with a prior web session on this phone opens Hoy (not Sin conexión)", async () => {
+    markWebLinked("u1");
+    clearWebLinkedMemory(); // cold start: memory empty, disk still has this user
+    mockHandoff = { ok: false, reason: "offline" };
+    await mount("/retos");
+    expect(mockView.state).toEqual({ kind: "ready", url: "https://kizuna.example/" });
+    expect(mockReplace).not.toHaveBeenCalledWith("/login");
+  });
+  it("offline without a prior web session on this phone shows Sin conexión", async () => {
+    mockHandoff = { ok: false, reason: "offline" };
+    await mount();
+    expect(mockView.state).toEqual({ kind: "offline" });
   });
 });

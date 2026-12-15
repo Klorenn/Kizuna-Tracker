@@ -31,6 +31,7 @@ import {
   surfaceVars,
   isFreeBackground,
   isPhotoDataUrl,
+  rememberBackground,
   type Background,
   type BackgroundLevel,
   type SurfaceLevel,
@@ -117,10 +118,9 @@ function Slider({
 }
 
 /**
- * Ajustes > Preferencias > Fondo. A tile per background, in sections, each painting itself with
- * `data-bg-preview` (same CSS as the page); then how strong it is painted and whether cards and
- * buttons let it show through. "Tu foto" (Plus) opens the gallery: the photo is shrunk and kept on
- * this device only.
+ * Ajustes > Preferencias > Fondo. Gallery sheet: Predeterminados (catalog tabs + `data-bg-preview`
+ * tiles), then Subir (own photo entry, Plus)—not a last-tab tile. Below the sheet: strength and
+ * surface. The photo is shrunk and kept on this device only.
  */
 export function BackgroundRow({
   initial,
@@ -147,6 +147,7 @@ export function BackgroundRow({
     shownBg.current = next;
     setBg(next);
     document.documentElement.dataset.bg = next;
+    rememberBackground(next);
     if (next === "foto") applyBackgroundPhoto(readBackgroundPhoto());
   }
   function applyStrength(next: BackgroundLevel) {
@@ -239,67 +240,92 @@ export function BackgroundRow({
       {picker.ui}
       {/* the whole catalogue lives in its own sheet: one category at a time, so settings stay short */}
       <Sheet open={gallery} title="Elige un fondo" onClose={() => setGallery(false)} tall>
-        <div role="tablist" aria-label="Categorías de fondo" className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none]">
-          {BACKGROUND_GROUPS.map((g) => {
-            const on = g.label === shownGroup.label;
-            return (
-              <button
-                key={g.label}
-                type="button"
-                role="tab"
-                aria-selected={on}
-                onClick={() => setGroup(g.label)}
-                className={`inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-small font-medium ${
-                  on ? "bg-accent text-on-accent" : "bg-field text-ink"
-                }`}
-              >
-                {g.label}
-              </button>
-            );
-          })}
-        </div>
-        <div role="radiogroup" aria-label={`Fondo: ${shownGroup.label}`} className="grid grid-cols-3 gap-2">
-              {shownGroup.items.map((b) => {
-            const selected = b === bg;
-            const locked = !hasPlus && !isFreeBackground(b) && !selected;
-            return (
-              <button
-                key={b}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                aria-disabled={locked}
-                aria-label={`${BACKGROUND_NAME[b]}${locked ? ", Kizuna Plus" : ""}`}
-                disabled={busy}
-                data-bg-option={b}
-                onClick={() => choose(b)}
-                className="flex flex-col items-center gap-1 disabled:opacity-60"
-              >
-                <span
-                  data-bg-preview={b}
-                  className={`bg-preview relative grid h-20 w-full place-items-center overflow-hidden rounded-md border-2 ${
-                    selected ? "border-ink" : "border-line"
+        <div className="flex flex-col gap-2">
+          <p className="section-label text-muted">Predeterminados</p>
+          <div role="tablist" aria-label="Categorías de fondo" className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none]">
+            {BACKGROUND_GROUPS.map((g) => {
+              const on = g.label === shownGroup.label;
+              return (
+                <button
+                  key={g.label}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => setGroup(g.label)}
+                  className={`inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-small font-medium ${
+                    on ? "bg-accent text-on-accent" : "bg-field text-ink"
                   }`}
                 >
-                  {locked || selected || b === "foto" ? (
-                    <span className="relative z-10 grid size-7 place-items-center rounded-full bg-surface text-ink shadow-card">
-                      {locked ? (
-                        <LockSimple size={14} weight="light" aria-hidden />
-                      ) : selected ? (
-                        <Check size={16} weight="bold" aria-hidden />
-                      ) : (
-                        <ImageSquare size={16} weight="light" aria-hidden />
-                      )}
-                    </span>
-                  ) : null}
-                </span>
-                <span className="text-small text-muted">{BACKGROUND_LABEL[b]}</span>
-              </button>
-            );
-          })}
+                  {g.label}
+                </button>
+              );
+            })}
+          </div>
+          <div role="radiogroup" aria-label={`Fondo: ${shownGroup.label}`} className="grid grid-cols-3 gap-2">
+            {shownGroup.items.map((b) => {
+              const selected = b === bg;
+              const locked = !hasPlus && !isFreeBackground(b) && !selected;
+              return (
+                <button
+                  key={b}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  aria-disabled={locked}
+                  aria-label={`${BACKGROUND_NAME[b]}${locked ? ", Kizuna Plus" : ""}`}
+                  disabled={busy}
+                  data-bg-option={b}
+                  onClick={() => choose(b)}
+                  className="flex flex-col items-center gap-1 disabled:opacity-60"
+                >
+                  <span
+                    data-bg-preview={b}
+                    className={`bg-preview relative grid h-20 w-full place-items-center overflow-hidden rounded-md border-2 ${
+                      selected ? "border-ink" : "border-line"
+                    }`}
+                  >
+                    {locked || selected ? (
+                      <span className="relative z-10 grid size-7 place-items-center rounded-full bg-surface text-ink shadow-card">
+                        {locked ? (
+                          <LockSimple size={14} weight="light" aria-hidden />
+                        ) : (
+                          <Check size={16} weight="bold" aria-hidden />
+                        )}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="text-small text-muted">{BACKGROUND_LABEL[b]}</span>
+                </button>
+              );
+            })}
+          </div>
+          {shownGroup.credit ? <p className="text-small text-muted">{shownGroup.credit}</p> : null}
         </div>
-        {shownGroup.credit ? <p className="text-small text-muted">{shownGroup.credit}</p> : null}
-        {shownGroup.items.includes("foto") ? <p className="text-small text-muted">{BACKGROUND_PHOTO_HINT}</p> : null}
+
+        <div className="flex flex-col gap-2">
+          <p className="section-label flex items-center gap-1.5 text-muted">
+            Subir
+            {hasPlus ? null : lock}
+          </p>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            aria-pressed={bg === "foto"}
+            aria-label={bg === "foto" ? "Cambiar tu foto de fondo" : `Subir tu foto${!hasPlus ? ", Kizuna Plus" : ""}`}
+            onClick={() => choose("foto")}
+          >
+            {bg === "foto" ? (
+              <Check size={20} weight="bold" aria-hidden />
+            ) : !hasPlus ? (
+              <LockSimple size={20} weight="light" aria-hidden />
+            ) : (
+              <ImageSquare size={20} weight="light" aria-hidden />
+            )}
+            {bg === "foto" ? "Cambiar tu foto" : "Subir tu foto"}
+          </Button>
+          <p className="text-small text-muted">{BACKGROUND_PHOTO_HINT}</p>
+        </div>
+
         <Button onClick={() => setGallery(false)}>Listo</Button>
       </Sheet>
 

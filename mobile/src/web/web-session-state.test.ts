@@ -1,4 +1,4 @@
-import { clearWebLinked, isWebLinked, markWebLinked, wasWebLinked } from "./web-session-state";
+import { clearWebLinked, clearWebLinkedMemory, isWebLinked, markWebLinked, wasWebLinked } from "./web-session-state";
 
 jest.mock("react-native-mmkv", () => ({
   createMMKV: () => {
@@ -28,5 +28,11 @@ describe("web session state", () => {
     markWebLinked("u1");
     clearWebLinked();
     expect(isWebLinked("u1")).toBe(false);
+  });
+  it("a process restart forgets memory but keeps the disk value for offline", () => {
+    markWebLinked("u1");
+    clearWebLinkedMemory();
+    expect(isWebLinked("u1")).toBe(false);
+    expect(wasWebLinked("u1")).toBe(true);
   });
 });

@@ -31,8 +31,8 @@ export function WebScreen({ path }: { path: string }) {
     request,
     // the WebView already holds this user's web session: no new handoff (each one mints a session on the server)
     direct: () => (isWebLinked(userId) ? `${env().apiUrl}${path}` : null),
-    // no network at start: open the page with the cookies the WebView kept; the web serves Hoy from its offline copy
-    offline: () => (wasWebLinked(userId) ? `${env().apiUrl}${path}` : null),
+    // no network at start: open Hoy (the only page the service worker keeps); cookies + offline copy
+    offline: () => (wasWebLinked(userId) ? `${env().apiUrl}/` : null),
     onLinked: () => markWebLinked(userId),
     onStale: clearWebLinked,
   });

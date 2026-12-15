@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const set = vi.fn()
 vi.mock('next/headers', () => ({ cookies: async () => ({ set }) }))
@@ -17,9 +17,12 @@ import { setBackground, setBackgroundStrength, setSurface } from '@/app/theme-ac
 import {
   BACKGROUNDS,
   BACKGROUND_GROUPS,
+  BACKGROUND_PREF_KEY,
   FREE_BACKGROUNDS,
   isPhotoDataUrl,
   parseBackground,
+  readRememberedBackground,
+  rememberBackground,
   backgroundVars,
   parseBackgroundLevel,
   parsePhotoFrame,
@@ -77,6 +80,36 @@ describe('preferencia de fondo', () => {
     expect(isPhotoDataUrl('https://example.com/a.jpg')).toBe(false)
     expect(isPhotoDataUrl('data:text/html;base64,AAAA')).toBe(false)
     expect(isPhotoDataUrl(null)).toBe(false)
+  })
+})
+
+describe('espejo del fondo en el dispositivo (sobrevive al wipe de cookies nativo)', () => {
+  const store = new Map<string, string>()
+  beforeEach(() => {
+    store.clear()
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => void store.set(k, v),
+        removeItem: (k: string) => void store.delete(k),
+        clear: () => store.clear(),
+      },
+    })
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('guarda y lee un preset; descarta basura', () => {
+    expect(readRememberedBackground()).toBeNull()
+    rememberBackground('olas')
+    expect(store.get(BACKGROUND_PREF_KEY)).toBe('olas')
+    expect(readRememberedBackground()).toBe('olas')
+    store.set(BACKGROUND_PREF_KEY, 'nope')
+    expect(readRememberedBackground()).toBeNull()
+  })
+
+  it('también recuerda foto (la JPEG sigue en otra clave; esto solo restaura data-bg)', () => {
+    rememberBackground('foto')
+    expect(readRememberedBackground()).toBe('foto')
   })
 })
 
@@ -148,9 +181,11 @@ describe('intensidad y superficies', () => {
     expect(parsePhotoFrame('{"x":"a","zoom":null}')).toEqual({ x: 50, y: 50, zoom: 1 })
   })
 
-  it('cada fondo está en un grupo del selector, una sola vez', () => {
+  it('cada fondo de catálogo está en un grupo del selector, una sola vez; la foto es Subir', () => {
+    const catalog = BACKGROUNDS.filter((b) => b !== 'foto')
     const grouped = BACKGROUND_GROUPS.flatMap((g) => g.items)
-    expect([...grouped].sort()).toEqual([...BACKGROUNDS].sort())
+    expect([...grouped].sort()).toEqual([...catalog].sort())
+    expect(grouped).not.toContain('foto')
   })
 
   it('cada fondo tiene su regla en el CSS (menos liso, que no pinta nada)', async () => {

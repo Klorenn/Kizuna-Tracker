@@ -64,7 +64,14 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
   const lastUrl = useRef<string | null>(null);
   const [instance, setInstance] = useState(0);
   const handoffUrl = state.kind === "ready" ? state.url : null;
-  const source = useMemo(() => (handoffUrl ? { uri: lastUrl.current ?? handoffUrl, headers: { "X-Kizuna-Native": "1" } } : undefined), [handoffUrl, instance]);
+  // handoff needs the native header; a direct / offline load must not send it — extra headers on Android
+  // can skip the service worker and fail hard with no network even when Hoy is cached
+  const isHandoff = Boolean(handoffUrl?.includes("/auth/native-handoff?"));
+  const source = useMemo(() => {
+    if (!handoffUrl) return undefined;
+    const uri = lastUrl.current ?? handoffUrl;
+    return isHandoff ? { uri, headers: { "X-Kizuna-Native": "1" } } : { uri };
+  }, [handoffUrl, instance, isHandoff]);
   const onRendererGone = () => {
     // before any page loaded the link is spent (one-time): ask the parent for a fresh one; later the session cookies carry the page
     if (!loaded.current || !lastUrl.current) onRetry();
@@ -80,7 +87,7 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
         source={source!}
         androidLayerType="hardware"
         cacheEnabled
-        cacheMode="LOAD_DEFAULT"
+        cacheMode={isHandoff ? "LOAD_DEFAULT" : "LOAD_CACHE_ELSE_NETWORK"}
         overScrollMode="never"
         nestedScrollEnabled
         textZoom={100}

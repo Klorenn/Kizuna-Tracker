@@ -5,10 +5,16 @@ import { useState } from "react";
 import { signOut } from "@/app/(auth)/login/actions";
 import { Button } from "@/components/ui/Button";
 import { ListRow } from "@/components/ui/ListRow";
+import { Sheet } from "@/components/ui/Sheet";
 import { clearPomodoroStorage } from "@/lib/pomodoro-store";
 import { cleanupOnSignOut } from "@/lib/push-client";
 
 const CLEANUP_BUDGET_MS = 2500;
+
+/** Confirmation copy before signing out (short: what stops on this device). */
+export const SIGN_OUT_CONFIRM_TITLE = "¿Cerrar sesión?";
+export const SIGN_OUT_CONFIRM_BODY =
+  "En este teléfono dejan de llegar las notificaciones de hábitos. Puedes entrar de nuevo cuando quieras.";
 
 /** A redirect thrown by the sign-out server action is Next's navigation, not a failure to retry. */
 function isRedirectError(e: unknown): boolean {
@@ -16,14 +22,20 @@ function isRedirectError(e: unknown): boolean {
 }
 
 /**
- * Removes this device's push subscription and runtime caches, then signs out. The cleanup is
- * best-effort and time-boxed (a hung service worker must never swallow the tap), and the sign-out
- * itself is retried once before the failure is shown — tapping this button always ends somewhere:
- * signed out, or a visible error with the button re-enabled.
+ * Asks once before signing out (a swipe or accidental tap must not drop the session). Removes this
+ * device's push subscription and runtime caches, then signs out. Cleanup is best-effort and
+ * time-boxed; sign-out is retried once before the failure is shown.
  */
 export function SignOutButton({ variant = "button", userId }: { variant?: "button" | "row"; userId: string }) {
+  const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function openConfirm() {
+    if (busy) return;
+    setError(null);
+    setConfirm(true);
+  }
 
   async function handleSignOut() {
     if (busy) return;
@@ -53,26 +65,45 @@ export function SignOutButton({ variant = "button", userId }: { variant?: "butto
   }
 
   return (
-    <form action={handleSignOut}>
+    <>
       {variant === "row" ? (
         <ListRow
-          type="submit"
+          type="button"
           disabled={busy}
+          onClick={openConfirm}
           icon={<SignOut size={20} weight="light" />}
           label={busy ? "Cerrando sesión…" : "Cerrar sesión"}
           hint="Este dispositivo deja de recibir avisos"
         />
       ) : (
-        <Button type="submit" variant="secondary" disabled={busy}>
+        <Button type="button" variant="secondary" disabled={busy} onClick={openConfirm}>
           <SignOut size={20} weight="light" aria-hidden />
           {busy ? "Cerrando sesión…" : "Cerrar sesión"}
         </Button>
       )}
-      {error ? (
-        <p role="alert" className="px-4 py-2 text-small text-alert">
-          {error}
+      <Sheet
+        open={confirm}
+        title={SIGN_OUT_CONFIRM_TITLE}
+        onClose={() => {
+          if (!busy) setConfirm(false);
+        }}
+        describedBy="cerrar-sesion-cuerpo"
+      >
+        <p id="cerrar-sesion-cuerpo" className="text-body text-muted">
+          {SIGN_OUT_CONFIRM_BODY}
         </p>
-      ) : null}
-    </form>
+        {error ? (
+          <p role="alert" className="text-small text-alert">
+            {error}
+          </p>
+        ) : null}
+        <Button onClick={handleSignOut} disabled={busy}>
+          {busy ? "Cerrando sesión…" : "Cerrar sesión"}
+        </Button>
+        <Button variant="secondary" onClick={() => setConfirm(false)} disabled={busy}>
+          Cancelar
+        </Button>
+      </Sheet>
+    </>
   );
 }

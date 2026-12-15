@@ -49,7 +49,8 @@ export const RELEASES: readonly Release[] = [
     internal: [
       'Panel de admin en el teléfono: las secciones pasan a una barra inferior, como las pestañas de la app.',
       'App nativa 1.1.5 (versionCode 11), pendiente de compilar y publicar: 8 íconos de inicio para Plus (pantalla Kizuna Plus) con expo-alternate-app-icons. El lanzador pasa de MainActivity a alias, así que al actualizar algunos teléfonos pueden quitar el acceso directo de la pantalla de inicio una vez.',
-      'App nativa 1.1.5: al abrir sin conexión carga Hoy con las cookies y la copia offline de la web (antes mostraba Sin conexión). Solo si ese usuario ya abrió la app con internet en ese teléfono.',
+      'App nativa 1.1.5: al abrir sin conexión carga Hoy con las cookies y la copia offline de la web (antes mostraba Sin conexión). Solo si ese usuario ya abrió la app con internet en ese teléfono. La carga offline no manda X-Kizuna-Native (ese header en Android podía saltarse el service worker) y usa cacheMode LOAD_CACHE_ELSE_NETWORK.',
+      'Fondo tras logout nativo: el wipe de cookies borra `bg`; el espejo kizuna:bg en localStorage (RestoreBackground) lo vuelve a poner al entrar. La foto propia sigue solo en el teléfono (kizuna:bg-photo), sin sync a cuenta.',
     ],
   },
   {
