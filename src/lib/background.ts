@@ -224,7 +224,7 @@ export const BACKGROUND_GROUPS: readonly { label: string; items: readonly Backgr
 ]
 
 /** What to tell people before they pick a photo. */
-export const BACKGROUND_PHOTO_HINT = 'Mejor una foto vertical de 1080 × 1920 px o más. Después puedes moverla y acercarla.'
+export const BACKGROUND_PHOTO_HINT = 'Mejor una foto vertical de 1080 × 1920 px o más. Al elegirla la encuadras con los dedos.'
 
 /** How the own photo is framed: where its focus sits (0 to 100 on each axis) and how far it is zoomed in. */
 export type PhotoFrame = { x: number; y: number; zoom: number }

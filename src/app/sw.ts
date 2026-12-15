@@ -1,6 +1,16 @@
 /// <reference lib="webworker" />
-import { CacheFirst, ExpirationPlugin, NetworkOnly, Serwist, type PrecacheEntry, type SerwistGlobalConfig } from 'serwist'
-import { BRAND_CACHE_LIMITS, BRAND_CACHE_NAME, isBrandAsset, isStaticAsset, STATIC_CACHE_NAME } from '../lib/sw-cache'
+import { CacheFirst, ExpirationPlugin, NetworkFirst, NetworkOnly, Serwist, type PrecacheEntry, type SerwistGlobalConfig } from 'serwist'
+import {
+  BRAND_CACHE_LIMITS,
+  BRAND_CACHE_NAME,
+  HOME_CACHE_NAME,
+  HOME_NETWORK_TIMEOUT_S,
+  isBrandAsset,
+  isCacheableHome,
+  isOfflineHome,
+  isStaticAsset,
+  STATIC_CACHE_NAME,
+} from '../lib/sw-cache'
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -26,7 +36,19 @@ new Serwist({
     },
     // the query is part of the cache key: /brand/x.gif?v=2 is a different entry from ?v=1
     { matcher: isStaticAsset, handler: new CacheFirst({ cacheName: STATIC_CACHE_NAME, matchOptions: { ignoreSearch: false } }) },
-    // pages, RSC, /api, Supabase: never cached
+    // Hoy: the network when there is one, else the copy kept from the last visit (see sw-cache.ts)
+    {
+      matcher: isOfflineHome,
+      handler: new NetworkFirst({
+        cacheName: HOME_CACHE_NAME,
+        networkTimeoutSeconds: HOME_NETWORK_TIMEOUT_S,
+        plugins: [
+          { cacheWillUpdate: async ({ response }) => (isCacheableHome(response) ? response : null) },
+          new ExpirationPlugin({ maxEntries: 1, purgeOnQuotaError: true }),
+        ],
+      }),
+    },
+    // every other page, RSC, /api, Supabase: never cached
     { matcher: () => true, handler: new NetworkOnly() },
   ],
 }).addEventListeners()

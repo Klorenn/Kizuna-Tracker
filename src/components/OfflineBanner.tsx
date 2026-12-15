@@ -13,8 +13,8 @@ function subscribe(onChange: () => void) {
 }
 
 /**
- * Says so when the device loses its connection, so a check-in that does not save or a screen that does
- * not open has an explanation. In flow at the top (like the maintenance pill): it never covers content.
+ * Says so when the device loses its connection: plain check-ins are kept and sent later
+ * (offline-queue); anything else (photos, logs, other screens) needs the connection back. In flow at the top (like the maintenance pill): it never covers content.
  * The server render and a browser that cannot tell both count as online.
  */
 export function OfflineBanner() {
@@ -31,7 +31,7 @@ export function OfflineBanner() {
         className="inline-flex min-h-7 items-center gap-1.5 rounded-full bg-ink px-3 py-1 text-label font-semibold text-paper shadow-card"
       >
         <WifiSlash size={14} weight="fill" className="shrink-0" aria-hidden />
-        Sin conexión. Puede que lo que marques no se guarde.
+        Sin conexión. Tus hábitos simples se guardan al volver la señal.
       </span>
     </div>
   );

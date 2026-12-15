@@ -7,7 +7,8 @@ let ua: string | null = null
 vi.mock('next/headers', () => ({ headers: async () => new Headers(ua ? { 'user-agent': ua } : {}) }))
 vi.mock('@serwist/turbopack/react', () => ({ SerwistProvider: (p: { children: never }) => p.children }))
 vi.mock('next/link', () => ({ default: (p: Record<string, unknown>) => createElement('a', { href: p.href as string }, p.children as never) }))
-vi.mock('next/navigation', () => ({ usePathname: () => '/' }))
+vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ refresh: () => {} }) }))
+vi.mock('@/app/(app)/habitos/actions', () => ({ checkInOn: async () => ({ ok: true }), undoCheckIn: async () => ({ ok: true }) }))
 vi.mock('@/lib/app-settings.server', async () => {
   const { FAIL_OPEN_SETTINGS } = await import('@/lib/app-settings')
   return { readPublicSettings: async () => ({ ...FAIL_OPEN_SETTINGS }) }

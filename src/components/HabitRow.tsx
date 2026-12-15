@@ -4,7 +4,7 @@ import { Camera, Check, Timer, Warning } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { memo, useEffect, useId, useOptimistic, useRef, useState, useTransition } from "react";
+import { memo, useEffect, useId, useOptimistic, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { checkIn, checkItem, uncheckItem, undoCheckIn } from "@/app/(app)/habitos/actions";
 import {
   IDLE_QUEUE,
@@ -25,6 +25,7 @@ import {
 } from "@/domain/optimistic-toggle";
 import { baseSubtitle, habitSubtitle, undoLosesCopy, type TodayItem, type TodayRow } from "@/domain/today";
 import { logEntryHref } from "@/lib/log-text";
+import { isOffline, localDay, offlineQueue, pendingDone } from "@/lib/offline-queue";
 import type { PickerBook } from "@/lib/reading-books";
 import { addLogOffered, habitRowPropsEqual } from "./habit-row-equal";
 import { GroupChip } from "./groups/GroupChip";
@@ -111,19 +112,26 @@ function HabitRowView({
   // a confirmed flip is held until the refreshed props show it: the optimistic value alone is dropped
   // when the transition ends, and a late or stale payload would flip the row back to its old state
   const [settled, setSettled] = useState<Settled>(null);
+  // a change made without a connection waits on this device (offline-queue): until it is sent, the row
+  // shows it. `deviceDay` is known after mount; a page kept from another day counts as not done.
+  const waiting = useSyncExternalStore(offlineQueue.subscribe, offlineQueue.get, offlineQueue.serverSnapshot);
+  const [deviceDay, setDeviceDay] = useState<string | null>(null);
+  useEffect(() => setDeviceDay(localDay()), []);
+  const staleDay = deviceDay !== null && deviceDay !== today && isOffline();
+  const rowDone = pendingDone(waiting, row.id, deviceDay ?? today) ?? (staleDay ? false : row.done);
   const [heldItems, setHeldItems] = useState<SettledItems>({});
-  const [doneNow, setDone] = useOptimistic(settledDone(row.done, settled));
+  const [doneNow, setDone] = useOptimistic(settledDone(rowDone, settled));
   // the steps flip at once too, and with them the "N de M" count and the habit's own box
   const [items, flipItem] = useOptimistic(settledItems(row.items, heldItems), applyItemChange);
   // taps made while an action is in flight only move the latest intent; one follow-up reaches it (see tapQueue)
   const queue = useRef<ToggleQueue>(IDLE_QUEUE);
   const itemQueues = useRef<Record<string, ToggleQueue>>({});
   // what the props say right now, for async continuations that outlive the render that started them
-  const live = useRef({ done: row.done, items: row.items });
-  live.current = { done: row.done, items: row.items };
+  const live = useRef({ done: rowDone, items: row.items });
+  live.current = { done: rowDone, items: row.items };
   useEffect(() => {
-    if (settledIsStale(row.done, settled)) setSettled(null);
-  }, [row.done, settled]);
+    if (settledIsStale(rowDone, settled)) setSettled(null);
+  }, [rowDone, settled]);
   useEffect(() => {
     const next = pruneSettledItems(row.items, heldItems);
     if (next !== heldItems) setHeldItems(next);
@@ -132,7 +140,10 @@ function HabitRowView({
   const holding = settled !== null || Object.keys(heldItems).length > 0;
   useEffect(() => {
     if (!holding) return;
-    const refresh = setTimeout(() => router.refresh(), 1500);
+    const refresh = setTimeout(() => {
+      // without a connection there is nothing newer to ask for
+      if (!isOffline()) router.refresh();
+    }, 1500);
     const release = setTimeout(() => {
       setSettled(null);
       setHeldItems({});
@@ -159,7 +170,7 @@ function HabitRowView({
   const quantity = plain && row.logType === "quantity" ? row.quantity : null;
 
   // what the row confirms right now: held flips count, so a quick second tap is not a repeat
-  const confirmed = settledDone(row.done, settled);
+  const confirmed = settledDone(rowDone, settled);
   // what the user last asked for: a tap while an action is in flight acts on this, not on the stale confirmed state
   const current = queue.current.intent ?? queue.current.target ?? confirmed;
 
@@ -183,11 +194,26 @@ function HabitRowView({
     else start(async () => setDone(step.shown!));
   }
 
+  // without a connection the change is kept on this device and sent later (OfflineSync)
+  async function sendOrKeep(action: ToggleAction): Promise<{ ok: true } | { ok: false; error: string }> {
+    const keep = () => {
+      offlineQueue.add({ habitId: row.id, day: localDay(), op: action === "undo" ? "undo" : "check" });
+      return { ok: true as const };
+    };
+    if (isOffline()) return keep();
+    try {
+      return await (action === "undo" ? undoCheckIn(row.id) : checkIn(row.id));
+    } catch (e) {
+      if (isOffline()) return keep();
+      throw e;
+    }
+  }
+
   // one action in flight; when it settles, the follow-up (if the intent moved meanwhile) runs in a new one
   function send(action: ToggleAction, to: boolean) {
     start(async () => {
       setDone(to);
-      const result = await settleToggle(() => (action === "undo" ? undoCheckIn(row.id) : checkIn(row.id)));
+      const result = await settleToggle(() => sendOrKeep(action));
       // a refusal or a dropped connection: the queue is dropped and the optimistic value reverts when the transition ends
       if (!result.ok) setError(result.error);
       const next = settleQueue(queue.current, result.ok);

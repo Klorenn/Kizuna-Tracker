@@ -1,9 +1,11 @@
 /**
- * The service worker caches ONLY immutable public assets. Everything else (pages, RSC payloads,
- * /api, Supabase and signed photo URLs) goes straight to the network, so nothing authenticated
- * is ever stored on the device or shared between users of the same browser.
+ * The service worker caches immutable public assets, and ONE authenticated page: Hoy ("/"), so the
+ * app opens without a connection and plain check-ins can be made (offline-queue). Hoy is served
+ * from the network whenever there is one; its copy is only the fallback, holds one entry, and is
+ * dropped on sign-out (CLEAR_CACHES). Everything else (other pages, RSC payloads, /api, Supabase and
+ * signed photo URLs) goes straight to the network and is never stored on the device.
  */
-export type CacheMatch = { url: URL; sameOrigin: boolean; request: Pick<Request, 'destination'> }
+export type CacheMatch = { url: URL; sameOrigin: boolean; request: Pick<Request, 'destination'> & Partial<Pick<Request, 'mode'>> }
 
 export function isStaticAsset({ url, sameOrigin, request }: CacheMatch): boolean {
   if (!sameOrigin) return false
@@ -33,3 +35,16 @@ export const PRECACHE_GLOBS = [
   'public/icons/**/*',
   'public/avatars/**/*',
 ]
+
+/** Hoy opened as a page (not an RSC or data request): the one authenticated response kept for offline. */
+export function isOfflineHome({ url, sameOrigin, request }: CacheMatch): boolean {
+  return sameOrigin && request.mode === 'navigate' && url.pathname === '/' && url.search === ''
+}
+/** Not "precache" in the name: sign-out deletes every cache that is not the precache. */
+export const HOME_CACHE_NAME = 'kizuna-home'
+/** How long to wait for the network before showing the kept copy (a weak signal must not hang the app). */
+export const HOME_NETWORK_TIMEOUT_S = 4
+/** Only a real Hoy is kept: never a redirect to /login, an error page or a non-HTML answer. */
+export function isCacheableHome(response: Pick<Response, 'status' | 'redirected' | 'headers'>): boolean {
+  return response.status === 200 && !response.redirected && (response.headers.get('content-type') ?? '').includes('text/html')
+}

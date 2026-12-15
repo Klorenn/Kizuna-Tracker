@@ -1,22 +1,21 @@
 "use client";
 
 import { Check, ImageSquare, LockSimple, Warning } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { setBackground, setBackgroundStrength, setSurface } from "@/app/theme-actions";
 import {
   applyBackgroundPhoto,
   applyPhotoFrame,
   readBackgroundPhoto,
-  readPhotoFrame,
   savePhotoFrame,
 } from "@/components/BackgroundPhoto";
+import { usePhotoPicker } from "@/components/PhotoPicker";
 import { useNativeShell } from "@/components/NativeShell";
 import {
   BACKGROUNDS,
   BACKGROUND_GROUPS,
   BACKGROUND_LABEL,
   BACKGROUND_NAME,
-  BACKGROUND_PHOTO_COMPRESSION,
   BACKGROUND_PHOTO_HINT,
   BACKGROUND_PHOTO_KEY,
   BACKGROUND_LEVELS,
@@ -24,7 +23,6 @@ import {
   DEFAULT_PHOTO_FRAME,
   FREE_BACKGROUND_LEVEL,
   backgroundVars,
-  MAX_PHOTO_ZOOM,
   PRINT_CREDIT,
   SURFACE_LABEL,
   SURFACE_LEVELS,
@@ -34,7 +32,6 @@ import {
   isPhotoDataUrl,
   type Background,
   type BackgroundLevel,
-  type PhotoFrame,
   type SurfaceLevel,
 } from "@/lib/background";
 
@@ -139,15 +136,11 @@ export function BackgroundRow({
   const [bg, setBg] = useState<Background>(initial);
   const [strength, setStrength] = useState<BackgroundLevel>(initialStrength);
   const [surface, setSurfaceState] = useState<SurfaceLevel>(initialSurface);
-  const [frame, setFrame] = useState<PhotoFrame>(DEFAULT_PHOTO_FRAME);
-  // the frame lives on this device: read it once the page is in the browser
-  useEffect(() => setFrame(readPhotoFrame()), []);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const shownBg = useRef<Background>(initial);
   const shownStrength = useRef<BackgroundLevel>(initialStrength);
   const shownSurface = useRef<SurfaceLevel>(initialSurface);
-  const fileRef = useRef<HTMLInputElement>(null);
 
   function applyBg(next: Background) {
     shownBg.current = next;
@@ -167,17 +160,19 @@ export function BackgroundRow({
     root.dataset.surface = surfaceAttr(next);
     for (const [name, value] of Object.entries(surfaceVars(next))) root.style.setProperty(name, value);
   }
-  function changeFrame(patch: Partial<PhotoFrame>) {
-    const next = { ...frame, ...patch };
-    setFrame(next);
-    applyPhotoFrame(next);
-    savePhotoFrame(next);
-  }
+
+  // the photo is framed to this screen's own shape, so what you frame is what you get
+  const picker = usePhotoPicker({
+    title: "Tu foto de fondo",
+    aspect: () => window.innerWidth / window.innerHeight,
+    outWidth: 1080,
+    onPhoto: (photo) => void savePhoto(photo),
+  });
 
   function choose(next: Background) {
     if (!hasPlus && !isFreeBackground(next)) return setError(PLUS_ONLY);
     // the photo tile always opens the gallery: tapping it again changes the photo
-    if (next === "foto") return fileRef.current?.click();
+    if (next === "foto") return picker.open();
     if (next === bg) return;
     setError(null);
     void commit(next, shownBg, applyBg, setBackground).then(setError);
@@ -195,18 +190,16 @@ export function BackgroundRow({
     void commit(next, shownSurface, applySurface, setSurface).then(setError);
   }
 
-  async function savePhoto(file: File) {
+  // the framed JPEG from the picker: already the shape of this screen, so it sits centred and unzoomed
+  async function savePhoto(photo: Blob) {
     setBusy(true);
     setError(null);
     try {
-      const { default: imageCompression } = await import("browser-image-compression");
-      const small = await imageCompression(file, { ...BACKGROUND_PHOTO_COMPRESSION });
-      const dataUrl = await readAsDataUrl(small);
+      const dataUrl = await readAsDataUrl(photo);
       if (!isPhotoDataUrl(dataUrl)) throw new Error("not an image");
       window.localStorage.setItem(BACKGROUND_PHOTO_KEY, dataUrl);
-      // a new photo starts centred and unzoomed
-      setFrame(DEFAULT_PHOTO_FRAME);
       savePhotoFrame(DEFAULT_PHOTO_FRAME);
+      applyPhotoFrame(DEFAULT_PHOTO_FRAME);
       setError(await commit<Background>("foto", shownBg, applyBg, setBackground));
     } catch {
       setError(PHOTO_FAILED);
@@ -271,34 +264,11 @@ export function BackgroundRow({
           </div>
         ))}
       </div>
-      <input
-        ref={fileRef}
-        type="file"
-        accept="image/*"
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
-          if (file) void savePhoto(file);
-        }}
-      />
+      {picker.ui}
       <p className="text-small text-muted">{PRINT_CREDIT}</p>
       <p className="text-small text-muted">{BACKGROUND_PHOTO_HINT}</p>
       {bg === "foto" ? (
-        <div className="flex flex-col gap-2 rounded-md bg-field p-3">
-          <p className="section-label text-muted">Ajustar tu foto</p>
-          <Slider label="Zoom" value={frame.zoom} min={1} max={MAX_PHOTO_ZOOM} step={0.05} shown={`${frame.zoom.toFixed(1).replace(".", ",")}x`} onChange={(zoom) => changeFrame({ zoom })} />
-          <Slider label="Horizontal" value={frame.x} min={0} max={100} step={1} shown={`${Math.round(frame.x)}%`} onChange={(x) => changeFrame({ x })} />
-          <Slider label="Vertical" value={frame.y} min={0} max={100} step={1} shown={`${Math.round(frame.y)}%`} onChange={(y) => changeFrame({ y })} />
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-small text-muted">Se guarda solo en este teléfono. Toca Tu foto para cambiarla.</p>
-            <button type="button" onClick={() => changeFrame(DEFAULT_PHOTO_FRAME)} className="section-label min-h-11 shrink-0 px-2 text-accent">
-              Centrar
-            </button>
-          </div>
-        </div>
+        <p className="text-small text-muted">Tu foto se guarda solo en este teléfono. Toca Tu foto para cambiarla o volver a encuadrarla.</p>
       ) : null}
 
       <div className="flex flex-col gap-1.5">

@@ -25,7 +25,7 @@ export function StatTile({
   const body = (
     <>
       <div className="flex items-start justify-between gap-2">
-        <p className="font-mono text-[32px] font-semibold leading-none tracking-[-0.02em] text-ink">
+        <p className="text-[32px] font-semibold tabular-nums leading-none tracking-[-0.02em] text-ink">
           {value.toLocaleString("es")}
         </p>
         <span

@@ -38,6 +38,24 @@ export const CHANGE_TYPE_LABEL: Readonly<Record<ChangeType, string>> = {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.0.6',
+    date: '2026-12-15',
+    kind: 'version',
+    title: 'Marca tus hábitos sin conexión y encuadra tus fotos con los dedos',
+    changes: [
+      { type: 'new', text: 'Sin conexión: la pantalla de Hoy abre igual y puedes marcar tus hábitos simples; se guardan solos al volver la señal.' },
+      { type: 'new', text: 'Al poner una foto de perfil o de fondo eliges Cámara o Galería desde la app y la encuadras con los dedos: arrastra para moverla y pellizca para acercar.' },
+      { type: 'improved', text: 'El color que eliges se nota mucho más en toda la app.' },
+    ],
+    internal: [
+      'Sin conexión: el service worker guarda solo la página de Hoy (cache kizuna-home, una entrada, se borra al cerrar sesión). Las marcas esperan en localStorage (kizuna:offline-checkins) y OfflineSync las envía.',
+      'Sin conexión no cubre hábitos con foto, pasos, cantidad ni registros, ni otras pantallas.',
+      'El encuadre de fondo sustituye a los deslizadores de zoom y posición.',
+      'Panel de admin: cabecera móvil más simple, pestañas compactas y un velo sobre el fondo para que se lea.',
+      'En la app Android, Elegir de la galería sigue abriendo el selector del sistema: cambiarlo requiere una versión nueva de la app.',
+    ],
+  },
+  {
     version: '0.0.5',
     date: '2026-12-14',
     kind: 'version',

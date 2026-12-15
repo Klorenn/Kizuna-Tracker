@@ -34,7 +34,8 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
   const label = name || me?.username || "Admin";
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
+    // a paper veil over the chosen background: tables and figures stay readable over a photo or a print
+    <div className="min-h-dvh bg-[color-mix(in_srgb,var(--color-paper)_82%,transparent)] lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-gradient-to-b from-accent-soft to-surface to-45% px-3 pb-4 pt-5 lg:flex">
         <Brand className="px-3" badge />
         <div className="mt-6 flex-1 overflow-y-auto">
@@ -53,16 +54,10 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
         </div>
       </aside>
 
-      <header className="sticky top-0 z-20 border-b border-line bg-paper/95 px-5 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur lg:hidden">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <Brand />
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-2 rounded-full bg-field py-1 pl-1 pr-3">
-              <Avatar name={label} src={avatar?.src ?? null} preset={avatar?.preset ?? null} size="S" zoom={false} />
-              <RoleBadge />
-            </div>
-            <BackToApp short />
-          </div>
+      <header className="sticky top-0 z-20 border-b border-line bg-paper px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] lg:hidden">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <Brand badge />
+          <BackToApp short />
         </div>
         <AdminNavActive variant="tabs" />
       </header>
@@ -96,12 +91,12 @@ function BackToApp({ short = false }: { short?: boolean }) {
     <Link
       href="/"
       aria-label={short ? "Volver a la app" : undefined}
-      className={`flex items-center justify-center gap-2 rounded-md border border-outline-strong bg-surface text-small font-medium text-ink transition-colors duration-[120ms] hover:bg-field ${
-        short ? "size-10" : "h-10 px-3"
+      className={`flex items-center justify-center gap-1.5 text-small font-medium text-ink transition-colors duration-[120ms] hover:bg-line ${
+        short ? "h-10 rounded-full bg-field pl-3 pr-4" : "h-10 rounded-md border border-outline-strong bg-surface px-3 hover:bg-field"
       }`}
     >
       <ArrowLeft size={18} weight="regular" aria-hidden />
-      {short ? null : "Volver a la app"}
+      {short ? "App" : "Volver a la app"}
     </Link>
   );
 }

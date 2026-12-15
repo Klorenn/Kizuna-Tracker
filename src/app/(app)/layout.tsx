@@ -5,6 +5,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { NativeBackBridge } from "@/components/NativeBackBridge";
 import { NativeShellProvider } from "@/components/NativeShell";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { OfflineSync } from "@/components/OfflineSync";
 import { AppAnnouncement } from "@/components/app-settings/AppAnnouncement";
 import { MaintenancePill, MaintenanceScreen } from "@/components/app-settings/MaintenanceScreen";
 import { ADMIN_BAR_COOKIE, adminBarVisible } from "@/lib/admin/admin-bar";
@@ -48,6 +49,7 @@ export default async function AppLayout({
       <NativeShellProvider native={native}>
         {gate.pill ? <MaintenancePill /> : null}
         <OfflineBanner />
+        <OfflineSync />
         {showAdminBar ? <AdminBar /> : null}
         {gate.announcement ? <AppAnnouncement text={gate.announcement.text} tone={gate.announcement.tone} /> : null}
         <div className="pb-[calc(3.5rem+env(safe-area-inset-bottom))]">{children}</div>

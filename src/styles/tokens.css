@@ -601,27 +601,32 @@
 
 /* ---------- The chosen colour tints the whole app ----------
    The accent alone (buttons, links, a card's bar) left a colour like green barely noticeable. The
-   page, fields, hairlines and the soft tint now lean towards it too. --base-* repeat the neutral
-   values of the theme blocks above (keep them in step); the mixes stay small so text contrast holds. */
+   page, cards, fields and hairlines lean clearly towards it. --base-* repeat the neutral values of
+   the theme blocks above (keep them in step). Light: the grey text is a step darker than the
+   neutral theme's, so it keeps AA on the tinted page and fields. */
 :root {
   --base-paper: #fafafa;
   --base-surface: #ffffff;
   --base-field: #f0f0f0;
   --base-line: #e6e6e6;
-  --tint-paper: 5%;
-  --tint-surface: 2%;
-  --tint-field: 9%;
-  --tint-line: 14%;
+  --base-muted: #5a5a5a;
+  --tint-paper: 12%;
+  --tint-surface: 4%;
+  --tint-field: 15%;
+  --tint-line: 28%;
+  --tint-muted: 10%;
 }
 :root[data-theme="dark"] {
   --base-paper: #0f0f10;
   --base-surface: #161618;
   --base-field: #1c1c1f;
   --base-line: #2a2a2e;
-  --tint-paper: 4%;
-  --tint-surface: 4%;
-  --tint-field: 8%;
-  --tint-line: 14%;
+  --base-muted: #a2a2a8;
+  --tint-paper: 7%;
+  --tint-surface: 8%;
+  --tint-field: 13%;
+  --tint-line: 22%;
+  --tint-muted: 12%;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
@@ -629,17 +634,33 @@
     --base-surface: #161618;
     --base-field: #1c1c1f;
     --base-line: #2a2a2e;
-    --tint-paper: 4%;
-    --tint-surface: 4%;
-    --tint-field: 8%;
-    --tint-line: 14%;
+    --base-muted: #a2a2a8;
+    --tint-paper: 7%;
+    --tint-surface: 8%;
+    --tint-field: 13%;
+    --tint-line: 22%;
+    --tint-muted: 12%;
   }
 }
-/* (0,3,0): above every theme block of tokens.css, whichever order the sheets load in */
+/* (0,3,0): above every theme block, whichever order the sheets load in. Light: the accent is a step
+   deeper than the palette's, so it stays readable as text on the tinted page. */
 :root:root[data-color] {
+  --color-accent: color-mix(in srgb, black 14%, var(--pal-accent));
+  --color-accent-hover: color-mix(in srgb, black 14%, var(--pal-accent-hover));
   --color-paper: color-mix(in srgb, var(--color-accent) var(--tint-paper), var(--base-paper));
   --color-bg: var(--color-paper);
   --color-surface: color-mix(in srgb, var(--color-accent) var(--tint-surface), var(--base-surface));
   --color-field: color-mix(in srgb, var(--color-accent) var(--tint-field), var(--base-field));
   --color-line: color-mix(in srgb, var(--color-accent) var(--tint-line), var(--base-line));
+  --color-muted: color-mix(in srgb, var(--color-accent) var(--tint-muted), var(--base-muted));
+}
+:root:root[data-theme="dark"][data-color] {
+  --color-accent: var(--pal-dark-accent);
+  --color-accent-hover: var(--pal-dark-accent-hover);
+}
+@media (prefers-color-scheme: dark) {
+  :root:root[data-theme="system"][data-color] {
+    --color-accent: var(--pal-dark-accent);
+    --color-accent-hover: var(--pal-dark-accent-hover);
+  }
 }
