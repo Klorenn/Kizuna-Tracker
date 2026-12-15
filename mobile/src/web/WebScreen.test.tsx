@@ -3,6 +3,13 @@ import { BackHandler } from "react-native";
 import { WebScreen } from "./WebScreen";
 import { clearWebLinked } from "./web-session-state";
 
+jest.mock("react-native-mmkv", () => ({
+  createMMKV: () => {
+    const m = new Map<string, string>();
+    return { getString: (k: string) => m.get(k), set: (k: string, v: string) => void m.set(k, v), remove: (k: string) => m.delete(k) };
+  },
+}));
+
 const mockReplace = jest.fn();
 const mockLogout = jest.fn();
 const mockGoBack = jest.fn();

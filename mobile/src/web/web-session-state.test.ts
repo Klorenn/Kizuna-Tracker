@@ -1,4 +1,11 @@
-import { clearWebLinked, isWebLinked, markWebLinked } from "./web-session-state";
+import { clearWebLinked, isWebLinked, markWebLinked, wasWebLinked } from "./web-session-state";
+
+jest.mock("react-native-mmkv", () => ({
+  createMMKV: () => {
+    const m = new Map<string, string>();
+    return { getString: (k: string) => m.get(k), set: (k: string, v: string) => void m.set(k, v), remove: (k: string) => m.delete(k) };
+  },
+}));
 
 describe("web session state", () => {
   afterEach(clearWebLinked);
@@ -7,6 +14,15 @@ describe("web session state", () => {
     markWebLinked("u1");
     expect(isWebLinked("u1")).toBe(true);
     expect(isWebLinked("u2")).toBe(false);
+  });
+  it("is also kept for the next run, for that user only, until cleared", () => {
+    expect(wasWebLinked("u1")).toBe(false);
+    markWebLinked("u1");
+    expect(wasWebLinked("u1")).toBe(true);
+    expect(wasWebLinked("u2")).toBe(false);
+    expect(wasWebLinked("")).toBe(false);
+    clearWebLinked();
+    expect(wasWebLinked("u1")).toBe(false);
   });
   it("is forgotten on clear (logout, stale cookies)", () => {
     markWebLinked("u1");

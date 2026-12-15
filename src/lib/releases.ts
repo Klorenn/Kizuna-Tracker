@@ -49,6 +49,7 @@ export const RELEASES: readonly Release[] = [
     internal: [
       'Panel de admin en el teléfono: las secciones pasan a una barra inferior, como las pestañas de la app.',
       'App nativa 1.1.5 (versionCode 11), pendiente de compilar y publicar: 8 íconos de inicio para Plus (pantalla Kizuna Plus) con expo-alternate-app-icons. El lanzador pasa de MainActivity a alias, así que al actualizar algunos teléfonos pueden quitar el acceso directo de la pantalla de inicio una vez.',
+      'App nativa 1.1.5: al abrir sin conexión carga Hoy con las cookies y la copia offline de la web (antes mostraba Sin conexión). Solo si ese usuario ya abrió la app con internet en ese teléfono.',
     ],
   },
   {

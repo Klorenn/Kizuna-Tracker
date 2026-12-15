@@ -32,6 +32,20 @@ describe("useWebHandoff", () => {
     await act(async () => undefined);
     expect(lim.result.current.state).toEqual({ kind: "failed" });
   });
+  it("offline with a web session from an earlier run opens the page as is, once; a second offline answer shows Sin conexión", async () => {
+    const d = { ...make([{ ok: false, reason: "offline" }]), offline: () => "https://kizuna.example/retos" };
+    const { result } = await run(d as never);
+    await act(async () => undefined);
+    expect(result.current.state).toEqual({ kind: "ready", url: "https://kizuna.example/retos" });
+    await act(async () => result.current.retry());
+    expect(result.current.state).toEqual({ kind: "offline" });
+  });
+  it("offline without an earlier web session keeps the Sin conexión screen", async () => {
+    const d = { ...make([{ ok: false, reason: "offline" }]), offline: () => null };
+    const { result } = await run(d as never);
+    await act(async () => undefined);
+    expect(result.current.state).toEqual({ kind: "offline" });
+  });
   it("landing on /login the first time fetches ONE fresh link; the second time shows Sesión web expirada", async () => {
     const d = make([link(1), link(2)]);
     const { result } = await run(d);

@@ -22,6 +22,8 @@ export function useWebHandoff(
     /** a url to load as is when the WebView already holds a web session (no new handoff session) */
     direct?: () => string | null;
     onLinked?: () => void;
+    /** a url to load as is when the handoff cannot be asked for (no network): the cookies and the web's offline copy may still open it */
+    offline?: () => string | null;
     /** the direct load landed on /login: the web cookies are gone */
     onStale?: () => void;
   },
@@ -30,6 +32,7 @@ export function useWebHandoff(
   const links = useRef(0);
   const alive = useRef(true);
   const direct = useRef(false);
+  const offlineTried = useRef(false);
   const depsRef = useRef(deps);
   depsRef.current = deps;
 
@@ -42,12 +45,19 @@ export function useWebHandoff(
       depsRef.current.onLinked?.();
       setState({ kind: "ready", url: r.url });
     }
+    else if (r.reason === "offline" && !offlineTried.current && depsRef.current.offline?.()) {
+      // once per screen: if this load also fails the WebView shows "Sin conexión" with its retry
+      offlineTried.current = true;
+      direct.current = true;
+      setState({ kind: "ready", url: depsRef.current.offline()! });
+    }
     else setState({ kind: r.reason === "unauthorized" ? "unauthenticated" : r.reason === "offline" ? "offline" : "failed" });
   }, [path]);
 
   useEffect(() => {
     alive.current = true;
     links.current = 0;
+    offlineTried.current = false;
     const url = depsRef.current.direct?.() ?? null;
     direct.current = url !== null;
     if (url) setState({ kind: "ready", url });

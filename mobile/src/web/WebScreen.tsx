@@ -10,7 +10,7 @@ import { backScript, createBackCoordinator } from "./back-coordinator";
 import { requestWebSession } from "./handoff";
 import { nativeUserAgentName } from "./policy";
 import { useWebHandoff } from "./use-web-handoff";
-import { clearWebLinked, isWebLinked, markWebLinked } from "./web-session-state";
+import { clearWebLinked, isWebLinked, markWebLinked, wasWebLinked } from "./web-session-state";
 import { useSession } from "../auth/session";
 import { WebScreenView } from "./WebScreenView";
 
@@ -31,6 +31,8 @@ export function WebScreen({ path }: { path: string }) {
     request,
     // the WebView already holds this user's web session: no new handoff (each one mints a session on the server)
     direct: () => (isWebLinked(userId) ? `${env().apiUrl}${path}` : null),
+    // no network at start: open the page with the cookies the WebView kept; the web serves Hoy from its offline copy
+    offline: () => (wasWebLinked(userId) ? `${env().apiUrl}${path}` : null),
     onLinked: () => markWebLinked(userId),
     onStale: clearWebLinked,
   });
