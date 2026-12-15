@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { handleOfflineTabClick } from "@/lib/offline-nav";
 import { isTabActive } from "./bottom-nav-active";
 import { ChartBar, House, Trophy, User, Users } from "@phosphor-icons/react";
 
@@ -29,6 +30,7 @@ export function BottomNav() {
                 // full RSC payload (the default for dynamic routes stops at loading.tsx)
                 prefetch={true}
                 aria-current={active ? "page" : undefined}
+                onClick={(event) => handleOfflineTabClick(event, href, navigator.onLine)}
                 className="flex min-h-14 min-w-11 flex-col items-center justify-center gap-1 py-2 text-[12px] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
               >
                 <span

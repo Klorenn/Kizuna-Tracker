@@ -3,12 +3,12 @@ import { CacheFirst, ExpirationPlugin, NetworkFirst, NetworkOnly, Serwist, type 
 import {
   BRAND_CACHE_LIMITS,
   BRAND_CACHE_NAME,
-  HOME_CACHE_NAME,
   HOME_NETWORK_TIMEOUT_S,
   isBrandAsset,
-  isCacheableHome,
-  isOfflineHome,
+  isCacheableShell,
+  isOfflineShell,
   isStaticAsset,
+  SHELL_CACHE_NAME,
   STATIC_CACHE_NAME,
 } from '../lib/sw-cache'
 
@@ -36,15 +36,15 @@ new Serwist({
     },
     // the query is part of the cache key: /brand/x.gif?v=2 is a different entry from ?v=1
     { matcher: isStaticAsset, handler: new CacheFirst({ cacheName: STATIC_CACHE_NAME, matchOptions: { ignoreSearch: false } }) },
-    // Hoy: the network when there is one, else the copy kept from the last visit (see sw-cache.ts)
+    // BottomNav shell: network when there is one, else the copy kept from the last visit (see sw-cache.ts)
     {
-      matcher: isOfflineHome,
+      matcher: isOfflineShell,
       handler: new NetworkFirst({
-        cacheName: HOME_CACHE_NAME,
+        cacheName: SHELL_CACHE_NAME,
         networkTimeoutSeconds: HOME_NETWORK_TIMEOUT_S,
         plugins: [
-          { cacheWillUpdate: async ({ response }) => (isCacheableHome(response) ? response : null) },
-          new ExpirationPlugin({ maxEntries: 1, purgeOnQuotaError: true }),
+          { cacheWillUpdate: async ({ response }) => (isCacheableShell(response) ? response : null) },
+          new ExpirationPlugin({ maxEntries: 5, purgeOnQuotaError: true }),
         ],
       }),
     },

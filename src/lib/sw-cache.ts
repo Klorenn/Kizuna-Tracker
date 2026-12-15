@@ -1,9 +1,10 @@
 /**
- * The service worker caches immutable public assets, and ONE authenticated page: Hoy ("/"), so the
- * app opens without a connection and plain check-ins can be made (offline-queue). Hoy is served
- * from the network whenever there is one; its copy is only the fallback, holds one entry, and is
- * dropped on sign-out (CLEAR_CACHES). Everything else (other pages, RSC payloads, /api, Supabase and
- * signed photo URLs) goes straight to the network and is never stored on the device.
+ * The service worker caches immutable public assets, and the BottomNav shell pages (Hoy, Amigos,
+ * Retos, Resumen, Perfil) so those tabs open without a connection after a prior online visit.
+ * Plain check-ins still queue offline (offline-queue). Shell HTML is NetworkFirst; the kept copy
+ * is only the fallback, and is dropped on sign-out (CLEAR_CACHES). Everything else (other pages,
+ * RSC payloads, /api, Supabase and signed photo URLs) goes straight to the network and is never
+ * stored on the device.
  */
 export type CacheMatch = { url: URL; sameOrigin: boolean; request: Pick<Request, 'destination'> & Partial<Pick<Request, 'mode'>> }
 
@@ -36,15 +37,37 @@ export const PRECACHE_GLOBS = [
   'public/avatars/**/*',
 ]
 
-/** Hoy opened as a page (not an RSC or data request): the one authenticated response kept for offline. */
-export function isOfflineHome({ url, sameOrigin, request }: CacheMatch): boolean {
-  return sameOrigin && request.mode === 'navigate' && url.pathname === '/' && url.search === ''
-}
-/** Not "precache" in the name: sign-out deletes every cache that is not the precache. */
-export const HOME_CACHE_NAME = 'kizuna-home'
+/** Exact BottomNav paths whose document navigations are kept for offline (empty search only). */
+export const SHELL_PATHS = ['/', '/amigos', '/retos', '/resumen', '/perfil'] as const
+
+/** Runtime cache for shell HTML; not "precache" in the name so sign-out deletes it. */
+export const SHELL_CACHE_NAME = 'kizuna-shell'
+
 /** How long to wait for the network before showing the kept copy (a weak signal must not hang the app). */
 export const HOME_NETWORK_TIMEOUT_S = 4
-/** Only a real Hoy is kept: never a redirect to /login, an error page or a non-HTML answer. */
-export function isCacheableHome(response: Pick<Response, 'status' | 'redirected' | 'headers'>): boolean {
+
+/** BottomNav tab opened as a page (not an RSC or data request). */
+export function isOfflineShell({ url, sameOrigin, request }: CacheMatch): boolean {
+  return (
+    sameOrigin &&
+    request.mode === 'navigate' &&
+    url.search === '' &&
+    (SHELL_PATHS as readonly string[]).includes(url.pathname)
+  )
+}
+
+/** @deprecated Prefer isOfflineShell; Hoy-only matcher kept for older tests and call sites. */
+export function isOfflineHome(match: CacheMatch): boolean {
+  return isOfflineShell(match) && match.url.pathname === '/'
+}
+
+/** @deprecated Prefer SHELL_CACHE_NAME. */
+export const HOME_CACHE_NAME = SHELL_CACHE_NAME
+
+/** Only a real document is kept: never a redirect to /login, an error page or a non-HTML answer. */
+export function isCacheableShell(response: Pick<Response, 'status' | 'redirected' | 'headers'>): boolean {
   return response.status === 200 && !response.redirected && (response.headers.get('content-type') ?? '').includes('text/html')
 }
+
+/** @deprecated Prefer isCacheableShell. */
+export const isCacheableHome = isCacheableShell

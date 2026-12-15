@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { isStaticAsset, PRECACHE_GLOBS } from '@/lib/sw-cache'
+import {
+  isCacheableShell,
+  isOfflineHome,
+  isOfflineShell,
+  isStaticAsset,
+  PRECACHE_GLOBS,
+  SHELL_CACHE_NAME,
+  SHELL_PATHS,
+} from '@/lib/sw-cache'
 
-const req = (url: string, sameOrigin = true, destination = '') => ({
+const req = (url: string, sameOrigin = true, destination = '', mode = 'cors') => ({
   url: new URL(url),
   sameOrigin,
-  request: { destination, mode: 'cors' } as unknown as Request,
+  request: { destination, mode } as unknown as Request,
 })
+
+const navigate = (path: string, sameOrigin = true) => req(`https://kizuna.app${path}`, sameOrigin, 'document', 'navigate')
 
 describe('isStaticAsset (the only thing the service worker caches at runtime)', () => {
   it.each(['/_next/static/chunks/a.js', '/icons/icon-192.png', '/brand/cat-lift.gif', '/avatars/preset-1.webp'])('caches %s', (p) => {
@@ -36,5 +46,48 @@ describe('PRECACHE_GLOBS (what the service worker downloads on install)', () => 
 describe('versioned brand urls', () => {
   it('still match the runtime cache when they carry the ?v= query (the query stays in the cache key)', () => {
     expect(isStaticAsset(req('https://kizuna.app/brand/cat-jump.gif?v=2'))).toBe(true)
+  })
+})
+
+describe('SHELL_PATHS / SHELL_CACHE_NAME', () => {
+  it('lists the five bottom-nav tabs and uses kizuna-shell', () => {
+    expect([...SHELL_PATHS]).toEqual(['/', '/amigos', '/retos', '/resumen', '/perfil'])
+    expect(SHELL_CACHE_NAME).toBe('kizuna-shell')
+  })
+})
+
+describe('isOfflineShell (document navigations for the bottom-nav shell)', () => {
+  it.each(['/', '/amigos', '/retos', '/resumen', '/perfil'] as const)('matches navigate to %s with empty search', (path) => {
+    expect(isOfflineShell(navigate(path))).toBe(true)
+  })
+
+  it('rejects RSC / query, non-navigate, unknown paths and cross-origin', () => {
+    expect(isOfflineShell(navigate('/?_rsc=1'))).toBe(false)
+    expect(isOfflineShell(navigate('/amigos?x=1'))).toBe(false)
+    expect(isOfflineShell(req('https://kizuna.app/', true, 'document', 'cors'))).toBe(false)
+    expect(isOfflineShell(navigate('/mapa'))).toBe(false)
+    expect(isOfflineShell(navigate('/amigos/x'))).toBe(false)
+    expect(isOfflineShell(req('https://otro.app/', false, 'document', 'navigate'))).toBe(false)
+  })
+
+  it('isOfflineHome stays Hoy-only (subset of shell)', () => {
+    expect(isOfflineHome(navigate('/'))).toBe(true)
+    expect(isOfflineHome(navigate('/amigos'))).toBe(false)
+    expect(isOfflineHome(navigate('/perfil'))).toBe(false)
+  })
+})
+
+describe('isCacheableShell', () => {
+  const res = (status: number, redirected: boolean, type: string) => ({
+    status,
+    redirected,
+    headers: new Headers({ 'content-type': type }),
+  })
+
+  it('keeps only HTML 200 that did not redirect', () => {
+    expect(isCacheableShell(res(200, false, 'text/html; charset=utf-8'))).toBe(true)
+    expect(isCacheableShell(res(200, true, 'text/html'))).toBe(false)
+    expect(isCacheableShell(res(500, false, 'text/html'))).toBe(false)
+    expect(isCacheableShell(res(200, false, 'text/x-component'))).toBe(false)
   })
 })
