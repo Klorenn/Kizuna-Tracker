@@ -29,9 +29,9 @@ export default async function ArchivedHabitsPage() {
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-8">
-      <Link href="/perfil/ajustes" className="-ml-1 flex h-11 w-fit items-center gap-1 pr-2 text-[17px] text-accent">
+      <Link href="/" className="-ml-1 flex h-11 w-fit items-center gap-1 pr-2 text-[17px] text-accent">
         <CaretLeft size={20} weight="light" aria-hidden />
-        Ajustes
+        Hoy
       </Link>
       <h1 className="text-[44px] font-semibold leading-[1.1] tracking-[-0.02em] text-ink">Archivados</h1>
       {error ? (

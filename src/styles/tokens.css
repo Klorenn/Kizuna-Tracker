@@ -609,10 +609,10 @@
   --base-surface: #ffffff;
   --base-field: #f0f0f0;
   --base-line: #e6e6e6;
-  --base-muted: #5a5a5a;
-  --tint-paper: 12%;
-  --tint-surface: 4%;
-  --tint-field: 15%;
+  --base-muted: #505050;
+  --tint-paper: 16%;
+  --tint-surface: 6%;
+  --tint-field: 18%;
   --tint-line: 28%;
   --tint-muted: 10%;
 }
@@ -662,5 +662,29 @@
   :root:root[data-theme="system"][data-color] {
     --color-accent: var(--pal-dark-accent);
     --color-accent-hover: var(--pal-dark-accent-hover);
+  }
+}
+
+/* Dark: the same hue at a fixed low lightness instead of a mix, so the page, cards and fields are
+   clearly coloured without getting lighter (text contrast stays as in the neutral dark theme).
+   A grey accent (Sumi) has no chroma and stays neutral. Older browsers keep the mixes above. */
+@supports (color: oklch(from red l c h)) {
+  :root:root[data-theme="dark"][data-color] {
+    --color-paper: oklch(from var(--pal-dark-accent) 0.17 calc(c * 0.32) h);
+    --color-bg: var(--color-paper);
+    --color-surface: oklch(from var(--pal-dark-accent) 0.225 calc(c * 0.4) h);
+    --color-field: oklch(from var(--pal-dark-accent) 0.27 calc(c * 0.45) h);
+    --color-raised: oklch(from var(--pal-dark-accent) 0.33 calc(c * 0.5) h);
+    --color-line: oklch(from var(--pal-dark-accent) 0.36 calc(c * 0.55) h);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:root[data-theme="system"][data-color] {
+      --color-paper: oklch(from var(--pal-dark-accent) 0.17 calc(c * 0.32) h);
+      --color-bg: var(--color-paper);
+      --color-surface: oklch(from var(--pal-dark-accent) 0.225 calc(c * 0.4) h);
+      --color-field: oklch(from var(--pal-dark-accent) 0.27 calc(c * 0.45) h);
+      --color-raised: oklch(from var(--pal-dark-accent) 0.33 calc(c * 0.5) h);
+      --color-line: oklch(from var(--pal-dark-accent) 0.36 calc(c * 0.55) h);
+    }
   }
 }

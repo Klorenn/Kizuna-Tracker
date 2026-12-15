@@ -46,6 +46,8 @@ export const RELEASES: readonly Release[] = [
       { type: 'fixed', text: 'El enlace para recuperar la contraseña ahora funciona aunque el correo se abra en otro navegador o fuera de la app.' },
       { type: 'improved', text: 'Si el enlace venció, la pantalla lo dice y te deja pedir otro.' },
       { type: 'fixed', text: 'Archivar o eliminar un hábito que está en un grupo o reto ahora explica por qué no se puede y qué hacer, en vez de un error genérico.' },
+      { type: 'new', text: 'Tus hábitos archivados a un toque: al final de Hoy aparece un enlace para verlos, recuperarlos o eliminarlos.' },
+      { type: 'improved', text: 'El color que eliges tiñe mucho más la app, sobre todo en el tema oscuro.' },
       { type: 'new', text: 'La app avisa cuando te quedas sin conexión y también cuando la recuperas.' },
       { type: 'improved', text: 'Los fondos se eligen en una galería propia, por categorías, en vez de una lista larga en Ajustes.' },
       { type: 'improved', text: 'Al registrarte con un correo que ya tiene cuenta, la app lo dice claro: una cuenta por correo.' },

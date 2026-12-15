@@ -1,6 +1,6 @@
 import { TZDate } from "@date-fns/tz";
 import Link from "next/link";
-import { Camera, Plus } from "@phosphor-icons/react/dist/ssr";
+import { Archive, Camera, Plus } from "@phosphor-icons/react/dist/ssr";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { redirect } from "next/navigation";
@@ -51,7 +51,7 @@ export default async function Home() {
     const { count, error } = await q;
     return error ? true : (count ?? 0) > 0;
   };
-  const [data, month, trips, hasFriend, hasWebPush, hasDevicePush, totalCheckins, scheduled] = await Promise.all([
+  const [data, month, trips, hasFriend, hasWebPush, hasDevicePush, totalCheckins, scheduled, archivedCount] = await Promise.all([
     loadTodayData(supabase, user.id, getViewerProfile(), now),
     loadMyMonth(rpc),
     loadMyTrips(rpc),
@@ -78,6 +78,14 @@ export default async function Home() {
       .not("starts_on", "is", null)
       .order("starts_on")
       .then(({ data: rows }) => (rows ?? []).filter((h): h is ScheduledHabit => h.starts_on !== null)),
+    // how many habits are archived, for the link at the foot of Hoy (decoration: a failed read shows none)
+    supabase
+      .from("habits")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .not("archived_at", "is", null)
+      .is("starts_on", null)
+      .then(({ count, error }) => (error ? 0 : (count ?? 0))),
   ]);
   if (!data.ok && data.missingProfile) redirect("/login?error=perfil");
   if (!data.ok) {
@@ -253,6 +261,12 @@ export default async function Home() {
         </>
       )}
       <ScheduledHabits habits={waiting} today={today} />
+      {archivedCount > 0 ? (
+        <Link href="/habitos/archivados" className="flex min-h-11 items-center justify-center gap-1.5 text-small font-medium text-accent">
+          <Archive size={16} weight="light" aria-hidden />
+          {archivedCount === 1 ? "Ver 1 hábito archivado" : `Ver ${archivedCount} hábitos archivados`}
+        </Link>
+      ) : null}
     </main>
   );
 }
