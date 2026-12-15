@@ -30,7 +30,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: IS_DEV ? "Kizuna Dev" : "Kizuna",
   slug: "kizuna",
-  version: "1.1.5",
+  version: "1.1.6",
   scheme: SCHEME,
   orientation: "portrait",
   icon: "./assets/icon.png",
@@ -40,7 +40,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   updates: { url: process.env.EAS_UPDATES_URL ?? `https://u.expo.dev/${EAS_PROJECT_ID}` },
   android: {
     package: IS_DEV ? "com.kizunatracker.app.dev" : "com.kizunatracker.app",
-    versionCode: 11,
+    versionCode: 12,
     permissions: ["android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"],
     adaptiveIcon: {
       backgroundColor: "#FAFAFA",
