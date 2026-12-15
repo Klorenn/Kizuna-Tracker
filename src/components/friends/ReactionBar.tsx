@@ -3,6 +3,8 @@
 import { Warning } from "@phosphor-icons/react";
 import { useRef, useState, useTransition } from "react";
 import { reactToCheckin } from "@/app/(app)/amigos/social-actions";
+import { OFFLINE_COPY } from "@/lib/offline-copy";
+import { isOffline } from "@/lib/offline-queue";
 import {
   applyReaction,
   REACTIONS,
@@ -21,7 +23,7 @@ const RETRY = "No pudimos guardar tu reacción. Inténtalo de nuevo.";
  * The four fixed reactions under a friend's check-in. One per viewer: tapping another switches it,
  * tapping yours again removes it. Optimistic: the count moves at once. Only the latest tap's result
  * counts (quick taps never roll back to a stale state); when it fails the bar goes back to the last
- * reaction the server confirmed.
+ * reaction the server confirmed. Offline: no optimistic change — we say it needs internet.
  */
 export function ReactionBar({ checkinId, initial }: { checkinId: string; initial: ReactionSummary }) {
   const [summary, setSummary] = useState(initial);
@@ -40,6 +42,10 @@ export function ReactionBar({ checkinId, initial }: { checkinId: string; initial
   }
 
   function pick(emoji: ReactionEmoji) {
+    if (isOffline()) {
+      setError(OFFLINE_COPY.needsNetwork);
+      return;
+    }
     const next = summary.mine === emoji ? null : emoji;
     const seq = sync.current.seq + 1;
     sync.current = { ...sync.current, seq };

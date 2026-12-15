@@ -25,6 +25,7 @@ import {
 } from "@/domain/optimistic-toggle";
 import { baseSubtitle, habitSubtitle, undoLosesCopy, type TodayItem, type TodayRow } from "@/domain/today";
 import { logEntryHref } from "@/lib/log-text";
+import { OFFLINE_COPY } from "@/lib/offline-copy";
 import { isOffline, localDay, offlineQueue, pendingDone } from "@/lib/offline-queue";
 import type { PickerBook } from "@/lib/reading-books";
 import { addLogOffered, habitRowPropsEqual } from "./habit-row-equal";
@@ -248,6 +249,13 @@ function HabitRowView({
 
   const close = () => setSheet(null);
 
+  /** Photo check-in is not queued offline (cycle 1): say so instead of opening a dead camera. */
+  function onPhotoIntent(e: React.MouseEvent) {
+    if (!isOffline()) return;
+    e.preventDefault();
+    showToast(OFFLINE_COPY.needsNetwork);
+  }
+
   // what sits at the right edge of the row
   let action: React.ReactNode = null;
   if (hasItems) {
@@ -312,6 +320,7 @@ function HabitRowView({
     action = (
       <Link
         href={`/habitos/${row.id}/foto`}
+        onClick={onPhotoIntent}
         className="inline-flex h-11 items-center gap-1 rounded-full bg-accent-soft px-3 text-small font-medium text-accent"
       >
         <Camera size={16} weight="light" aria-hidden />
@@ -366,6 +375,7 @@ function HabitRowView({
         ) : row.requiresPhoto && !done && !hasItems ? (
           <Link
             href={`/habitos/${row.id}/foto`}
+            onClick={onPhotoIntent}
             aria-label={`Registrar ${row.name}`}
             className="-m-2.5 flex size-11 shrink-0 items-center justify-center"
           >

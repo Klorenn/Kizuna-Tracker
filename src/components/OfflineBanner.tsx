@@ -2,6 +2,7 @@
 
 import { WifiHigh, WifiSlash } from "@phosphor-icons/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { OFFLINE_COPY } from "@/lib/offline-copy";
 
 function subscribe(onChange: () => void) {
   window.addEventListener("online", onChange);
@@ -17,8 +18,8 @@ export const BACK_ONLINE_MS = 4000;
 
 /**
  * Says so when the device loses its connection, and again when it gets it back. Offline, plain
- * check-ins are kept and sent later (offline-queue); anything else (photos, logs, other screens)
- * needs the connection. In flow at the top (like the maintenance pill): it never covers content.
+ * check-ins and quantity taps are kept and sent later; other actions need the connection (see
+ * OFFLINE_COPY.needsNetwork). In flow at the top (like the maintenance pill): it never covers content.
  * The server render and a browser that cannot tell both count as online; nothing shows while the
  * connection has simply been there all along.
  */
@@ -48,12 +49,12 @@ export function OfflineBanner() {
     <div className="flex justify-center px-4 pt-[max(0.5rem,env(safe-area-inset-top))]">
       <span
         role="status"
-        className={`inline-flex min-h-7 items-center gap-1.5 rounded-full px-3 py-1 text-label font-semibold shadow-card ${
+        className={`inline-flex min-h-7 max-w-lg items-center gap-1.5 rounded-full px-3 py-1 text-center text-label font-semibold shadow-card ${
           online ? "bg-accent text-on-accent" : "bg-ink text-paper"
         }`}
       >
         {online ? <WifiHigh size={14} weight="fill" className="shrink-0" aria-hidden /> : <WifiSlash size={14} weight="fill" className="shrink-0" aria-hidden />}
-        {online ? "Conexión recuperada. Ya estás en línea." : "Sin conexión. Tus hábitos simples se guardan al volver la señal."}
+        {online ? OFFLINE_COPY.bannerOnline : OFFLINE_COPY.bannerOffline}
       </span>
     </div>
   );
