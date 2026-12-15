@@ -9,7 +9,7 @@ import { isUuid } from "@/lib/admin/users";
 import { draftExtraError } from "@/lib/habit-draft-checks";
 import { DELETE_HABIT_NOT_FOUND, deleteHabitMessage, proofPaths, removeProofs } from "@/lib/habit-delete";
 import { requireUser } from "@/lib/require-user";
-import { GENERIC, NOT_FOUND, TODAY_LOCKED, messageFor, undoMessage } from "@/lib/tracking-copy";
+import { ARCHIVE_IN_GROUP, GENERIC, NOT_FOUND, TODAY_LOCKED, messageFor, undoMessage } from "@/lib/tracking-copy";
 import { undoCheckinCore } from "@/lib/undo-checkin";
 import type { createServerClient } from "@/lib/supabase/server";
 
@@ -293,6 +293,7 @@ export async function archiveHabit(id: string): Promise<Result> {
     .eq("user_id", uid)
     .select("id");
   if (error || !data || data.length === 0) console.error("archiveHabit failed", error?.code, error?.message ?? "no row updated");
+  if (error?.message?.includes("habit_in_group")) return { ok: false, error: ARCHIVE_IN_GROUP };
   if (error) return { ok: false, error: messageFor(error.message) };
   if (!data || data.length === 0) return { ok: false, error: NOT_FOUND };
   refresh();

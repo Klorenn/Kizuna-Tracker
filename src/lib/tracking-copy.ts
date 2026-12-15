@@ -20,6 +20,8 @@ export const ERRORS: Record<string, string> = {
   item_not_found: "No encontramos ese paso.",
   invalid_start_date: "La fecha de inicio tiene que ser desde mañana y hasta dentro de un año.",
   habit_already_started: "Este hábito ya empezó: no se puede cambiar su fecha de inicio.",
+  // habits_group_guard: while linked to a live group a habit cannot be archived, made private or turned into a quantity habit
+  habit_in_group: "Este hábito está en un grupo activo. Sal del grupo, o elige otro hábito en el grupo, y podrás cambiarlo.",
   habit_not_found: "No encontramos ese hábito.",
   checkin_rejected: "Tu amigo rechazó esta prueba. No puedes deshacerla.",
   not_authenticated: "Inicia sesión para continuar.",
@@ -32,6 +34,7 @@ export const QUANTITY_SWITCH_IN_CHALLENGE =
 export const PHOTO_WITH_LOG = "Un hábito con foto no lleva tiempo ni cantidad.";
 export const QUANTITY_UNDO = "Un hábito de cantidad se deshace quitando sumas.";
 export const NOT_FOUND = ERRORS.habit_not_found;
+export const ARCHIVE_IN_GROUP = "Este hábito está en un grupo activo y no se puede archivar. Sal del grupo, o elige otro hábito en el grupo, y vuelve a intentarlo.";
 export const CANNOT_UNDO = "No puedes deshacer este registro.";
 export const NO_CHECKIN_TODAY = "Hoy no hay un registro que deshacer.";
 

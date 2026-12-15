@@ -4,7 +4,9 @@ import { GENERIC } from "@/lib/tracking-copy";
  * Permanent habit deletion, shared by the owner's and the admin's server actions. Pure apart from
  * the storage client it is handed: no server-only imports.
  */
-export const DELETE_HABIT_IN_USE = "Este hábito está en un reto o grupo activo. Archívalo en vez de eliminarlo.";
+// a habit of a live group can be neither deleted nor archived (habits_group_guard); one of a reto can be archived
+export const DELETE_HABIT_IN_USE =
+  "Este hábito está en un reto o en un grupo y no se puede eliminar. Si está en un grupo activo, sal del grupo primero. Si es de un reto, archívalo.";
 export const DELETE_HABIT_NOT_FOUND = "No encontramos ese hábito.";
 
 /** Copy for a failed delete_habit call. */

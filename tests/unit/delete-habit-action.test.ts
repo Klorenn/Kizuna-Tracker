@@ -90,7 +90,7 @@ describe('deleteHabit', () => {
   })
 
   it.each([
-    ['habit_in_use', 'Este hábito está en un reto o grupo activo. Archívalo en vez de eliminarlo.'],
+    ['habit_in_use', 'Este hábito está en un reto o en un grupo y no se puede eliminar. Si está en un grupo activo, sal del grupo primero. Si es de un reto, archívalo.'],
     ['habit_not_found', 'No encontramos ese hábito.'],
     ['something else', 'No pudimos guardar los cambios. Inténtalo de nuevo.'],
   ])('maps %s to copy and touches nothing else', async (code, copy) => {

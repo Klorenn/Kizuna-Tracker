@@ -14,8 +14,8 @@ const C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
 
 describe('deleteHabitMessage', () => {
   it('maps the database codes to Spanish copy', () => {
-    expect(deleteHabitMessage('habit_in_use')).toBe('Este hábito está en un reto o grupo activo. Archívalo en vez de eliminarlo.')
-    expect(DELETE_HABIT_IN_USE).toBe('Este hábito está en un reto o grupo activo. Archívalo en vez de eliminarlo.')
+    expect(deleteHabitMessage('habit_in_use')).toBe('Este hábito está en un reto o en un grupo y no se puede eliminar. Si está en un grupo activo, sal del grupo primero. Si es de un reto, archívalo.')
+    expect(DELETE_HABIT_IN_USE).toBe('Este hábito está en un reto o en un grupo y no se puede eliminar. Si está en un grupo activo, sal del grupo primero. Si es de un reto, archívalo.')
     expect(deleteHabitMessage('ERROR: habit_not_found')).toBe('No encontramos ese hábito.')
     expect(DELETE_HABIT_NOT_FOUND).toBe('No encontramos ese hábito.')
   })
