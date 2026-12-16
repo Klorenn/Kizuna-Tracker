@@ -139,8 +139,10 @@ describe('isOfflineShell (document navigations for the authenticated shell)', ()
   })
 
   it('rejects RSC / query, non-navigate, unknown paths and cross-origin', () => {
+    // Query must stay empty for the SW match; offline-nav strips ?mes=/?rango= etc. before hard-nav.
     expect(isOfflineShell(navigate('/?_rsc=1'))).toBe(false)
     expect(isOfflineShell(navigate('/amigos?x=1'))).toBe(false)
+    expect(isOfflineShell(navigate('/resumen?mes=2024-01'))).toBe(false)
     expect(isOfflineShell(navigate('/perfil/ajustes?x=1'))).toBe(false)
     expect(isOfflineShell(req('https://kizuna.app/', true, 'document', 'cors'))).toBe(false)
     expect(isOfflineShell(navigate('/login'))).toBe(false)

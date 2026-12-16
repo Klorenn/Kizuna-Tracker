@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { DiscoverPersonRow } from "@/components/FriendActions";
 import { LoadFailed } from "@/components/LoadFailed";
+import { OfflineLink } from "@/components/OfflineLink";
 import { Card } from "@/components/ui/Card";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import type { Person } from "@/lib/discover-data";
@@ -24,10 +24,10 @@ export function SuggestionsSection({ people }: { people: Person[] | null }) {
       {shown && shown.length === 0 ? (
         // nobody to suggest: keep Explorar reachable instead of hiding the only way in
         <Card>
-          <Link href="/amigos/explorar" className="flex min-h-11 items-center justify-between gap-3 px-4 py-3 text-sm">
+          <OfflineLink href="/amigos/explorar" className="flex min-h-11 items-center justify-between gap-3 px-4 py-3 text-sm">
             <span className="text-muted">No hay sugerencias por ahora</span>
             <span className="font-medium">Explorar personas</span>
-          </Link>
+          </OfflineLink>
         </Card>
       ) : shown ? (
         <Card>

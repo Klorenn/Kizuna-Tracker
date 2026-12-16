@@ -1,10 +1,35 @@
 import { describe, expect, it, vi } from 'vitest'
-import { handleOfflineShellClick, handleOfflineTabClick, shouldHardNavigateOffline } from '@/lib/offline-nav'
+import {
+  handleOfflineShellClick,
+  handleOfflineTabClick,
+  offlineShellAssignUrl,
+  shouldHardNavigateOffline,
+} from '@/lib/offline-nav'
 
 describe('shouldHardNavigateOffline', () => {
   it('is true only when offline', () => {
     expect(shouldHardNavigateOffline(false)).toBe(true)
     expect(shouldHardNavigateOffline(true)).toBe(false)
+  })
+})
+
+describe('offlineShellAssignUrl', () => {
+  it('keeps hrefs without search', () => {
+    expect(offlineShellAssignUrl('/resumen')).toBe('/resumen')
+    expect(offlineShellAssignUrl('/mapa')).toBe('/mapa')
+  })
+
+  it('strips query on shell pathnames so the SW empty-search matcher can hit cache', () => {
+    // Offline loses the query: person sees the default snapshot for that path.
+    expect(offlineShellAssignUrl('/resumen?mes=2024-01')).toBe('/resumen')
+    expect(offlineShellAssignUrl('/resumen?mes=2024-01&rango=12')).toBe('/resumen')
+    expect(offlineShellAssignUrl('/grupos/g1?seccion=fondo')).toBe('/grupos/g1')
+    expect(offlineShellAssignUrl('/retos/nuevo?reto=abc')).toBe('/retos/nuevo')
+  })
+
+  it('keeps query when pathname is not a shell path', () => {
+    expect(offlineShellAssignUrl('/login?error=perfil')).toBe('/login?error=perfil')
+    expect(offlineShellAssignUrl('/admin?x=1')).toBe('/admin?x=1')
   })
 })
 
@@ -34,6 +59,16 @@ describe('handleOfflineShellClick', () => {
     preventDefault.mockClear()
     expect(handleOfflineShellClick({ preventDefault }, '/habitos/abc/editar', false, assign)).toBe(true)
     expect(assign).toHaveBeenCalledExactlyOnceWith('/habitos/abc/editar')
+  })
+
+  it('offline with query: assigns shell pathname without search', () => {
+    const preventDefault = vi.fn()
+    const assign = vi.fn()
+    expect(handleOfflineShellClick({ preventDefault }, '/resumen?mes=2024-06&rango=12', false, assign)).toBe(
+      true,
+    )
+    expect(preventDefault).toHaveBeenCalledOnce()
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/resumen')
   })
 
   it('handleOfflineTabClick stays an alias of handleOfflineShellClick', () => {

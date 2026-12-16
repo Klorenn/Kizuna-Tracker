@@ -1,7 +1,7 @@
 import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { OfflineLink } from "@/components/OfflineLink";
 import { monthTitle, parseMonthParam, shiftMonth, withSearch, type MonthKey } from "@/domain/calendar";
 import { localDate } from "@/domain/dates";
 import { DEFAULT_HABIT_COLOR, toHabitColor, type HabitColor } from "@/domain/habit-colors";
@@ -115,10 +115,10 @@ export function DetailHeader({ title, backHref = "/resumen", backLabel = "Resume
   return (
     <>
       <div className="flex items-center">
-        <Link href={backHref} className="flex h-11 items-center gap-1 text-[17px] text-accent">
+        <OfflineLink href={backHref} className="flex h-11 items-center gap-1 text-[17px] text-accent">
           <CaretLeft size={20} weight="light" aria-hidden />
           {backLabel}
-        </Link>
+        </OfflineLink>
       </div>
       <h1 className="text-display font-semibold text-ink">{title}</h1>
     </>
