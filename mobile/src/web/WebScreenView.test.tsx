@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import type { WebView } from "react-native-webview";
-import { WebScreenView } from "./WebScreenView";
+import { SOFT_FAIL_GRACE_MS, WebScreenView } from "./WebScreenView";
 
 jest.mock("react-native-webview", () => {
   const { View } = jest.requireActual("react-native");
@@ -53,15 +53,61 @@ describe("WebScreenView", () => {
     expect(screen.getByText("Sin conexión")).toBeTruthy();
     expect(screen.getByTestId("webview")).toBeTruthy(); // stays mounted underneath: history and page state survive
   });
-  it("after a successful load, a later offline error goes back instead of a fatal Sin conexión overlay", async () => {
+  it("after a successful load, a later offline error on an uncached nav goes back instead of a fatal Sin conexión overlay", async () => {
+    jest.useFakeTimers();
     const goBack = jest.fn();
     const webRef = { current: { goBack, reload: jest.fn() } as unknown as WebView };
     await render(<WebScreenView {...base} webRef={webRef} state={ready} />);
     await act(async () => props().onLoad({ nativeEvent: {} }));
+    await act(async () => props().onLoadStart({ nativeEvent: {} }));
     await act(async () => props().onError({ nativeEvent: { description: "net::ERR_INTERNET_DISCONNECTED" } }));
     expect(screen.queryByText("Sin conexión")).toBeNull();
+    expect(goBack).not.toHaveBeenCalled();
+    await act(async () => {
+      jest.advanceTimersByTime(SOFT_FAIL_GRACE_MS);
+    });
     expect(goBack).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("webview")).toBeTruthy();
+    jest.useRealTimers();
+  });
+  it("if a shell route is in cache, a timing onError before onLoad does not goBack or show Sin conexión", async () => {
+    jest.useFakeTimers();
+    const goBack = jest.fn();
+    const webRef = { current: { goBack, reload: jest.fn() } as unknown as WebView };
+    await render(<WebScreenView {...base} webRef={webRef} state={ready} />);
+    await act(async () => props().onLoad({ nativeEvent: {} }));
+    await act(async () => props().onLoadStart({ nativeEvent: {} }));
+    await act(async () => props().onError({ nativeEvent: { description: "net::ERR_INTERNET_DISCONNECTED" } }));
+    await act(async () => props().onLoad({ nativeEvent: {} })); // cache won the race
+    await act(async () => {
+      jest.advanceTimersByTime(SOFT_FAIL_GRACE_MS);
+    });
+    expect(goBack).not.toHaveBeenCalled();
+    expect(screen.queryByText("Sin conexión")).toBeNull();
+    jest.useRealTimers();
+  });
+  it("if a shell route already painted from cache, a late onError is ignored (no goBack, no fatal overlay)", async () => {
+    const goBack = jest.fn();
+    const webRef = { current: { goBack, reload: jest.fn() } as unknown as WebView };
+    await render(<WebScreenView {...base} webRef={webRef} state={ready} />);
+    await act(async () => props().onLoad({ nativeEvent: {} }));
+    await act(async () => props().onLoadStart({ nativeEvent: {} }));
+    await act(async () => props().onLoad({ nativeEvent: {} }));
+    await act(async () => props().onError({ nativeEvent: { description: "net::ERR_INTERNET_DISCONNECTED" } }));
+    expect(goBack).not.toHaveBeenCalled();
+    expect(screen.queryByText("Sin conexión")).toBeNull();
+  });
+  it("direct offline shell loads keep LOAD_CACHE_ELSE_NETWORK so hard nav can hit HTTP/SW cache without the native header", async () => {
+    jest.useFakeTimers();
+    await render(<WebScreenView {...base} state={{ kind: "ready", url: `${O}/amigos` }} />);
+    expect(props().cacheMode).toBe("LOAD_CACHE_ELSE_NETWORK");
+    expect(props().source.headers).toBeUndefined();
+    await act(async () => props().onLoad({ nativeEvent: {} }));
+    await act(async () => props().onLoadStart({ nativeEvent: {} }));
+    await act(async () => props().onError({ nativeEvent: {} }));
+    // already loaded: never a fatal overlay even before grace/goBack
+    expect(screen.queryByText("Sin conexión")).toBeNull();
+    jest.useRealTimers();
   });
   it("retry before the first successful load asks the parent for a fresh handoff: reload() would drop the X-Kizuna-Native header", async () => {
     const reload = jest.fn();

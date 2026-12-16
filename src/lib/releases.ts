@@ -53,6 +53,7 @@ export const RELEASES: readonly Release[] = [
       'Fondo tras logout nativo: el wipe de cookies borra `bg`; el espejo kizuna:bg en localStorage (RestoreBackground) lo vuelve a poner al entrar. La foto propia sigue solo en el teléfono (kizuna:bg-photo), sin sync a cuenta.',
       'Ciclo offline 1 (shell): SW cachea las 5 pestañas (kizuna-shell, NetworkFirst); BottomNav hard-nav offline; quantity en localStorage (+ migrate session); copy/banner needs-network; nativo soft-fail con goBack sin matar el shell. Deploy web + APK 1.1.6.',
       'Shell offline extendido: también /perfil/ajustes, /perfil/ajustes/novedades, /perfil/comentarios; OfflineLink hard-nav en Perfil/Ajustes/ListRow para pegarle al matcher navigate del SW.',
+      'Soft-fail nativo: si onError llega con la ruta shell ya en cache (carrera/timing), no goBack ni overlay fatal; goBack solo si esa nav no pinta tras una gracia corta.',
     ],
   },
   {

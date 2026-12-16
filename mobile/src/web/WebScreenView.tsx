@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ComponentType, type Ref, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentType, type Ref, type RefObject } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { WebView } from "react-native-webview";
 import type { AndroidWebViewProps } from "react-native-webview/lib/WebViewTypes";
@@ -9,6 +9,9 @@ import { decideNavigation, isExpiredLanding, isWebSignedOut, parseBackReply } fr
 // The package types intersect the iOS, Android and Windows props, which makes literal props (false, "never") unassignable;
 // the app is Android only, so the component is typed by its Android props.
 const AppWebView = WebView as unknown as ComponentType<AndroidWebViewProps & { ref?: Ref<WebView> }>;
+
+/** Wait before goBack on a post-load error: SW / HTTP cache may still win a brief race with onError. */
+export const SOFT_FAIL_GRACE_MS = 300;
 
 type Props = {
   state: HandoffState;
@@ -60,6 +63,9 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
   // no page has loaded yet: a reload() would drop the handoff's X-Kizuna-Native header (the server answers 403), so retry asks the parent
   const loaded = useRef(false);
   const httpFailed = useRef(false);
+  // this document navigation already painted (cache / network won): a late onError must not goBack
+  const navOk = useRef(false);
+  const softFailTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // the page the user is on, and a key that remounts the WebView when its renderer died (a dead one never recovers by itself)
   const lastUrl = useRef<string | null>(null);
   const [instance, setInstance] = useState(0);
@@ -67,6 +73,13 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
   // handoff needs the native header; a direct / offline load must not send it — extra headers on Android
   // can skip the service worker and fail hard with no network even when Hoy is cached
   const isHandoff = Boolean(handoffUrl?.includes("/auth/native-handoff?"));
+  const clearSoftFail = () => {
+    if (softFailTimer.current != null) {
+      clearTimeout(softFailTimer.current);
+      softFailTimer.current = null;
+    }
+  };
+  useEffect(() => () => clearSoftFail(), []);
   const source = useMemo(() => {
     if (!handoffUrl) return undefined;
     const uri = lastUrl.current ?? handoffUrl;
@@ -130,15 +143,23 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
         }}
         onLoadStart={() => {
           httpFailed.current = false;
+          navOk.current = false;
+          clearSoftFail();
         }}
         onError={() => {
-          // already had a good page: a later offline nav must not cover the whole app —
-          // step back to the last good document (Hoy / shell) instead of a fatal overlay
-          if (loaded.current) {
-            webRef?.current?.goBack();
+          // never loaded: fatal overlay (cold start / first handoff with no cache)
+          if (!loaded.current) {
+            setLoadFailed(true);
             return;
           }
-          setLoadFailed(true);
+          // this navigation already painted (shell was in SW/HTTP cache): ignore a late/spurious onError
+          if (navOk.current) return;
+          // not cached yet, or still racing with cache: wait briefly — if onLoad wins, keep the shell
+          clearSoftFail();
+          softFailTimer.current = setTimeout(() => {
+            softFailTimer.current = null;
+            if (!navOk.current) webRef?.current?.goBack();
+          }, SOFT_FAIL_GRACE_MS);
         }}
         onHttpError={(e) => {
           const { statusCode, url } = e.nativeEvent;
@@ -151,6 +172,8 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
         onLoad={() => {
           if (httpFailed.current) return;
           loaded.current = true;
+          navOk.current = true;
+          clearSoftFail();
           setLoadFailed(false);
         }}
         style={{ flex: 1, backgroundColor: colors.bg }}
