@@ -19,6 +19,25 @@ const appIconPluginEntries = () =>
 // Public id of @kl0renn/kizuna on EAS (not a secret); EAS_PROJECT_ID env overrides it.
 const EAS_PROJECT_ID = "13a6b826-9d28-47f4-a0eb-12d3763fe0b8";
 
+/** Public + FCM file that must be present on EAS; without them the APK opens and dies (env() throw / no Firebase). */
+const REQUIRED_EAS_ENV = [
+  "EXPO_PUBLIC_SUPABASE_URL",
+  "EXPO_PUBLIC_SUPABASE_ANON_KEY",
+  "EXPO_PUBLIC_API_URL",
+  "GOOGLE_SERVICES_JSON",
+] as const;
+
+/** Fail the EAS build when production secrets were never copied to this Expo project (1.1.7 crash). */
+export function assertEasBuildEnv(env: NodeJS.ProcessEnv = process.env): void {
+  if (env.EAS_BUILD !== "true") return;
+  const missing = REQUIRED_EAS_ENV.filter((name) => !(env[name]?.trim() ?? ""));
+  if (missing.length) {
+    throw new Error(
+      `EAS build missing required env (APK would crash on launch): ${missing.join(", ")}. Set them on the Expo project for this environment.`,
+    );
+  }
+}
+
 /**
  * `APP_VARIANT=dev` builds "Kizuna Dev": another package and scheme, so it installs next to the production app.
  * Everything else (updates url, projectId, version) is shared.
@@ -26,12 +45,14 @@ const EAS_PROJECT_ID = "13a6b826-9d28-47f4-a0eb-12d3763fe0b8";
 const IS_DEV = process.env.APP_VARIANT === "dev";
 const SCHEME = IS_DEV ? "kizuna-dev" : "kizuna";
 
-export default ({ config }: ConfigContext): ExpoConfig => ({
+export default ({ config }: ConfigContext): ExpoConfig => {
+  assertEasBuildEnv();
+  return {
   ...config,
   name: IS_DEV ? "Kizuna Dev" : "Kizuna",
   slug: "kizuna",
   owner: "kl0renn",
-  version: "1.1.7",
+  version: "1.1.8",
   scheme: SCHEME,
   orientation: "portrait",
   icon: "./assets/icon.png",
@@ -41,7 +62,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   updates: { url: process.env.EAS_UPDATES_URL ?? `https://u.expo.dev/${EAS_PROJECT_ID}` },
   android: {
     package: IS_DEV ? "com.kizunatracker.app.dev" : "com.kizunatracker.app",
-    versionCode: 13,
+    versionCode: 14,
     permissions: ["android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"],
     adaptiveIcon: {
       backgroundColor: "#FAFAFA",
@@ -68,4 +89,5 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ["expo-alternate-app-icons", appIconPluginEntries()],
   ],
   extra: { eas: { projectId: process.env.EAS_PROJECT_ID ?? EAS_PROJECT_ID } },
-});
+};
+};

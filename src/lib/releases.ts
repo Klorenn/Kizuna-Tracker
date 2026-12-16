@@ -65,7 +65,7 @@ export const RELEASES: readonly Release[] = [
     ],
     internal: [
       'Panel de admin en el teléfono: las secciones pasan a una barra inferior, como las pestañas de la app.',
-      'App nativa 1.1.5 (versionCode 11): offline Hoy + íconos Plus. 1.1.6 (12): soft-fail goBack. 1.1.7 (13): soft-fail con grace/navOk + shell app-wide (casi todas las pantallas visitadas).',
+      'App nativa 1.1.5 (versionCode 11): offline Hoy + íconos Plus. 1.1.6 (12): soft-fail goBack. 1.1.7 (13): soft-fail con grace/navOk + shell app-wide — crash on open en @kl0renn/kizuna sin EXPO_PUBLIC_*/GOOGLE_SERVICES_JSON. 1.1.8 (14): EAS env restaurado + assert en build.',
       'App nativa 1.1.5: al abrir sin conexión carga Hoy con las cookies y la copia offline de la web (antes mostraba Sin conexión). Solo si ese usuario ya abrió la app con internet en ese teléfono. La carga offline no manda X-Kizuna-Native (ese header en Android podía saltarse el service worker) y usa cacheMode LOAD_CACHE_ELSE_NETWORK.',
       'Fondo tras logout nativo: el wipe de cookies borra `bg`; el espejo kizuna:bg en localStorage (RestoreBackground) lo vuelve a poner al entrar. La foto propia sigue solo en el teléfono (kizuna:bg-photo), sin sync a cuenta.',
       'Ciclo offline 1 (shell): SW cachea las 5 pestañas (kizuna-shell, NetworkFirst); BottomNav hard-nav offline; quantity en localStorage (+ migrate session); copy/banner needs-network; nativo soft-fail con goBack sin matar el shell. Deploy web + APK 1.1.6.',
