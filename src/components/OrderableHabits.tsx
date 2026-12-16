@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { moveHabit } from "@/app/(app)/habitos/actions";
 import { focusAfterMove, movedAnnouncement, moveInList, type OrderItem } from "@/lib/habit-order";
+import { assertOnline } from "@/lib/offline-copy";
 import { safeAction } from "@/lib/safe-action";
 
 const RETRY = "No pudimos cambiar el orden. Inténtalo de nuevo.";
@@ -47,6 +48,7 @@ export function OrderableHabits({
 
   function move(id: string, dir: "up" | "down") {
     if (busy) return;
+    if (!assertOnline(setError)) return;
     const before = list;
     const next = moveInList(list, id, dir);
     if (next === list) return;

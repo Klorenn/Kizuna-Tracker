@@ -4,6 +4,7 @@ import { Check, Warning } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { setDebtPaid } from "@/app/(app)/deudas/actions";
+import { assertOnline } from "@/lib/offline-copy";
 import { Button } from "./ui/Button";
 
 /** Creditor-only control: marks (or unmarks) every given debt as paid. */
@@ -24,6 +25,7 @@ export function DebtButton({
 
   function run() {
     setError(null);
+    if (!assertOnline(setError)) return;
     start(async () => {
       for (const id of debtIds) {
         const r = await setDebtPaid(id, paid);

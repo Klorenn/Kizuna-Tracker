@@ -17,6 +17,7 @@ import {
   type OpenTerms,
   type StakeCategory,
 } from "@/lib/challenge-form";
+import { assertOnline } from "@/lib/offline-copy";
 import { ExistingChallengeNotice } from "./ExistingChallengeNotice";
 import { HabitIcon } from "./habit-icon";
 import { Button } from "./ui/Button";
@@ -209,6 +210,7 @@ export function ChallengeForm({
   }
 
   function submit() {
+    if (!assertOnline(setError)) return;
     start(async () => {
       setError(null);
       if (createMode === "sub") {

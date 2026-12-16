@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/Input";
 import { Toggle } from "@/components/ui/Toggle";
 import { DEFAULT_HABIT_COLOR, toHabitColor } from "@/domain/habit-colors";
 import { GROUP_LIMITS, type GroupActions, type GroupDraft } from "@/lib/groups-contract";
+import { assertOnline } from "@/lib/offline-copy";
 import { toGroupIcon } from "../list/format";
 import { ErrorLine } from "../list/parts";
 import { HabitChoice } from "./HabitChoice";
@@ -168,6 +169,7 @@ export function GroupForm({
     if (inflight.current) return;
     setAttempted(true);
     setServerError(null);
+    if (!assertOnline(setServerError)) return;
     start(async () => {
       // runCreate holds the guard; on success it stays locked until the page navigates away
       const r = await runCreate({

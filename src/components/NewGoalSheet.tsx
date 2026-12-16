@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createGoal } from "@/app/(app)/metas/actions";
 import { Button } from "@/components/ui/Button";
+import { assertOnline } from "@/lib/offline-copy";
 import { Input } from "@/components/ui/Input";
 import { Segmented } from "@/components/ui/Segmented";
 import { Sheet } from "@/components/ui/Sheet";
@@ -25,6 +26,7 @@ export function NewGoalSheet({ habits }: { habits: { id: string; name: string }[
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!assertOnline(setError)) return;
     const n = Number(target);
     start(async () => {
       const r = await createGoal({

@@ -4,6 +4,7 @@ import { X } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deleteAllNotifications, deleteNotification } from "@/app/(app)/notificaciones/actions";
+import { assertOnline } from "@/lib/offline-copy";
 
 const FAILED = "No pudimos borrarla. Inténtalo de nuevo.";
 
@@ -11,20 +12,22 @@ const FAILED = "No pudimos borrarla. Inténtalo de nuevo.";
 export function DeleteNotificationButton({ id, title }: { id: string; title: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   return (
     <button
       type="button"
-      aria-label={failed ? `${FAILED} ${title}` : `Borrar: ${title}`}
+      aria-label={error ? `${error} ${title}` : `Borrar: ${title}`}
       disabled={pending}
-      onClick={() =>
+      onClick={() => {
+        setError(null);
+        if (!assertOnline(setError)) return;
         start(async () => {
           const r = await deleteNotification(id);
-          setFailed(!r.ok);
+          setError(r.ok ? null : FAILED);
           if (r.ok) router.refresh();
-        })
-      }
-      className={`-mr-3 flex size-11 shrink-0 items-center justify-center disabled:opacity-40 ${failed ? "text-alert-text" : "text-muted hover:text-ink"}`}
+        });
+      }}
+      className={`-mr-3 flex size-11 shrink-0 items-center justify-center disabled:opacity-40 ${error ? "text-alert-text" : "text-muted hover:text-ink"}`}
     >
       <X size={18} weight="light" aria-hidden />
     </button>
@@ -64,14 +67,16 @@ export function ClearNotificationsButton() {
         <button
           type="button"
           disabled={pending}
-          onClick={() =>
+          onClick={() => {
+            setError(null);
+            if (!assertOnline(setError)) return;
             start(async () => {
               const r = await deleteAllNotifications();
               if (!r.ok) return setError(r.error);
               setConfirming(false);
               router.refresh();
-            })
-          }
+            });
+          }}
           className="section-label min-h-11 px-3 text-alert-text disabled:opacity-60"
         >
           Sí, borrar

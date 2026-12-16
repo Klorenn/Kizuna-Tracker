@@ -6,6 +6,7 @@ import { createTrip } from "@/app/(app)/mapa/actions";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
+import { assertOnline } from "@/lib/offline-copy";
 
 export function CreateTrip({ outings }: { outings: { id: string; placeName: string }[] }) {
   const router = useRouter();
@@ -23,6 +24,7 @@ export function CreateTrip({ outings }: { outings: { id: string; placeName: stri
   function submit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
+    if (!assertOnline(setError)) return;
     start(async () => {
       const result = await createTrip({ name, outingIds: picked });
       if (!result.ok) {

@@ -1,3 +1,5 @@
+import { isOffline } from "@/lib/offline-queue";
+
 /**
  * Short offline UX lines (español, tú). Banner + “needs network” for actions
  * the cycle-1 queues do not cover (foto, reacciones, pasos, etc.).
@@ -11,3 +13,22 @@ export const OFFLINE_COPY = {
   /** Toast / inline when the person taps something we do not queue offline. */
   needsNetwork: "Esto necesita internet.",
 } as const;
+
+/**
+ * If the device is offline, notifies with `needsNetwork` and returns false.
+ * If online, returns true. Use before mutations that are not queued.
+ */
+export function assertOnline(notify: (message: string) => void): boolean {
+  if (!isOffline()) return true;
+  notify(OFFLINE_COPY.needsNetwork);
+  return false;
+}
+
+/**
+ * Runs `action` only when online; otherwise notifies and returns false.
+ */
+export function guardOnline(notify: (message: string) => void, action: () => void): boolean {
+  if (!assertOnline(notify)) return false;
+  action();
+  return true;
+}

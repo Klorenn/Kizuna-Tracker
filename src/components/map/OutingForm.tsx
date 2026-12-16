@@ -6,6 +6,7 @@ import { createOuting, logVisit, updateOuting, updateVisit } from "@/app/(app)/m
 import { cleanVisitDay, datesInsideMonth, monthEndOf, validateOutingDraft, type PlacePick } from "@/domain/outings";
 import type { LocalDate } from "@/domain/types";
 import { Button } from "@/components/ui/Button";
+import { assertOnline } from "@/lib/offline-copy";
 import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
 
@@ -108,6 +109,7 @@ export function OutingForm({
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (!assertOnline(setError)) return;
     if (!place) {
       setError("No encontramos ese lugar.");
       return;

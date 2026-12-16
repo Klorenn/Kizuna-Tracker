@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { archiveHabit, setHabitVisibility } from "@/app/(app)/habitos/actions";
 import type { Visibility } from "@/domain/presets";
+import { assertOnline } from "@/lib/offline-copy";
 import { DeleteHabitButton } from "./DeleteHabitButton";
 import { VisibilityPicker } from "./VisibilityPicker";
 import { Button } from "./ui/Button";
@@ -27,6 +28,7 @@ export function HabitSettings({
   const [pending, start] = useTransition();
 
   function change(next: Visibility) {
+    if (!assertOnline(setError)) return;
     const previous = value;
     setValue(next);
     setError(null);
@@ -40,6 +42,10 @@ export function HabitSettings({
   }
 
   function archive() {
+    if (!assertOnline(setError)) {
+      setConfirm(false);
+      return;
+    }
     start(async () => {
       const r = await archiveHabit(habitId);
       if (!r.ok) {

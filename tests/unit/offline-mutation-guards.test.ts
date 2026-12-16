@@ -1,0 +1,52 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const root = join(import.meta.dirname, "../..");
+
+/** Key visible mutations must call assertOnline so offline never fails in silence. */
+const GUARDED = [
+  "src/components/HabitRow.tsx",
+  "src/components/friends/ReactionBar.tsx",
+  "src/components/HabitForm.tsx",
+  "src/components/DeleteHabitButton.tsx",
+  "src/components/HabitSettings.tsx",
+  "src/components/OrderableHabits.tsx",
+  "src/components/ChallengeCard.tsx",
+  "src/components/ChallengeForm.tsx",
+  "src/components/ChallengeItemRow.tsx",
+  "src/components/NewGoalSheet.tsx",
+  "src/components/GoalCard.tsx",
+  "src/components/DebtButton.tsx",
+  "src/components/MarkReadButton.tsx",
+  "src/components/NotificationDelete.tsx",
+  "src/components/map/OutingForm.tsx",
+  "src/components/map/CreateTrip.tsx",
+  "src/components/groups/create/GroupForm.tsx",
+  "src/components/groups/join/InvitePreviewView.tsx",
+] as const;
+
+describe("offline mutation guards", () => {
+  it("wired components call assertOnline", () => {
+    for (const file of GUARDED) {
+      const src = readFileSync(join(root, file), "utf8");
+      expect(src, file).toContain("assertOnline");
+    }
+  });
+
+  it("HabitRow still queues plain check-in and does not block quantity", () => {
+    const src = readFileSync(join(root, "src/components/HabitRow.tsx"), "utf8");
+    expect(src).toContain("sendOrKeep");
+    expect(src).toContain("offlineQueue.add");
+    expect(src).toMatch(/function toggleItem[\s\S]*assertOnline/);
+    expect(src).toMatch(/function openSheet[\s\S]*assertOnline/);
+    // quantity control has its own queue — no assertOnline around QuantityControl
+    const qtyBlock = src.slice(src.indexOf("{quantity ?"), src.indexOf("</QuantityControl>"));
+    expect(qtyBlock).not.toContain("assertOnline");
+  });
+
+  it("ReactionBar guards before optimistic react", () => {
+    const src = readFileSync(join(root, "src/components/friends/ReactionBar.tsx"), "utf8");
+    expect(src).toMatch(/function pick[\s\S]*assertOnline[\s\S]*applyReaction/);
+  });
+});

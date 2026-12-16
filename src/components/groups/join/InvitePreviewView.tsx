@@ -9,6 +9,7 @@ import type { GroupActions, GroupHabitChoice, GroupInvitePreview } from "@/lib/g
 import { HabitChoice } from "../create/HabitChoice";
 import { commitmentLine, memberCountLabel } from "../list/format";
 import { ErrorLine, GroupIconTile, NumText } from "../list/parts";
+import { assertOnline } from "@/lib/offline-copy";
 import { JOIN_ERRORS, runJoin } from "./logic";
 
 export const CONSENT_LINE = "Los miembros verán tus registros y fotos de este hábito.";
@@ -106,6 +107,7 @@ export function InvitePreviewView({
   function join() {
     if (inflight.current) return;
     setError(null);
+    if (!assertOnline(setError)) return;
     start(async () => {
       // runJoin holds the guard; on success it stays locked until the page navigates away
       const r = await runJoin({

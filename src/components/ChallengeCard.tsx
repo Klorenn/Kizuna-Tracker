@@ -17,6 +17,7 @@ import {
   type PendingItem,
 } from "@/lib/item-accept";
 import { stakeLabel } from "@/lib/challenge-form";
+import { assertOnline } from "@/lib/offline-copy";
 import type { CardItem } from "@/lib/retos-cards";
 import { Avatar } from "./ui/Avatar";
 import { Button } from "./ui/Button";
@@ -238,8 +239,9 @@ function IncomingCard({ data }: { data: ChallengeCardData }) {
 
   // the actions revalidate /retos: no router refresh needed
   function decline() {
+    setError(null);
+    if (!assertOnline(setError)) return;
     start(async () => {
-      setError(null);
       const r = await respondChallenge(data.id, false);
       if (!r.ok) setError(r.error);
     });
@@ -247,6 +249,7 @@ function IncomingCard({ data }: { data: ChallengeCardData }) {
   function accept() {
     const ready = acceptSelectionReady(selection);
     if (!ready.ok) return setError(ready.error);
+    if (!assertOnline(setError)) return;
     start(async () => {
       setError(null);
       const r = legacy
@@ -385,14 +388,15 @@ function OutgoingCard({ data }: { data: ChallengeCardData }) {
       <Button
         variant="secondary"
         disabled={busy}
-        onClick={() =>
+        onClick={() => {
+          setError(null);
+          if (!assertOnline(setError)) return;
           start(async () => {
-            setError(null);
             const r = await requestCancel(data.id);
             if (r.ok) router.refresh();
             else setError(r.error);
-          })
-        }
+          });
+        }}
       >
         Cancelar propuesta
       </Button>
@@ -422,8 +426,9 @@ export function DeleteChallengeButton({
         disabled={busy}
         onClick={() => {
           if (!window.confirm(`¿Eliminar el reto con ${otherName}? No se puede deshacer.`)) return;
+          setError(null);
+          if (!assertOnline(setError)) return;
           start(async () => {
-            setError(null);
             const r = await deleteChallenge(id);
             if (!r.ok) return setError(r.error);
             if (leave) router.replace("/retos");
@@ -473,8 +478,9 @@ export function CancelChallengeButton({
             ? `¿Cancelar el reto con ${otherName}?`
             : `¿Pedir a ${otherName} cancelar el reto? Se cancela cuando los dos lo confirmen.`;
           if (!window.confirm(msg)) return;
+          setError(null);
+          if (!assertOnline(setError)) return;
           start(async () => {
-            setError(null);
             const r = await requestCancel(id);
             if (!r.ok) return setError(r.error);
             if (!r.cancelled) setAsked(true);

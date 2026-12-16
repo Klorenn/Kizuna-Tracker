@@ -4,6 +4,7 @@ import { Trash, Warning } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deleteHabit } from "@/app/(app)/habitos/actions";
+import { assertOnline } from "@/lib/offline-copy";
 import { Button } from "./ui/Button";
 import { Checkbox } from "./ui/Checkbox";
 import { Sheet } from "./ui/Sheet";
@@ -39,6 +40,7 @@ export function DeleteHabitButton({
 
   function remove() {
     setError(null);
+    if (!assertOnline(setError)) return;
     start(async () => {
       const r = await deleteHabit(habitId, from);
       if (!r.ok) {

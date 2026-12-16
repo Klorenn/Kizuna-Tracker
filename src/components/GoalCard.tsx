@@ -4,6 +4,7 @@ import { Archive } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { archiveGoal } from "@/app/(app)/metas/actions";
 import { CatJump } from "@/components/brand/CatJump";
+import { assertOnline } from "@/lib/offline-copy";
 import { IconButton } from "@/components/ui/IconButton";
 import { ProgressRing } from "@/components/ui/ProgressRing";
 import type { HabitColor } from "@/domain/habit-colors";
@@ -34,6 +35,7 @@ export function GoalCard({ goal, archivable = true }: { goal: GoalView; archivab
 
   function archive() {
     setError(null);
+    if (!assertOnline(setError)) return;
     start(async () => {
       const r = await archiveGoal(goal.id);
       if (!r.ok) setError(r.error);

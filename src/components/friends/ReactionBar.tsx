@@ -3,8 +3,7 @@
 import { Warning } from "@phosphor-icons/react";
 import { useRef, useState, useTransition } from "react";
 import { reactToCheckin } from "@/app/(app)/amigos/social-actions";
-import { OFFLINE_COPY } from "@/lib/offline-copy";
-import { isOffline } from "@/lib/offline-queue";
+import { assertOnline } from "@/lib/offline-copy";
 import {
   applyReaction,
   REACTIONS,
@@ -42,10 +41,7 @@ export function ReactionBar({ checkinId, initial }: { checkinId: string; initial
   }
 
   function pick(emoji: ReactionEmoji) {
-    if (isOffline()) {
-      setError(OFFLINE_COPY.needsNetwork);
-      return;
-    }
+    if (!assertOnline(setError)) return;
     const next = summary.mine === emoji ? null : emoji;
     const seq = sync.current.seq + 1;
     sync.current = { ...sync.current, seq };

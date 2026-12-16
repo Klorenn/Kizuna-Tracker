@@ -19,6 +19,7 @@ import { startsOnError } from "@/domain/habit-start";
 import { LOG_TYPES, LOG_TYPE_LABEL, type LogType } from "@/domain/logs";
 import type { QuantityConfig } from "@/domain/quantity";
 import { draftExtraError } from "@/lib/habit-draft-checks";
+import { assertOnline } from "@/lib/offline-copy";
 import { TYPED_AMOUNT_COPY, type GoalIssue } from "@/lib/quantity-queue";
 import { ColorPicker } from "./ColorPicker";
 import { IconPicker } from "./IconPicker";
@@ -127,6 +128,7 @@ export function HabitForm({
   }
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!assertOnline(setError)) return;
     // an unusable goal arrives as NaN: the lock reason only when it is a valid number below the lock;
     // an empty or non-numeric goal gets the invalid-number message
     if (quantityLockedReason && draft.logType === "quantity" && draft.quantity && !Number.isFinite(draft.quantity.target)) {

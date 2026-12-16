@@ -25,7 +25,7 @@ import {
 } from "@/domain/optimistic-toggle";
 import { baseSubtitle, habitSubtitle, undoLosesCopy, type TodayItem, type TodayRow } from "@/domain/today";
 import { logEntryHref } from "@/lib/log-text";
-import { OFFLINE_COPY } from "@/lib/offline-copy";
+import { assertOnline } from "@/lib/offline-copy";
 import { isOffline, localDay, offlineQueue, pendingDone } from "@/lib/offline-queue";
 import type { PickerBook } from "@/lib/reading-books";
 import { addLogOffered, habitRowPropsEqual } from "./habit-row-equal";
@@ -175,13 +175,19 @@ function HabitRowView({
   // what the user last asked for: a tap while an action is in flight acts on this, not on the stale confirmed state
   const current = queue.current.intent ?? queue.current.target ?? confirmed;
 
+  /** Sheets / foto need the network; plain check-in and quantity keep their offline queues. */
+  function openSheet(next: OpenSheet) {
+    if (!assertOnline(showToast)) return;
+    setSheet(next);
+  }
+
   function toggle() {
     setError(null);
     if (!current) {
-      if (readingFlow) return setSheet({ type: "reading", mode: { kind: "checkin", habitId: row.id } });
-      if (timeFlow) return setSheet({ type: "time", mode: { kind: "checkin", habitId: row.id } });
-      if (watchFlow) return setSheet({ type: "watch", mode: { kind: "checkin", habitId: row.id } });
-      if (cardioFlow) return setSheet({ type: "cardio", mode: { kind: "checkin" } });
+      if (readingFlow) return openSheet({ type: "reading", mode: { kind: "checkin", habitId: row.id } });
+      if (timeFlow) return openSheet({ type: "time", mode: { kind: "checkin", habitId: row.id } });
+      if (watchFlow) return openSheet({ type: "watch", mode: { kind: "checkin", habitId: row.id } });
+      if (cardioFlow) return openSheet({ type: "cardio", mode: { kind: "checkin" } });
     }
     if (current && undoCopy) return setConfirmUndo(true);
     run();
@@ -226,6 +232,7 @@ function HabitRowView({
 
   function toggleItem(item: TodayItem) {
     setError(null);
+    if (!assertOnline(setError)) return;
     const step = tapQueue(itemQueues.current[item.id] ?? IDLE_QUEUE, item.checked);
     itemQueues.current[item.id] = step.queue;
     if (step.run) sendItem(item.id, step.run, step.shown!);
@@ -251,9 +258,8 @@ function HabitRowView({
 
   /** Photo check-in is not queued offline (cycle 1): say so instead of opening a dead camera. */
   function onPhotoIntent(e: React.MouseEvent) {
-    if (!isOffline()) return;
+    if (assertOnline(showToast)) return;
     e.preventDefault();
-    showToast(OFFLINE_COPY.needsNetwork);
   }
 
   // what sits at the right edge of the row
@@ -282,7 +288,7 @@ function HabitRowView({
       <button
         type="button"
         aria-label={`+ Tiempo: ${row.name}`}
-        onClick={() => setSheet({ type: "time", mode: { kind: "add", habitId: row.id } })}
+        onClick={() => openSheet({ type: "time", mode: { kind: "add", habitId: row.id } })}
         className={ACTION}
       >
         + Tiempo
@@ -293,7 +299,7 @@ function HabitRowView({
       <button
         type="button"
         aria-label={`+ Salida: ${row.name}`}
-        onClick={() => setSheet({ type: "cardio", mode: { kind: "add", checkinId } })}
+        onClick={() => openSheet({ type: "cardio", mode: { kind: "add", checkinId } })}
         className={ACTION}
       >
         + Salida
@@ -305,7 +311,7 @@ function HabitRowView({
         <button
           type="button"
           onClick={() =>
-            setSheet({ type: "reading", mode: { kind: "edit", checkinId: reading.checkinId!, entry: reading.entry } })
+            openSheet({ type: "reading", mode: { kind: "edit", checkinId: reading.checkinId!, entry: reading.entry } })
           }
           className={ACTION}
         >

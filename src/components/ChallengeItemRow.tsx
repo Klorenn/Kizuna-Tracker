@@ -6,6 +6,7 @@ import { respondChallengeItem, withdrawChallengeItem } from "@/app/(app)/retos/a
 import { AcceptOptions } from "@/components/AcceptOptions";
 import { defaultAcceptSelection } from "@/lib/challenge-accept";
 import { eligibleFor, itemRowText, itemSummary, type ItemRowData } from "@/lib/item-accept";
+import { assertOnline } from "@/lib/offline-copy";
 import { Button } from "./ui/Button";
 import { Sheet } from "./ui/Sheet";
 
@@ -32,14 +33,16 @@ export function ChallengeItemRow({
   const [choice, setChoice] = useState(() => defaultAcceptSelection(item.theirName, choices).selected);
   const text = itemRowText(item, otherName);
 
-  const run = (fn: () => Promise<{ ok: true } | { ok: false; error: string }>, closeSheet = false) =>
+  const run = (fn: () => Promise<{ ok: true } | { ok: false; error: string }>, closeSheet = false) => {
+    setError(null);
+    if (!assertOnline(setError)) return;
     start(async () => {
-      setError(null);
       const r = await fn();
       if (r.ok) {
         if (closeSheet) setSheet(false);
       } else setError(r.error);
     });
+  };
 
   // the picker only holds existing habits: a "Crear" selection is not offered here
   const picked = choices.some((h) => h.id === choice) ? choice : (choices[0]?.id ?? "");
