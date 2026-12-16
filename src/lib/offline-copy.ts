@@ -5,7 +5,7 @@
 export const OFFLINE_COPY = {
   /** Pill while the device has no connection. */
   bannerOffline:
-    "Sin conexión. Hábitos simples y sumas se guardan; el resto muestra lo último o necesita red.",
+    "Sin conexión. Puedes mirar las pantallas que ya abriste. Hábitos simples y sumas se guardan; las acciones que cambian datos pueden necesitar red.",
   /** Brief confirmation after the connection returns. */
   bannerOnline: "Conexión recuperada. Ya estás en línea.",
   /** Toast / inline when the person taps something we do not queue offline. */

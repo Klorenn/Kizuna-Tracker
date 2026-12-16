@@ -1,6 +1,6 @@
 import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
-import Link from "next/link";
 import type { ReactNode } from "react";
+import { OfflineLink } from "@/components/OfflineLink";
 
 export type LegalSection = { title: string; body: ReactNode[] };
 
@@ -37,15 +37,15 @@ export function LegalPage({
 }) {
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-10 pt-1">
-      <Link href="/" className="flex h-11 items-center gap-1 text-[17px] text-accent">
+      <OfflineLink href="/" className="flex h-11 items-center gap-1 text-[17px] text-accent">
         <CaretLeft size={20} weight="light" aria-hidden />
         Kizuna
-      </Link>
+      </OfflineLink>
       <h1 className="text-display font-semibold text-ink">{title}</h1>
       {children}
-      <Link href={other.href} className="text-small text-accent">
+      <OfflineLink href={other.href} className="text-small text-accent">
         {other.label}
-      </Link>
+      </OfflineLink>
     </main>
   );
 }

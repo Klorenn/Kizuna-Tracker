@@ -25,6 +25,17 @@ describe('handleOfflineShellClick', () => {
     expect(assign).toHaveBeenCalledExactlyOnceWith('/perfil/ajustes')
   })
 
+  it('offline: hard-navigates deeper shells (mapa, hábito, reto)', () => {
+    const preventDefault = vi.fn()
+    const assign = vi.fn()
+    expect(handleOfflineShellClick({ preventDefault }, '/mapa', false, assign)).toBe(true)
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/mapa')
+    assign.mockClear()
+    preventDefault.mockClear()
+    expect(handleOfflineShellClick({ preventDefault }, '/habitos/abc/editar', false, assign)).toBe(true)
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/habitos/abc/editar')
+  })
+
   it('handleOfflineTabClick stays an alias of handleOfflineShellClick', () => {
     expect(handleOfflineTabClick).toBe(handleOfflineShellClick)
   })

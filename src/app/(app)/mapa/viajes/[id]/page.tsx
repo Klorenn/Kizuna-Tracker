@@ -1,6 +1,6 @@
 import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { redirect } from "next/navigation";
 import { addTripStop } from "@/app/(app)/mapa/actions";
 import { LoadFailed } from "@/components/LoadFailed";
@@ -40,10 +40,10 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
   if (!trips.ok) {
     return (
       <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-1">
-        <Link href="/mapa" className="flex h-11 items-center gap-1 text-[17px] text-accent">
+        <OfflineLink href="/mapa" className="flex h-11 items-center gap-1 text-[17px] text-accent">
           <CaretLeft size={20} weight="light" aria-hidden />
           Mapa
-        </Link>
+        </OfflineLink>
         <LoadFailed href={`/mapa/viajes/${id}`} />
       </main>
     );
@@ -52,10 +52,10 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
   if (!trip) {
     return (
       <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-1">
-        <Link href="/mapa" className="flex h-11 items-center gap-1 text-[17px] text-accent">
+        <OfflineLink href="/mapa" className="flex h-11 items-center gap-1 text-[17px] text-accent">
           <CaretLeft size={20} weight="light" aria-hidden />
           Mapa
-        </Link>
+        </OfflineLink>
         <h1 className="text-display font-semibold text-ink">Viaje</h1>
         <p className="text-body text-muted">No encontramos ese viaje.</p>
       </main>
@@ -68,10 +68,10 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-1">
-      <Link href="/mapa" className="flex h-11 items-center gap-1 text-[17px] text-accent">
+      <OfflineLink href="/mapa" className="flex h-11 items-center gap-1 text-[17px] text-accent">
         <CaretLeft size={20} weight="light" aria-hidden />
         Mapa
-      </Link>
+      </OfflineLink>
       <h1 className="text-display font-semibold text-ink">{trip.name}</h1>
       {span ? <p className="text-small text-muted">{rangeText(span.startsOn, span.endsOn)}</p> : null}
       <TripLink tripId={trip.id} link={trip.link} canEdit={trip.isOwner} />

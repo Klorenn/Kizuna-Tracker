@@ -2,7 +2,7 @@ import { CaretLeft, Check } from "@phosphor-icons/react/dist/ssr";
 import { CatAnimation } from "@/components/brand/CatAnimation";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { redirect } from "next/navigation";
 import { LoadFailed } from "@/components/LoadFailed";
 import { InviteCompanion } from "@/components/map/InviteCompanion";
@@ -114,10 +114,10 @@ async function signedPhotos(
 function Shell({ children }: { children: ReactNode }) {
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-1">
-      <Link href="/perfil" className="flex h-11 items-center gap-1 text-[17px] text-accent">
+      <OfflineLink href="/perfil" className="flex h-11 items-center gap-1 text-[17px] text-accent">
         <CaretLeft size={20} weight="light" aria-hidden />
         Perfil
-      </Link>
+      </OfflineLink>
       <h1 className="text-display font-semibold text-ink">Mapa</h1>
       {children}
     </main>
@@ -410,9 +410,9 @@ export default async function MapaPage({
                 <h2 className="text-body font-medium text-ink">Viajes</h2>
                 <ListCard>
                   {trips.data.map((trip) => (
-                    <Link key={trip.id} href={`/mapa/viajes/${trip.id}`} className="flex min-h-[52px] items-center border-b border-line px-4 py-3 text-body text-ink">
+                    <OfflineLink key={trip.id} href={`/mapa/viajes/${trip.id}`} className="flex min-h-[52px] items-center border-b border-line px-4 py-3 text-body text-ink">
                       {trip.name}
-                    </Link>
+                    </OfflineLink>
                   ))}
                 </ListCard>
               </section>

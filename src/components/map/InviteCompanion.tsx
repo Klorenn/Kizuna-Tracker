@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { useRouter } from "next/navigation";
 import { inviteCompanion } from "@/app/(app)/mapa/actions";
 import { Sheet } from "@/components/ui/Sheet";
@@ -25,9 +25,9 @@ export function InviteCompanion({
       </button>
       <Sheet open={open} title="Invitar" onClose={() => setOpen(false)}>
         {friends.length === 0 ? (
-          <Link href="/amigos" className="text-body text-accent">
+          <OfflineLink href="/amigos" className="text-body text-accent">
             Todavía no tienes amigos para invitar.
-          </Link>
+          </OfflineLink>
         ) : (
           <ul className="flex flex-col">
             {friends.map((friend) => (

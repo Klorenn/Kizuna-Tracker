@@ -1,6 +1,6 @@
 import { CaretRight } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { redirect } from "next/navigation";
 import { SentRequestRow } from "@/components/FriendActions";
 import { FriendRequestRow } from "@/components/FriendRequestRow";
@@ -47,7 +47,7 @@ function PersonLink({
   return (
     <div className="flex min-w-0 flex-1 items-center gap-3">
       <Avatar name={name} src={avatar} preset={preset} />
-      <Link
+      <OfflineLink
         href={`/@${username}`}
         className="flex min-h-11 min-w-0 flex-1 items-center rounded-md focus-visible:outline-offset-[-2px]"
       >
@@ -64,7 +64,7 @@ function PersonLink({
         </span>
       </span>
       {chevron ? <CaretRight size={18} weight="light" aria-hidden className="-mr-1 shrink-0 text-muted" /> : null}
-      </Link>
+      </OfflineLink>
     </div>
   );
 }

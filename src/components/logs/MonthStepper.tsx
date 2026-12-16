@@ -1,5 +1,5 @@
 import { CaretLeft, CaretRight } from "@phosphor-icons/react/dist/ssr";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { monthTitle, type MonthKey } from "@/domain/calendar";
 
 const button = "inline-flex size-11 shrink-0 items-center justify-center rounded-md";
@@ -18,9 +18,9 @@ export function MonthStepper({
   return (
     <nav aria-label="Mes" className="flex items-center gap-1">
       {prevHref ? (
-        <Link href={prevHref} scroll={false} aria-label="Mes anterior" className={`${button} text-ink hover:bg-field`}>
+        <OfflineLink href={prevHref} scroll={false} aria-label="Mes anterior" className={`${button} text-ink hover:bg-field`}>
           <CaretLeft size={20} weight="light" aria-hidden />
-        </Link>
+        </OfflineLink>
       ) : (
         <span aria-hidden className={`${button} text-outline-strong opacity-60`}>
           <CaretLeft size={20} weight="light" />
@@ -33,9 +33,9 @@ export function MonthStepper({
         {title.name} <span className="font-mono text-[15px] font-medium tracking-normal text-muted">{title.year}</span>
       </h2>
       {nextHref ? (
-        <Link href={nextHref} scroll={false} aria-label="Mes siguiente" className={`${button} text-ink hover:bg-field`}>
+        <OfflineLink href={nextHref} scroll={false} aria-label="Mes siguiente" className={`${button} text-ink hover:bg-field`}>
           <CaretRight size={20} weight="light" aria-hidden />
-        </Link>
+        </OfflineLink>
       ) : (
         <span aria-hidden className={`${button} text-outline-strong opacity-60`}>
           <CaretRight size={20} weight="light" />

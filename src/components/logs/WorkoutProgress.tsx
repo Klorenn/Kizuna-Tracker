@@ -1,5 +1,5 @@
 import { Barbell, CaretRight } from "@phosphor-icons/react/dist/ssr";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { logEntryHref } from "@/components/logs/DayLogDetail";
 import { ProgressStat, TodayEntryLink, progressLink } from "@/components/logs/ReadingProgress";
 import { Card } from "@/components/ui/Card";
@@ -68,7 +68,7 @@ export function WorkoutProgress({
         <ProgressStat label="Visitas este mes" value={gymVisits(visits, month)} caption={`${prevName}: ${gymVisits(visits, prevMonth)}`} />
       </div>
       {last ? (
-        <Link
+        <OfflineLink
           href={logEntryHref(habitId, "workout", last.date)}
           aria-label={`Editar el entrenamiento del ${dayLabel(last.date)}`}
           className="flex items-center gap-3 border-t border-line px-4 py-3 transition-colors duration-[120ms] hover:bg-field"
@@ -81,17 +81,17 @@ export function WorkoutProgress({
             </p>
           </div>
           <CaretRight size={18} weight="light" aria-hidden className="shrink-0 text-muted" />
-        </Link>
+        </OfflineLink>
       ) : null}
       {top.length > 0 ? (
         <ul aria-label="Ejercicios más usados">
           {top.map((e) => (
             <li key={e.id}>
-              <Link href={`/resumen/ejercicio/${e.id}`} className={progressLink}>
+              <OfflineLink href={`/resumen/ejercicio/${e.id}`} className={progressLink}>
                 <span className="min-w-0 flex-1 truncate">{e.name}</span>
                 <span className="shrink-0 font-mono text-small text-muted">Mejor {formatKg(e.bestKg)}</span>
                 <CaretRight size={18} weight="light" aria-hidden className="shrink-0 text-muted" />
-              </Link>
+              </OfflineLink>
             </li>
           ))}
         </ul>
@@ -111,10 +111,10 @@ export function WorkoutProgress({
           addLabel={`Registrar entrenamiento · ${dayLabel(pendingDate)}`}
         />
       ) : null}
-      <Link href="/resumen/gimnasio" className={progressLink}>
+      <OfflineLink href="/resumen/gimnasio" className={progressLink}>
         <span className="flex-1">Ver gimnasio por mes</span>
         <CaretRight size={18} weight="light" aria-hidden className="text-muted" />
-      </Link>
+      </OfflineLink>
     </Card>
   );
 }

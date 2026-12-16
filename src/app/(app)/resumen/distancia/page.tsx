@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { ComparisonBars } from "@/components/charts/ComparisonBars";
 import { ProgressLine } from "@/components/charts/ProgressLine";
 import { WeekBars } from "@/components/charts/WeekBars";
@@ -147,9 +147,9 @@ export default async function DistanciaPage({
             body="Cuando registres cuánto avanzaste, lo verás aquí."
             action={
               habit ? (
-                <Link href={`/habitos/${habit.id}`} className="inline-flex h-11 items-center text-small font-medium text-accent">
+                <OfflineLink href={`/habitos/${habit.id}`} className="inline-flex h-11 items-center text-small font-medium text-accent">
                   Ir al hábito
-                </Link>
+                </OfflineLink>
               ) : undefined
             }
           />

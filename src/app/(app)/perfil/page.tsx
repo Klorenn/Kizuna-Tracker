@@ -1,11 +1,10 @@
 import { CaretRight, GearSix, GlobeSimple, MapTrifold, Plus, Receipt } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { redirect } from "next/navigation";
 import { GoalCard } from "@/components/GoalCard";
 import { LoadFailed } from "@/components/LoadFailed";
-import { OfflineLink } from "@/components/OfflineLink";
 import { BodyCard } from "@/components/profile/BodyCard";
 import { ActivityHeatmap } from "@/components/profile/ActivityHeatmap";
 import { HabitStrip } from "@/components/profile/HabitStrip";
@@ -137,7 +136,7 @@ export default async function PerfilPage() {
             <MiniStat label="Retos ganados" value={record.won} />
             <MiniStat label="Retos perdidos" value={record.lost} />
           </div>
-          <Link
+          <OfflineLink
             href="/deudas"
             className="flex min-h-[52px] items-center gap-3 border-t border-line px-4 py-2 transition-colors duration-[120ms] hover:bg-field focus-visible:outline-offset-[-2px]"
           >
@@ -150,7 +149,7 @@ export default async function PerfilPage() {
               </span>
             </span>
             <CaretRight size={18} weight="light" aria-hidden className="-mr-1 shrink-0 text-muted" />
-          </Link>
+          </OfflineLink>
         </Card>
       </section>
 

@@ -1,11 +1,11 @@
 import { Bell } from "@phosphor-icons/react/dist/ssr";
-import Link from "next/link";
 import { Suspense } from "react";
+import { OfflineLink } from "@/components/OfflineLink";
 import { createServerClient } from "@/lib/supabase/server";
 
 function BellLink({ unread }: { unread: number }) {
   return (
-    <Link
+    <OfflineLink
       href="/notificaciones"
       aria-label={unread > 0 ? `Notificaciones, ${unread} sin leer` : "Notificaciones"}
       className="relative inline-flex size-11 shrink-0 items-center justify-center rounded-full border-[1.5px] border-accent text-ink hover:bg-accent-soft"
@@ -17,7 +17,7 @@ function BellLink({ unread }: { unread: number }) {
           className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-paper bg-accent"
         />
       ) : null}
-    </Link>
+    </OfflineLink>
   );
 }
 

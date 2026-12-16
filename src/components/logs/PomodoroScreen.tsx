@@ -11,7 +11,7 @@ import {
   SpeakerSlash,
   Warning,
 } from "@phosphor-icons/react";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sendPomodoroBlock } from "@/app/(app)/registros/time-actions";
 import { CatAnimation } from "@/components/brand/CatAnimation";
@@ -482,9 +482,9 @@ function Timer({
       {state.phase !== "idle" && state.phase !== "done" ? (
         <p className="text-center text-small text-muted">
           Los minutos se suman a{" "}
-          <Link href={`/habitos/${habitId}/tiempo`} className="text-accent underline underline-offset-2">
+          <OfflineLink href={`/habitos/${habitId}/tiempo`} className="text-accent underline underline-offset-2">
             tu tiempo de hoy
-          </Link>{" "}
+          </OfflineLink>{" "}
           {measuring ? (mode === "timer" ? "al terminar." : "al terminar y cada 90 minutos.") : "al terminar cada foco."}
         </p>
       ) : null}

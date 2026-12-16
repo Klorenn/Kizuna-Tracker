@@ -1,5 +1,5 @@
 import { CaretRight, Television } from "@phosphor-icons/react/dist/ssr";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { logEntryHref } from "@/components/logs/DayLogDetail";
 import { ProgressStat, TodayEntryLink, progressLink } from "@/components/logs/ReadingProgress";
 import { Card } from "@/components/ui/Card";
@@ -78,14 +78,14 @@ export function WatchProgress({
         </div>
       ) : null}
       {todayEntry ? <TodayEntryLink href={logEntryHref(habitId, "watch", today)} logged={todayEntry.logged} /> : null}
-      <Link href="/series" className={progressLink}>
+      <OfflineLink href="/series" className={progressLink}>
         <span className="flex-1">Series y películas</span>
         <CaretRight size={18} weight="light" aria-hidden className="text-muted" />
-      </Link>
-      <Link href="/resumen/series" className={progressLink}>
+      </OfflineLink>
+      <OfflineLink href="/resumen/series" className={progressLink}>
         <span className="flex-1">Ver series por mes</span>
         <CaretRight size={18} weight="light" aria-hidden className="text-muted" />
-      </Link>
+      </OfflineLink>
     </Card>
   );
 }

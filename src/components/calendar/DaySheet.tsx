@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckCircle, CircleHalf, Clock, ImageBroken, MinusCircle, WarningCircle } from "@phosphor-icons/react";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type RefObject } from "react";
 import { checkInOn, undoCheckIn } from "@/app/(app)/habitos/actions";
@@ -263,14 +263,14 @@ function EmptyDay({
             {target.label}
           </button>
         ) : (
-          <Link href={target.href} className="inline-flex h-11 items-center text-small font-medium text-accent">
+          <OfflineLink href={target.href} className="inline-flex h-11 items-center text-small font-medium text-accent">
             {target.label}
-          </Link>
+          </OfflineLink>
         )
       ) : date === today ? (
-        <Link href="/" className="inline-flex h-11 items-center text-small font-medium text-accent">
+        <OfflineLink href="/" className="inline-flex h-11 items-center text-small font-medium text-accent">
           Ir a Hoy para marcar
-        </Link>
+        </OfflineLink>
       ) : (
         <p className="text-small text-muted">
           {single && habit ? `No marcaste ${habit.name} este día.` : "No marcaste ningún hábito."}

@@ -1,7 +1,7 @@
 "use client";
 
 import { Timer, Warning, X } from "@phosphor-icons/react";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sendPomodoroBlock } from "@/app/(app)/registros/time-actions";
 import { IconButton } from "@/components/ui/IconButton";
@@ -189,7 +189,7 @@ export function PomodoroBanner({
             </button>
           </div>
         ) : (
-          <Link
+          <OfflineLink
             key={r.state.habitId}
             href={`/habitos/${r.state.habitId}/pomodoro`}
             className="flex min-h-11 items-center gap-3 rounded-lg border border-line bg-accent-soft px-4 py-2 text-small text-ink"
@@ -205,7 +205,7 @@ export function PomodoroBanner({
             ) : r.state.phase === "focus" || r.state.phase === "break" ? (
               <BannerClock state={r.state} />
             ) : null}
-          </Link>
+          </OfflineLink>
         ),
       )}
     </div>

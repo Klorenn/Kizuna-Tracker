@@ -1,11 +1,11 @@
 "use client";
 
 import { CaretRight, Plus } from "@phosphor-icons/react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { CatMark } from "@/components/brand/CatMark";
 import { LoadFailed } from "@/components/LoadFailed";
+import { OfflineLink } from "@/components/OfflineLink";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { SectionHeader } from "@/components/ui/SectionHeader";
@@ -42,7 +42,7 @@ function GroupCard({ group, href }: { group: GroupSummary; href: string }) {
   const lines = cardLines(group);
   const muted = group.archived;
   return (
-    <Link href={href} className="block rounded-lg">
+    <OfflineLink href={href} className="block rounded-lg">
       <Card accent={!muted} accentColor={toHabitColor(group.color)} className="flex flex-col gap-3 p-4">
         <div className="flex items-center gap-3">
           <GroupIconTile icon={group.icon} color={group.color} />
@@ -74,7 +74,7 @@ function GroupCard({ group, href }: { group: GroupSummary; href: string }) {
           </div>
         )}
       </Card>
-    </Link>
+    </OfflineLink>
   );
 }
 

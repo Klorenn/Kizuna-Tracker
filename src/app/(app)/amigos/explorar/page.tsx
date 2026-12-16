@@ -1,6 +1,6 @@
 import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { redirect } from "next/navigation";
 import { LoadFailed } from "@/components/LoadFailed";
 import { LONG_QUERY_COPY, PAGE_SIZE, SHORT_QUERY_COPY, loadPeople, normalizeQuery } from "@/lib/discover-data";
@@ -28,10 +28,10 @@ export default async function ExplorarPage({ searchParams }: { searchParams: Pro
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-1">
       <div className="flex flex-col gap-1">
-        <Link href="/amigos" className="-ml-1 flex h-11 w-fit items-center gap-1 pr-2 text-body text-accent">
+        <OfflineLink href="/amigos" className="-ml-1 flex h-11 w-fit items-center gap-1 pr-2 text-body text-accent">
           <CaretLeft size={20} weight="light" aria-hidden />
           Amigos
-        </Link>
+        </OfflineLink>
         <h1 className="text-display font-semibold text-ink">Explorar</h1>
       </div>
 

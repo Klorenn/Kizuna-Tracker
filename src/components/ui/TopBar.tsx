@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
+import { OfflineLink } from "@/components/OfflineLink";
 import { IconButton } from "./IconButton";
 
 /** Back button with an optional step progress bar and "PASO n DE total" counter. */
@@ -18,13 +18,13 @@ export function TopBar({
   return (
     <div className="flex w-full items-center gap-3">
       {backHref ? (
-        <Link
+        <OfflineLink
           href={backHref}
           aria-label="Atrás"
           className="inline-flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-field"
         >
           {icon}
-        </Link>
+        </OfflineLink>
       ) : (
         <IconButton label="Atrás" onClick={onBack}>
           {icon}

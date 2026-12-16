@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Warning, X } from "@phosphor-icons/react";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { respondFriendRequest } from "@/app/(app)/amigos/actions";
@@ -37,7 +37,7 @@ export function FriendRequestRow({
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-3">
         <Avatar name={displayName} src={avatar} preset={avatarPreset} />
-        <Link
+        <OfflineLink
           href={`/@${username}`}
           className="flex min-h-11 min-w-0 flex-1 items-center rounded-md focus-visible:outline-offset-[-2px]"
         >
@@ -45,7 +45,7 @@ export function FriendRequestRow({
             <span className="truncate text-body font-medium text-ink">{displayName}</span>
             <span className="truncate font-mono text-[13px] text-muted">@{username}</span>
           </span>
-        </Link>
+        </OfflineLink>
         <button
           type="button"
           disabled={busy}

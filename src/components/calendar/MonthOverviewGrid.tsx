@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { monthTitle } from "@/domain/calendar";
 import type { HabitColor } from "@/domain/habit-colors";
 import type { MonthOverview, OverviewCell } from "@/lib/calendar-days";
@@ -44,7 +44,7 @@ export function MonthOverviewGrid({
             : `${t.name} ${t.year}: ${o.daysDone} ${days(o.daysDone)} ${what}, mejor racha de ${o.bestRun} ${days(o.bestRun)}`;
         return (
           <li key={o.month}>
-            <Link
+            <OfflineLink
               href={href}
               scroll={false}
               aria-label={label}
@@ -74,7 +74,7 @@ export function MonthOverviewGrid({
                   </span>
                 </span>
               )}
-            </Link>
+            </OfflineLink>
           </li>
         );
       })}

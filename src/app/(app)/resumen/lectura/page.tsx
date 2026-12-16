@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { ComparisonBars } from "@/components/charts/ComparisonBars";
 import { MonthStepper } from "@/components/logs/MonthStepper";
 import { Card } from "@/components/ui/Card";
@@ -126,9 +126,9 @@ export default async function LecturaPage({
             body="Cuando registres qué leíste, lo verás aquí."
             action={
               ctx.readingHabit ? (
-                <Link href={`/habitos/${ctx.readingHabit.id}`} className="inline-flex h-11 items-center text-small font-medium text-accent">
+                <OfflineLink href={`/habitos/${ctx.readingHabit.id}`} className="inline-flex h-11 items-center text-small font-medium text-accent">
                   Ir al hábito
-                </Link>
+                </OfflineLink>
               ) : undefined
             }
           />

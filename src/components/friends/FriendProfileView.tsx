@@ -1,5 +1,5 @@
 import { CaretLeft, CaretRight, Receipt, UsersThree } from "@phosphor-icons/react/dist/ssr";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { FriendKindButton } from "@/components/friends/FriendKindButton";
 import { ActivityHeatmap } from "@/components/profile/ActivityHeatmap";
 import { Card } from "@/components/ui/Card";
@@ -70,10 +70,10 @@ export function FriendProfileView({
   return (
     <main className="mx-auto flex max-w-md flex-col gap-6 px-5 pb-8 pt-1">
       <header className="flex flex-col gap-5">
-        <Link href="/amigos" className="-ml-1 flex h-11 w-fit items-center gap-1 text-[17px] text-accent">
+        <OfflineLink href="/amigos" className="-ml-1 flex h-11 w-fit items-center gap-1 text-[17px] text-accent">
           <CaretLeft size={20} weight="light" aria-hidden />
           Amigos
-        </Link>
+        </OfflineLink>
         <div className="flex items-center gap-4">
           <Avatar name={friend.name} size="XL" src={friend.avatar} preset={friend.avatarPreset} priority />
           <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
@@ -116,14 +116,14 @@ export function FriendProfileView({
             </div>
           )}
           {balance && !challengesFailed ? (
-            <Link
+            <OfflineLink
               href="/deudas"
               className="flex min-h-[52px] items-center gap-3 border-t border-line px-4 py-2 transition-colors duration-[120ms] hover:bg-field focus-visible:outline-offset-[-2px]"
             >
               <Receipt size={20} weight="light" aria-hidden className="shrink-0 text-ink" />
               <span className="min-w-0 flex-1 text-body text-ink">{balance}</span>
               <CaretRight size={18} weight="light" aria-hidden className="-mr-1 shrink-0 text-muted" />
-            </Link>
+            </OfflineLink>
           ) : null}
         </Card>
         )}

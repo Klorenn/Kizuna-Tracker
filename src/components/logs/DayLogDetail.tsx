@@ -8,7 +8,7 @@ import {
   Television,
   Timer,
 } from "@phosphor-icons/react/dist/ssr";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { formatKg1 } from "@/domain/body";
 import { CARDIO_KIND_LABEL, cardioSummary } from "@/domain/cardio";
 import { bookProgress, formatKg, logSubtitle, type LogType } from "@/domain/logs";
@@ -51,22 +51,22 @@ export function DayLogDetail({
   const action =
     logType === "quantity" ? (
       isToday ? (
-        <Link
+        <OfflineLink
           href="/"
           className="-ml-1 inline-flex h-11 items-center gap-1.5 self-start rounded-md px-1 text-small font-medium text-accent"
         >
           <PencilSimple size={16} weight="light" aria-hidden />
           Editar en Hoy
-        </Link>
+        </OfflineLink>
       ) : null
     ) : (
-      <Link
+      <OfflineLink
         href={logEntryHref(habitId, logType, date)}
         className="-ml-1 inline-flex h-11 items-center gap-1.5 self-start rounded-md px-1 text-small font-medium text-accent"
       >
         {log ? <PencilSimple size={16} weight="light" aria-hidden /> : <Plus size={16} weight="light" aria-hidden />}
         {log ? "Editar" : logType === "workout" ? "Registrar entrenamiento" : "Añadir registro"}
-      </Link>
+      </OfflineLink>
     );
 
   if (!log) return action;

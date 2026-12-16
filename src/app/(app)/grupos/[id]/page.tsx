@@ -1,6 +1,6 @@
 import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { notFound, redirect } from "next/navigation";
 import { LoadFailed } from "@/components/LoadFailed";
 import { localDate } from "@/domain/dates";
@@ -53,10 +53,10 @@ export default async function GrupoPage({
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-1">
-      <Link href="/grupos" className="-ml-1 flex h-11 w-fit items-center gap-1 pr-2 text-body text-accent">
+      <OfflineLink href="/grupos" className="-ml-1 flex h-11 w-fit items-center gap-1 pr-2 text-body text-accent">
         <CaretLeft size={20} weight="light" aria-hidden />
         Grupos
-      </Link>
+      </OfflineLink>
       {detail.ok ? (
         <GroupDetail
           detail={detail.data}

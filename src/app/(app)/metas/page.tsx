@@ -1,6 +1,6 @@
 import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { redirect } from "next/navigation";
 import { TZDate } from "@date-fns/tz";
 import { format } from "date-fns";
@@ -46,10 +46,10 @@ export default async function MetasPage() {
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-1">
-      <Link href="/perfil" className="flex h-11 items-center gap-1 text-[17px] text-accent">
+      <OfflineLink href="/perfil" className="flex h-11 items-center gap-1 text-[17px] text-accent">
         <CaretLeft size={20} weight="light" aria-hidden />
         Perfil
-      </Link>
+      </OfflineLink>
       <h1 className="text-display font-semibold text-ink">Metas</h1>
       <MonthFloorRow read={month.ok ? { ok: true, completed: month.data.completed } : { ok: false }} />
 

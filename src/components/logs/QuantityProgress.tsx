@@ -1,5 +1,5 @@
 import { CaretRight, Drop } from "@phosphor-icons/react/dist/ssr";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { ProgressStat, progressLink } from "@/components/logs/ReadingProgress";
 import { Card } from "@/components/ui/Card";
 import { dayLabel, monthTitle, shiftMonth, type MonthKey } from "@/domain/calendar";
@@ -44,10 +44,10 @@ export function QuantityProgress({
           </div>
         </div>
       ) : null}
-      <Link href={`/resumen/cantidad/${habitId}`} className={progressLink}>
+      <OfflineLink href={`/resumen/cantidad/${habitId}`} className={progressLink}>
         <span className="flex-1">Ver por mes</span>
         <CaretRight size={18} weight="light" aria-hidden className="text-muted" />
-      </Link>
+      </OfflineLink>
     </Card>
   );
 }

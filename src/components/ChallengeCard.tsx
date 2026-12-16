@@ -1,7 +1,7 @@
 "use client";
 
 import { CaretRight, Check, Clock, Warning } from "@phosphor-icons/react";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { acceptChallengeWithHabits, deleteChallenge, requestCancel, respondChallenge } from "@/app/(app)/retos/actions";
@@ -138,9 +138,9 @@ export function ChallengeCard({ data }: { data: ChallengeCardData }) {
   return (
     <Card className="flex flex-col gap-3 p-4">
       {data.link === false ? body : (
-        <Link href={`/retos/${data.id}`} className="block">
+        <OfflineLink href={`/retos/${data.id}`} className="block">
           {body}
-        </Link>
+        </OfflineLink>
       )}
       <DeleteChallengeButton id={data.id} otherName={data.otherName} />
     </Card>
@@ -153,7 +153,7 @@ function ActiveCard({ data }: { data: ChallengeCardData }) {
   const multiActive = activeItems.length > 1;
   return (
     <div className="flex flex-col gap-2">
-    <Link href={`/retos/${data.id}`} className="block">
+    <OfflineLink href={`/retos/${data.id}`} className="block">
       <Card accent={p?.type === "weekly"} className="flex flex-col gap-3 p-4 pl-[19px]">
         <div className="flex items-center gap-3">
           <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
@@ -184,7 +184,7 @@ function ActiveCard({ data }: { data: ChallengeCardData }) {
           </div>
         ) : null}
       </Card>
-    </Link>
+    </OfflineLink>
     <DeleteChallengeButton id={data.id} otherName={data.otherName} />
     </div>
   );

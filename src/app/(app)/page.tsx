@@ -1,5 +1,5 @@
 import { TZDate } from "@date-fns/tz";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { Archive, Camera, Plus } from "@phosphor-icons/react/dist/ssr";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -159,16 +159,16 @@ export default async function Home() {
       <SectionHeader label={label} action="Ver metas" href="/metas" />
       <MonthFloorRow read={month.ok ? { ok: true, completed: month.data.completed } : { ok: false }} />
       {chip ? (
-        <Link href={`/mapa/viajes/${chip.tripId}`} className="inline-flex min-h-11 items-center text-body text-ink">
+        <OfflineLink href={`/mapa/viajes/${chip.tripId}`} className="inline-flex min-h-11 items-center text-body text-ink">
           Viaje · {chip.name}
-        </Link>
+        </OfflineLink>
       ) : null}
       {checkinDateAllowed(now, timeZone, addDays(today, -1)) ? (
         <p className="text-small text-muted">
           Hasta el mediodía puedes marcar ayer.{" "}
-          <Link href="/resumen" className="font-medium text-accent">
+          <OfflineLink href="/resumen" className="font-medium text-accent">
             Ir al calendario
-          </Link>
+          </OfflineLink>
         </p>
       ) : null}
       {shouldShowFirstRunCard({ habitCount: habits.length, stepsLeft: steps.some((step) => !step.done) }) ? (
@@ -262,10 +262,10 @@ export default async function Home() {
       )}
       <ScheduledHabits habits={waiting} today={today} />
       {archivedCount > 0 ? (
-        <Link href="/habitos/archivados" className="flex min-h-11 items-center justify-center gap-1.5 text-small font-medium text-accent">
+        <OfflineLink href="/habitos/archivados" className="flex min-h-11 items-center justify-center gap-1.5 text-small font-medium text-accent">
           <Archive size={16} weight="light" aria-hidden />
           {archivedCount === 1 ? "Ver 1 hábito archivado" : `Ver ${archivedCount} hábitos archivados`}
-        </Link>
+        </OfflineLink>
       ) : null}
     </main>
   );

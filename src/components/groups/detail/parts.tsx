@@ -2,7 +2,7 @@
 
 /** Small pieces shared by the group detail views. Presentational only. */
 import { Warning } from "@phosphor-icons/react";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { avatarUrl } from "@/lib/avatar";
@@ -50,7 +50,7 @@ export function PersonLink({
   return (
     <div className="flex min-w-0 flex-1 items-center gap-3">
       <Avatar name={person.displayName} src={avatarUrl(person.avatarPath)} preset={person.avatarPreset} />
-      <Link
+      <OfflineLink
         href={`/@${person.username}`}
         className="flex min-h-11 min-w-0 flex-1 items-center rounded-md focus-visible:outline-offset-[-2px]"
       >
@@ -64,7 +64,7 @@ export function PersonLink({
         <span className="truncate font-mono text-small text-muted">@{person.username}</span>
         {detail}
       </span>
-      </Link>
+      </OfflineLink>
     </div>
   );
 }

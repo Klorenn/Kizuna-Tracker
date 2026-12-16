@@ -1,7 +1,7 @@
 "use client";
 
 import { Camera, Check } from "@phosphor-icons/react";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import type { TodayItem } from "@/domain/today";
 
 /**
@@ -27,13 +27,13 @@ export function ItemChecklist({
                 <span aria-hidden className="size-[22px] shrink-0 rounded-sm border-[1.5px] border-outline-strong bg-surface" />
                 {item.label}
               </span>
-              <Link
+              <OfflineLink
                 href={`/habitos/${habitId}/foto?paso=${item.id}`}
                 className="inline-flex h-11 items-center gap-1 rounded-full bg-accent-soft px-3 text-small font-medium text-accent"
               >
                 <Camera size={16} weight="light" aria-hidden />
                 Foto
-              </Link>
+              </OfflineLink>
             </>
           ) : (
             <>

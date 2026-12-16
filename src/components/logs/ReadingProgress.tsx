@@ -1,5 +1,5 @@
 import { BookOpen, CaretRight, PencilSimple, Plus } from "@phosphor-icons/react/dist/ssr";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { logEntryHref } from "@/components/logs/DayLogDetail";
 import { Card } from "@/components/ui/Card";
 import { monthTitle, shiftMonth, type MonthKey } from "@/domain/calendar";
@@ -56,10 +56,10 @@ export function TodayEntryLink({
   editLabel?: string;
 }) {
   return (
-    <Link href={href} className={`${progressLink} font-medium text-accent`}>
+    <OfflineLink href={href} className={`${progressLink} font-medium text-accent`}>
       {logged ? <PencilSimple size={20} weight="light" aria-hidden /> : <Plus size={20} weight="light" aria-hidden />}
       <span className="flex-1 text-accent">{logged ? editLabel : addLabel}</span>
-    </Link>
+    </OfflineLink>
   );
 }
 
@@ -106,14 +106,14 @@ export function ReadingProgress({
         </div>
       ) : null}
       {todayEntry ? <TodayEntryLink href={logEntryHref(habitId, "reading", today)} logged={todayEntry.logged} /> : null}
-      <Link href="/libros" className={progressLink}>
+      <OfflineLink href="/libros" className={progressLink}>
         <span className="flex-1">Libros</span>
         <CaretRight size={18} weight="light" aria-hidden className="text-muted" />
-      </Link>
-      <Link href="/resumen/lectura" className={progressLink}>
+      </OfflineLink>
+      <OfflineLink href="/resumen/lectura" className={progressLink}>
         <span className="flex-1">Ver lectura por mes</span>
         <CaretRight size={18} weight="light" aria-hidden className="text-muted" />
-      </Link>
+      </OfflineLink>
     </Card>
   );
 }

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 
@@ -39,7 +39,7 @@ export function PersonRow({
     <div className="flex flex-col gap-2 px-4 py-3">
       <div className="flex items-center gap-3">
         <Avatar name={person.displayName} src={person.avatarSrc} preset={person.avatarPreset} />
-        <Link
+        <OfflineLink
           href={`/@${person.username}`}
           className="flex min-h-11 min-w-0 flex-1 items-center rounded-md focus-visible:outline-offset-[-2px]"
         >
@@ -52,7 +52,7 @@ export function PersonRow({
               </span>
             ) : null}
           </span>
-        </Link>
+        </OfflineLink>
         <div className="flex w-28 shrink-0 justify-end">{action}</div>
       </div>
       {notice}

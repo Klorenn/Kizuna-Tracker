@@ -1,5 +1,5 @@
 import { Lock } from "@phosphor-icons/react/dist/ssr";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import type { LogCard } from "@/lib/log-cards";
 import { VALUE_BASE, valueSizeClass } from "@/lib/value-size";
 
@@ -9,7 +9,7 @@ export function LogMonthCards({ cards }: { cards: LogCard[] }) {
     <ul className="grid grid-cols-2 gap-3">
       {cards.map((c) => (
         <li key={`${c.key}:${c.href}`} className="min-w-0">
-          <Link
+          <OfflineLink
             href={c.href}
             aria-label={`${c.label} ${c.value}. ${c.caption}${c.private ? ". Solo tú" : ""}`}
             className="flex h-full min-h-[44px] flex-col gap-1 rounded-lg border border-line bg-surface p-4 shadow-card transition-colors duration-[120ms] hover:bg-field active:bg-field"
@@ -22,7 +22,7 @@ export function LogMonthCards({ cards }: { cards: LogCard[] }) {
               {c.value}
             </span>
             <span className="truncate text-small text-muted">{c.caption}</span>
-          </Link>
+          </OfflineLink>
         </li>
       ))}
     </ul>

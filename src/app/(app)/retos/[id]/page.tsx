@@ -1,6 +1,6 @@
 import { CaretLeft, Check, CheckCircle, Clock, Warning } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { notFound, redirect } from "next/navigation";
 import { CatJump } from "@/components/brand/CatJump";
 import { ActivityHeatmap } from "@/components/profile/ActivityHeatmap";
@@ -341,10 +341,10 @@ export default async function RetoPage({ params }: { params: Promise<{ id: strin
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-1">
-      <Link href="/retos" className="flex h-11 items-center gap-1 text-[17px] text-accent">
+      <OfflineLink href="/retos" className="flex h-11 items-center gap-1 text-[17px] text-accent">
         <CaretLeft size={20} weight="light" aria-hidden />
         Retos
-      </Link>
+      </OfflineLink>
       <h1 className="text-display font-semibold text-ink">
         {myHabitName} con {other}
         {moreLabel ? <span className="text-muted"> {moreLabel}</span> : null}
@@ -432,9 +432,9 @@ export default async function RetoPage({ params }: { params: Promise<{ id: strin
         </>
       ) : null}
       {c.status === "active" && !c.cancel_requested_by ? (
-        <Link href={`/retos/nuevo?reto=${c.id}`} className="text-small text-accent">
+        <OfflineLink href={`/retos/nuevo?reto=${c.id}`} className="text-small text-accent">
           Agregar sub-reto
-        </Link>
+        </OfflineLink>
       ) : null}
 
       {hasPhotos && c.status === "active" ? (
@@ -536,9 +536,9 @@ export default async function RetoPage({ params }: { params: Promise<{ id: strin
               </Card>
             ) : null}
           </div>
-          <Link href="/deudas" className="text-small text-accent">
+          <OfflineLink href="/deudas" className="text-small text-accent">
             Ver deudas
-          </Link>
+          </OfflineLink>
         </>
       ) : (
         <>

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { Sheet } from "@/components/ui/Sheet";
 import type { Routine } from "@/domain/routines";
 
@@ -36,12 +36,12 @@ export function RoutineList({
           ))}
         </ul>
       )}
-      <Link
+      <OfflineLink
         href="/habitos/rutinas"
         className="inline-flex h-11 items-center self-start rounded-md px-3 text-body font-medium text-accent hover:bg-accent-soft"
       >
         Administrar rutinas
-      </Link>
+      </OfflineLink>
     </>
   );
 }

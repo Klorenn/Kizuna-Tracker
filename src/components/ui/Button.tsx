@@ -1,5 +1,5 @@
-import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
+import { OfflineLink } from "@/components/OfflineLink";
 
 type Variant = "primary" | "secondary" | "ghost";
 
@@ -44,8 +44,8 @@ export function ButtonLink({
   children: ReactNode;
 }) {
   return (
-    <Link href={href} data-glass={glass(variant)} className={`${base} ${variants[variant]} ${className}`}>
+    <OfflineLink href={href} data-glass={glass(variant)} className={`${base} ${variants[variant]} ${className}`}>
       {children}
-    </Link>
+    </OfflineLink>
   );
 }

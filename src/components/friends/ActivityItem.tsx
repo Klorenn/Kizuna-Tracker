@@ -1,5 +1,5 @@
 import { Clock, Fire, ImageBroken, Prohibit } from "@phosphor-icons/react/dist/ssr";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { Avatar } from "@/components/ui/Avatar";
 import { ZoomablePhoto } from "@/components/ui/PhotoZoom";
 import { Card } from "@/components/ui/Card";
@@ -20,7 +20,7 @@ function StatusChip({ status }: { status: FeedEntry["status"] }) {
     );
   }
   return (
-    <Link
+    <OfflineLink
       href={`/retos/${status.challengeId}`}
       className="-my-2 inline-flex min-h-11 items-center rounded-full focus-visible:outline-offset-0"
     >
@@ -28,7 +28,7 @@ function StatusChip({ status }: { status: FeedEntry["status"] }) {
         <Clock size={14} weight="light" aria-hidden />
         Se aprueba sola en {status.hours} h
       </span>
-    </Link>
+    </OfflineLink>
   );
 }
 
@@ -101,12 +101,12 @@ export function ActivityItem({
       <article className="flex min-w-0 flex-1 flex-col gap-1.5" aria-label={`${entry.person.name}: ${entry.copy}`}>
         <div className="flex min-h-6 items-center gap-2">
           {showPerson ? (
-            <Link
+            <OfflineLink
               href={href}
               className="-my-2.5 inline-flex min-h-11 min-w-0 items-center truncate text-body font-medium text-ink hover:underline"
             >
               <span className="truncate">{entry.person.name}</span>
-            </Link>
+            </OfflineLink>
           ) : (
             <span className="flex min-w-0 items-center gap-2 text-body text-ink">
               <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-(--habit)" />

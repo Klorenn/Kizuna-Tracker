@@ -3,7 +3,7 @@ import { Bell, CaretLeft, Receipt, Trophy, Users, Warning } from "@phosphor-icon
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { redirect } from "next/navigation";
 import { MarkReadButton } from "@/components/MarkReadButton";
 import { ClearNotificationsButton, DeleteNotificationButton } from "@/components/NotificationDelete";
@@ -71,10 +71,10 @@ export default async function NotificacionesPage() {
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-4">
-      <Link href="/" className="inline-flex h-11 items-center gap-1 self-start text-[17px] text-accent">
+      <OfflineLink href="/" className="inline-flex h-11 items-center gap-1 self-start text-[17px] text-accent">
         <CaretLeft size={20} weight="light" aria-hidden />
         Hoy
-      </Link>
+      </OfflineLink>
       <h1 className="text-display font-semibold text-ink">Notificaciones</h1>
       {rows.length === 0 ? (
         <Card>
@@ -95,7 +95,7 @@ export default async function NotificacionesPage() {
                   const Icon = ICONS[r.type as keyof typeof ICONS] ?? Bell;
                   return (
                     <li key={r.id} className="flex items-start border-line [&:not(:last-child)]:border-b">
-                      <Link href={view.url} className="flex min-w-0 flex-1 items-start gap-3 py-3">
+                      <OfflineLink href={view.url} className="flex min-w-0 flex-1 items-start gap-3 py-3">
                         <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-field text-ink">
                           <Icon size={20} weight="light" aria-hidden />
                         </span>
@@ -109,7 +109,7 @@ export default async function NotificacionesPage() {
                             <span aria-label="Sin leer" className="size-2 rounded-full bg-accent" />
                           )}
                         </span>
-                      </Link>
+                      </OfflineLink>
                       <DeleteNotificationButton id={r.id} title={view.title} />
                     </li>
                   );

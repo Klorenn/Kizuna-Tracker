@@ -1,10 +1,9 @@
 /**
- * The service worker caches immutable public assets, and shell HTML for BottomNav tabs plus
- * Perfil / Ajustes (and their read-only subpages) so those screens open without a connection
- * after a prior online visit. Plain check-ins still queue offline (offline-queue). Shell HTML is
- * NetworkFirst; the kept copy is only the fallback, and is dropped on sign-out (CLEAR_CACHES).
- * Everything else (other pages, RSC payloads, /api, Supabase and signed photo URLs) goes straight
- * to the network and is never stored on the device.
+ * The service worker caches immutable public assets, and shell HTML for authenticated app
+ * screens so those routes open without a connection after a prior online visit. Plain check-ins
+ * still queue offline (offline-queue). Shell HTML is NetworkFirst; the kept copy is only the
+ * fallback, and is dropped on sign-out (CLEAR_CACHES). Everything else (RSC payloads, /api,
+ * Supabase and signed photo URLs) goes straight to the network and is never stored on the device.
  */
 export type CacheMatch = { url: URL; sameOrigin: boolean; request: Pick<Request, 'destination'> & Partial<Pick<Request, 'mode'>> }
 
@@ -39,37 +38,84 @@ export const PRECACHE_GLOBS = [
 
 /**
  * Exact paths whose document navigations are kept for offline (empty search only).
- * BottomNav tabs + Perfil/Ajustes tree + legal pages from Ajustes (read-only shell; mutations still need network).
+ * Authenticated app screens + legal from Ajustes. Auth login/registro and admin are excluded.
  */
 export const SHELL_PATHS = [
   '/',
   '/amigos',
+  '/amigos/explorar',
   '/retos',
+  '/retos/nuevo',
+  '/retos/practica',
   '/resumen',
+  '/resumen/peso',
+  '/resumen/lectura',
+  '/resumen/tiempo',
+  '/resumen/series',
+  '/resumen/distancia',
+  '/resumen/gimnasio',
   '/perfil',
   '/perfil/ajustes',
   '/perfil/ajustes/novedades',
   '/perfil/comentarios',
+  '/habitos/nuevo',
+  '/habitos/archivados',
+  '/habitos/rutinas',
+  '/notificaciones',
+  '/metas',
+  '/mapa',
+  '/deudas',
+  '/libros',
+  '/series',
+  '/grupos',
+  '/grupos/nuevo',
+  '/listo',
   '/legal/terminos',
   '/legal/privacidad',
 ] as const
 
+/**
+ * Dynamic authenticated routes: once visited online, that exact URL can open offline.
+ * Reserved static segments (nuevo, archivados, …) also match exact SHELL_PATHS — either is fine.
+ */
+export const SHELL_PATH_PATTERNS: readonly RegExp[] = [
+  /^\/habitos\/[^/]+$/,
+  /^\/habitos\/[^/]+\/(editar|entrenamiento|pomodoro|visto|tiempo|lectura|foto|distancia)$/,
+  /^\/retos\/[^/]+$/,
+  /^\/grupos\/[^/]+$/,
+  /^\/mapa\/viajes\/[^/]+$/,
+  /^\/resumen\/ejercicio\/[^/]+$/,
+  /^\/resumen\/cantidad\/[^/]+$/,
+  /^\/resumen\/gimnasio\/[^/]+$/,
+  /^\/@[^/]+$/,
+  /^\/u\/[^/]+$/,
+]
+
+/** Extra cache slots for visited dynamic shells (/habitos/:id, /retos/:id, …). */
+export const SHELL_DYNAMIC_CACHE_BUDGET = 48
+
 /** Runtime cache for shell HTML; not "precache" in the name so sign-out deletes it. */
 export const SHELL_CACHE_NAME = 'kizuna-shell'
 
-/** Bound the shell cache to the known path list (visited pages only; eviction if exceeded). */
-export const SHELL_CACHE_MAX_ENTRIES = SHELL_PATHS.length
+/** Bound the shell cache to known static paths plus room for visited dynamic URLs. */
+export const SHELL_CACHE_MAX_ENTRIES = SHELL_PATHS.length + SHELL_DYNAMIC_CACHE_BUDGET
 
 /** How long to wait for the network before showing the kept copy (a weak signal must not hang the app). */
 export const HOME_NETWORK_TIMEOUT_S = 4
 
-/** BottomNav tab opened as a page (not an RSC or data request). */
+/** True when pathname is an exact shell path or a known dynamic shell pattern. */
+export function isShellPathname(pathname: string): boolean {
+  if ((SHELL_PATHS as readonly string[]).includes(pathname)) return true
+  return SHELL_PATH_PATTERNS.some((re) => re.test(pathname))
+}
+
+/** Authenticated shell opened as a page (not an RSC or data request). */
 export function isOfflineShell({ url, sameOrigin, request }: CacheMatch): boolean {
   return (
     sameOrigin &&
     request.mode === 'navigate' &&
     url.search === '' &&
-    (SHELL_PATHS as readonly string[]).includes(url.pathname)
+    isShellPathname(url.pathname)
   )
 }
 

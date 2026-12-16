@@ -1,6 +1,6 @@
 import { CaretLeft, LockSimple } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { redirect } from "next/navigation";
 import { loadWeights } from "@/app/(app)/perfil/body-data";
 import { WeightLine } from "@/components/charts/WeightLine";
@@ -72,10 +72,10 @@ export default async function PesoPage({ searchParams }: { searchParams: Promise
   return (
     <main className="mx-auto flex max-w-md flex-col gap-6 px-5 pb-10 pt-1">
       <div className="flex flex-col gap-1">
-        <Link href="/resumen" className="-ml-1 flex h-11 w-fit items-center gap-1 pr-2 text-[17px] text-accent">
+        <OfflineLink href="/resumen" className="-ml-1 flex h-11 w-fit items-center gap-1 pr-2 text-[17px] text-accent">
           <CaretLeft size={20} weight="light" aria-hidden />
           Resumen
-        </Link>
+        </OfflineLink>
         <div className="flex items-center gap-3">
           <h1 className="flex-1 text-display font-semibold text-ink">Peso</h1>
           <span className="section-label inline-flex items-center gap-1 text-muted">
@@ -89,7 +89,7 @@ export default async function PesoPage({ searchParams }: { searchParams: Promise
         {RANGES.map((r) => {
           const selected = r.value === range;
           return (
-            <Link
+            <OfflineLink
               key={r.value}
               href={withSearch("/resumen/peso", { rango: r.value === "6m" ? null : r.value })}
               aria-current={selected ? "page" : undefined}
@@ -102,7 +102,7 @@ export default async function PesoPage({ searchParams }: { searchParams: Promise
               }`}
             >
               {r.label}
-            </Link>
+            </OfflineLink>
           );
         })}
       </nav>
@@ -167,13 +167,13 @@ export default async function PesoPage({ searchParams }: { searchParams: Promise
             <Card>
               <BodyEntryList entries={rows.slice(0, shown)} today={today} />
               {shown < rows.length ? (
-                <Link
+                <OfflineLink
                   href={withSearch("/resumen/peso", { rango: range === "6m" ? null : range, n: String(shown + STEP) })}
                   scroll={false}
                   className="flex min-h-[52px] items-center justify-center border-t border-line px-4 text-body font-medium text-accent transition-colors duration-[120ms] hover:bg-field"
                 >
                   Ver más
-                </Link>
+                </OfflineLink>
               ) : null}
             </Card>
           </section>

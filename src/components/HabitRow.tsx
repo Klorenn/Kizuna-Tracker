@@ -2,7 +2,7 @@
 
 import { Camera, Check, Timer, Warning } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { useRouter } from "next/navigation";
 import { memo, useEffect, useId, useOptimistic, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { checkIn, checkItem, uncheckItem, undoCheckIn } from "@/app/(app)/habitos/actions";
@@ -268,14 +268,14 @@ function HabitRowView({
     action = null;
   } else if (timeFlow && !done) {
     action = (
-      <Link
+      <OfflineLink
         href={`/habitos/${row.id}/pomodoro`}
         aria-label={`Medir tiempo de ${row.name}`}
         className="inline-flex h-11 shrink-0 items-center gap-1 rounded-full bg-accent-soft px-3 text-small font-medium text-accent"
       >
         <Timer size={16} weight="light" aria-hidden />
         Medir
-      </Link>
+      </OfflineLink>
     );
   } else if (timeFlow && done) {
     action = (
@@ -312,20 +312,20 @@ function HabitRowView({
           Añadir registro
         </button>
       ) : (
-        <Link href={logEntryHref(row.id, row.logType, today)} className={ACTION}>
+        <OfflineLink href={logEntryHref(row.id, row.logType, today)} className={ACTION}>
           {row.logType === "workout" ? "Registrar entrenamiento" : "Añadir registro"}
-        </Link>
+        </OfflineLink>
       );
   } else if (row.requiresPhoto && !done) {
     action = (
-      <Link
+      <OfflineLink
         href={`/habitos/${row.id}/foto`}
         onClick={onPhotoIntent}
         className="inline-flex h-11 items-center gap-1 rounded-full bg-accent-soft px-3 text-small font-medium text-accent"
       >
         <Camera size={16} weight="light" aria-hidden />
         Foto
-      </Link>
+      </OfflineLink>
     );
   }
 
@@ -334,12 +334,12 @@ function HabitRowView({
       <span className="flex min-w-0 items-center gap-2">
         {/* identity color: decorative, the name carries the meaning */}
         <span aria-hidden data-habit-color={row.color} className="size-2 shrink-0 rounded-full bg-(--habit)" />
-        <Link
+        <OfflineLink
           href={`/habitos/${row.id}`}
           className={`truncate text-body ${done ? "text-muted line-through" : row.restsToday ? "text-muted" : "text-ink"}`}
         >
           {row.name}
-        </Link>
+        </OfflineLink>
       </span>
       {/* fixed height: the mono streak figure (and the group chip) must not change this line; with a chip the text stays on one line and the chip alone truncates, so the habit name never loses width to it */}
       <span className={`flex h-5 items-center gap-1 text-small text-muted${group ? " min-w-0 overflow-hidden whitespace-nowrap" : ""}`}>
@@ -373,14 +373,14 @@ function HabitRowView({
         {quantity ? (
           <span className="size-6 shrink-0" aria-hidden />
         ) : row.requiresPhoto && !done && !hasItems ? (
-          <Link
+          <OfflineLink
             href={`/habitos/${row.id}/foto`}
             onClick={onPhotoIntent}
             aria-label={`Registrar ${row.name}`}
             className="-m-2.5 flex size-11 shrink-0 items-center justify-center"
           >
             <Box done={done} />
-          </Link>
+          </OfflineLink>
         ) : !plain ? (
           <Box done={done} />
         ) : (

@@ -1,6 +1,6 @@
 import { Plus } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { redirect } from "next/navigation";
 import { avatarUrl } from "@/lib/avatar";
 import { ChallengeCard, type ChallengeCardData } from "@/components/ChallengeCard";
@@ -334,7 +334,7 @@ export default async function RetosPage() {
     <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-1">
       <RetosGruposSwitch current="retos" />
       <div className="flex h-11 items-start justify-end pt-1">
-        <Link
+        <OfflineLink
           href="/retos/nuevo"
           aria-label="Nuevo reto"
           className="flex size-11 items-center justify-center"
@@ -342,7 +342,7 @@ export default async function RetosPage() {
           <span className="flex size-10 items-center justify-center rounded-full border-[1.5px] border-accent text-accent">
             <Plus size={20} weight="light" aria-hidden />
           </span>
-        </Link>
+        </OfflineLink>
       </div>
       <h1 className="text-[44px] font-semibold leading-[1.1] tracking-[-0.02em] text-ink">Retos</h1>
 
@@ -404,9 +404,9 @@ export default async function RetosPage() {
       ) : null}
 
       {cards.length > 0 ? (
-        <Link href="/deudas" className="py-2 text-center text-body text-accent">
+        <OfflineLink href="/deudas" className="py-2 text-center text-body text-accent">
           Ver deudas
-        </Link>
+        </OfflineLink>
       ) : null}
     </main>
   );

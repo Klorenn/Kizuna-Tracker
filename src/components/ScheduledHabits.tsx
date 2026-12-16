@@ -1,5 +1,5 @@
 import { CaretRight } from "@phosphor-icons/react/dist/ssr";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { startLabel } from "@/domain/habit-start";
 import type { IconKey } from "@/domain/presets";
 import { HabitIcon } from "./habit-icon";
@@ -17,14 +17,14 @@ export function ScheduledHabits({ habits, today }: { habits: ScheduledHabit[]; t
         <ul className="divide-y divide-line">
           {habits.map((h) => (
             <li key={h.id}>
-              <Link href={`/habitos/${h.id}/editar`} className="flex min-h-14 items-center gap-3 py-2">
+              <OfflineLink href={`/habitos/${h.id}/editar`} className="flex min-h-14 items-center gap-3 py-2">
                 <HabitIcon name={h.icon as IconKey} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-body font-medium text-ink">{h.name}</span>
                   <span className="text-small text-muted">{startLabel(h.starts_on, today)}</span>
                 </span>
                 <CaretRight size={18} weight="light" className="shrink-0 text-muted" aria-hidden />
-              </Link>
+              </OfflineLink>
             </li>
           ))}
         </ul>

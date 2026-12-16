@@ -1,7 +1,7 @@
 import { CaretLeft, PencilSimple, Trophy } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { notFound, redirect } from "next/navigation";
 import { MonthCalendar } from "@/components/calendar/MonthCalendar";
 import { MonthOverviewGrid } from "@/components/calendar/MonthOverviewGrid";
@@ -355,10 +355,10 @@ export default async function HabitoPage({
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-4">
       <div className="flex items-center">
-        <Link href="/" className="flex h-11 items-center gap-1 text-[17px] text-accent">
+        <OfflineLink href="/" className="flex h-11 items-center gap-1 text-[17px] text-accent">
           <CaretLeft size={20} weight="light" aria-hidden />
           Hoy
-        </Link>
+        </OfflineLink>
       </div>
       <div className="flex items-center gap-3" data-habit-color={color}>
         {/* identity tile: soft fill + solid hairline in the habit color, icon stays ink */}

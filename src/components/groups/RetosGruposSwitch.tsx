@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 
 /**
  * Props: { current: "retos" | "grupos" }.
@@ -15,7 +15,7 @@ export function RetosGruposSwitch({ current }: { current: "retos" | "grupos" }) 
       {options.map((o) => {
         const selected = o.key === current;
         return (
-          <Link
+          <OfflineLink
             key={o.key}
             href={o.href}
             aria-current={selected ? "page" : undefined}
@@ -24,7 +24,7 @@ export function RetosGruposSwitch({ current }: { current: "retos" | "grupos" }) 
             }`}
           >
             {o.label}
-          </Link>
+          </OfflineLink>
         );
       })}
     </nav>

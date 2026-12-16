@@ -7,7 +7,7 @@
  * pending are left out; with nothing to show the section is absent. Each row links to that group's fund.
  * A server-safe component (no state, no client hooks): the page can render it directly.
  */
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { LoadFailed } from "@/components/LoadFailed";
 import { Card } from "@/components/ui/Card";
 import { SectionHeader } from "@/components/ui/SectionHeader";
@@ -37,20 +37,20 @@ export function GroupFundsSection({ data }: { data: MyFundDebts | null }) {
         <ul className="divide-y divide-line">
           {owed.map((g) => (
             <li key={`owed-${g.groupId}`}>
-              <Link href={`/grupos/${g.groupId}?seccion=fondo`} className={ROW}>
+              <OfflineLink href={`/grupos/${g.groupId}?seccion=fondo`} className={ROW}>
                 <span className="min-w-0">
                   Le debes <span className="font-mono font-medium">{formatCLP(g.pending)}</span> al fondo de {g.groupName}
                 </span>
-              </Link>
+              </OfflineLink>
             </li>
           ))}
           {administered.map((g) => (
             <li key={`admin-${g.groupId}`}>
-              <Link href={`/grupos/${g.groupId}?seccion=fondo`} className={ROW}>
+              <OfflineLink href={`/grupos/${g.groupId}?seccion=fondo`} className={ROW}>
                 <span className="min-w-0">
                   {g.groupName}: <span className="font-mono font-medium">{formatCLP(g.pending)}</span> pendiente en el fondo
                 </span>
-              </Link>
+              </OfflineLink>
             </li>
           ))}
         </ul>

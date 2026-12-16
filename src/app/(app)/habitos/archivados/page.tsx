@@ -1,6 +1,6 @@
 import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { redirect } from "next/navigation";
 import { DeleteHabitButton } from "@/components/DeleteHabitButton";
 import { HabitIcon } from "@/components/habit-icon";
@@ -29,10 +29,10 @@ export default async function ArchivedHabitsPage() {
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-8">
-      <Link href="/" className="-ml-1 flex h-11 w-fit items-center gap-1 pr-2 text-[17px] text-accent">
+      <OfflineLink href="/" className="-ml-1 flex h-11 w-fit items-center gap-1 pr-2 text-[17px] text-accent">
         <CaretLeft size={20} weight="light" aria-hidden />
         Hoy
-      </Link>
+      </OfflineLink>
       <h1 className="text-[44px] font-semibold leading-[1.1] tracking-[-0.02em] text-ink">Archivados</h1>
       {error ? (
         <Card>

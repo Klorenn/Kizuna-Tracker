@@ -3,10 +3,12 @@ import {
   isCacheableShell,
   isOfflineHome,
   isOfflineShell,
+  isShellPathname,
   isStaticAsset,
   PRECACHE_GLOBS,
   SHELL_CACHE_MAX_ENTRIES,
   SHELL_CACHE_NAME,
+  SHELL_DYNAMIC_CACHE_BUDGET,
   SHELL_PATHS,
 } from '@/lib/sw-cache'
 
@@ -51,36 +53,87 @@ describe('versioned brand urls', () => {
 })
 
 describe('SHELL_PATHS / SHELL_CACHE_NAME', () => {
-  it('lists bottom-nav tabs plus perfil/ajustes shell and uses kizuna-shell', () => {
-    expect([...SHELL_PATHS]).toEqual([
-      '/',
-      '/amigos',
-      '/retos',
-      '/resumen',
-      '/perfil',
-      '/perfil/ajustes',
-      '/perfil/ajustes/novedades',
-      '/perfil/comentarios',
-      '/legal/terminos',
-      '/legal/privacidad',
-    ])
+  it('lists authenticated app shells + legal and bounds max entries to paths + dynamic budget', () => {
+    expect(SHELL_PATHS).toContain('/')
+    expect(SHELL_PATHS).toContain('/amigos')
+    expect(SHELL_PATHS).toContain('/amigos/explorar')
+    expect(SHELL_PATHS).toContain('/retos')
+    expect(SHELL_PATHS).toContain('/retos/nuevo')
+    expect(SHELL_PATHS).toContain('/retos/practica')
+    expect(SHELL_PATHS).toContain('/resumen')
+    expect(SHELL_PATHS).toContain('/resumen/gimnasio')
+    expect(SHELL_PATHS).toContain('/perfil')
+    expect(SHELL_PATHS).toContain('/perfil/ajustes')
+    expect(SHELL_PATHS).toContain('/habitos/nuevo')
+    expect(SHELL_PATHS).toContain('/habitos/archivados')
+    expect(SHELL_PATHS).toContain('/habitos/rutinas')
+    expect(SHELL_PATHS).toContain('/notificaciones')
+    expect(SHELL_PATHS).toContain('/metas')
+    expect(SHELL_PATHS).toContain('/mapa')
+    expect(SHELL_PATHS).toContain('/deudas')
+    expect(SHELL_PATHS).toContain('/libros')
+    expect(SHELL_PATHS).toContain('/series')
+    expect(SHELL_PATHS).toContain('/grupos')
+    expect(SHELL_PATHS).toContain('/grupos/nuevo')
+    expect(SHELL_PATHS).toContain('/legal/terminos')
+    expect(SHELL_PATHS).toContain('/legal/privacidad')
+    expect(SHELL_PATHS).not.toContain('/login')
+    expect(SHELL_PATHS).not.toContain('/admin')
     expect(SHELL_CACHE_NAME).toBe('kizuna-shell')
-    expect(SHELL_CACHE_MAX_ENTRIES).toBe(SHELL_PATHS.length)
+    expect(SHELL_CACHE_MAX_ENTRIES).toBe(SHELL_PATHS.length + SHELL_DYNAMIC_CACHE_BUDGET)
   })
 })
 
-describe('isOfflineShell (document navigations for the bottom-nav + perfil shell)', () => {
+describe('isShellPathname', () => {
+  it('matches exact shell paths and dynamic habit/reto/grupo/map shells', () => {
+    expect(isShellPathname('/mapa')).toBe(true)
+    expect(isShellPathname('/habitos/abc-123')).toBe(true)
+    expect(isShellPathname('/habitos/abc-123/editar')).toBe(true)
+    expect(isShellPathname('/retos/def-456')).toBe(true)
+    expect(isShellPathname('/grupos/g1')).toBe(true)
+    expect(isShellPathname('/mapa/viajes/t1')).toBe(true)
+    expect(isShellPathname('/resumen/ejercicio/e1')).toBe(true)
+    expect(isShellPathname('/resumen/cantidad/h1')).toBe(true)
+    expect(isShellPathname('/resumen/gimnasio/pecho')).toBe(true)
+    expect(isShellPathname('/@pau')).toBe(true)
+    expect(isShellPathname('/u/pau')).toBe(true)
+  })
+
+  it('rejects auth, admin and unknown paths', () => {
+    expect(isShellPathname('/login')).toBe(false)
+    expect(isShellPathname('/registro')).toBe(false)
+    expect(isShellPathname('/admin')).toBe(false)
+    expect(isShellPathname('/api/checkins')).toBe(false)
+    expect(isShellPathname('/habitos/abc/desconocido')).toBe(false)
+  })
+})
+
+describe('isOfflineShell (document navigations for the authenticated shell)', () => {
   it.each([
     '/',
     '/amigos',
+    '/amigos/explorar',
     '/retos',
+    '/retos/nuevo',
     '/resumen',
+    '/resumen/gimnasio',
     '/perfil',
     '/perfil/ajustes',
     '/perfil/ajustes/novedades',
     '/perfil/comentarios',
+    '/habitos/nuevo',
+    '/habitos/archivados',
+    '/notificaciones',
+    '/metas',
+    '/mapa',
+    '/deudas',
+    '/grupos',
     '/legal/terminos',
     '/legal/privacidad',
+    '/habitos/abc-123',
+    '/habitos/abc-123/editar',
+    '/retos/def-456',
+    '/mapa/viajes/t1',
   ] as const)('matches navigate to %s with empty search', (path) => {
     expect(isOfflineShell(navigate(path))).toBe(true)
   })
@@ -90,8 +143,8 @@ describe('isOfflineShell (document navigations for the bottom-nav + perfil shell
     expect(isOfflineShell(navigate('/amigos?x=1'))).toBe(false)
     expect(isOfflineShell(navigate('/perfil/ajustes?x=1'))).toBe(false)
     expect(isOfflineShell(req('https://kizuna.app/', true, 'document', 'cors'))).toBe(false)
-    expect(isOfflineShell(navigate('/mapa'))).toBe(false)
-    expect(isOfflineShell(navigate('/amigos/x'))).toBe(false)
+    expect(isOfflineShell(navigate('/login'))).toBe(false)
+    expect(isOfflineShell(navigate('/admin'))).toBe(false)
     expect(isOfflineShell(navigate('/perfil/otro'))).toBe(false)
     expect(isOfflineShell(req('https://otro.app/', false, 'document', 'navigate'))).toBe(false)
   })

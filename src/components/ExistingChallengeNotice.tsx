@@ -1,5 +1,5 @@
 import { Warning } from "@phosphor-icons/react/dist/ssr";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { existingChallengeMessage } from "@/lib/challenge-form";
 
 /** "Ya tienes un reto con @x", a way into it, and — when this person can add — a way to a sub-reto. */
@@ -19,18 +19,18 @@ export function ExistingChallengeNotice({
         {existingChallengeMessage(username)}
       </p>
       {challengeId && canAdd ? (
-        <Link href={`/retos/nuevo?reto=${challengeId}`} className="flex h-11 items-center text-[17px] font-medium text-accent">
+        <OfflineLink href={`/retos/nuevo?reto=${challengeId}`} className="flex h-11 items-center text-[17px] font-medium text-accent">
           Agregar sub-reto
-        </Link>
+        </OfflineLink>
       ) : null}
       {challengeId ? (
-        <Link href={`/retos/${challengeId}`} className="flex h-11 items-center text-[17px] font-medium text-accent">
+        <OfflineLink href={`/retos/${challengeId}`} className="flex h-11 items-center text-[17px] font-medium text-accent">
           Ver reto
-        </Link>
+        </OfflineLink>
       ) : (
-        <Link href="/retos" className="flex h-11 items-center text-[17px] font-medium text-accent">
+        <OfflineLink href="/retos" className="flex h-11 items-center text-[17px] font-medium text-accent">
           Ver mis retos
-        </Link>
+        </OfflineLink>
       )}
     </div>
   );

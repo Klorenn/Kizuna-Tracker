@@ -1,7 +1,7 @@
 "use client";
 
 import { Timer, Warning } from "@phosphor-icons/react";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { addTime, checkInWithoutTime, deleteTimeEntry, setTimeEntry } from "@/app/(app)/registros/time-actions";
@@ -218,13 +218,13 @@ export function TimeForm({
         </Button>
       ) : null}
       {habitId ? (
-        <Link
+        <OfflineLink
           href={`/habitos/${habitId}/pomodoro`}
           className="inline-flex h-11 items-center justify-center gap-2 rounded-md text-body font-medium text-accent hover:bg-accent-soft"
         >
           <Timer size={20} weight="light" aria-hidden />
           {MEASURE_LINK_TEXT}
-        </Link>
+        </OfflineLink>
       ) : existing ? (
         confirmDelete ? (
           <div className="flex flex-col gap-2 rounded-md bg-field p-3">

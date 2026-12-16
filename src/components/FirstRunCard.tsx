@@ -1,8 +1,8 @@
 "use client";
 
 import { CheckCircle, Circle, X } from "@phosphor-icons/react";
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { OfflineLink } from "@/components/OfflineLink";
 import { Card } from "@/components/ui/Card";
 import { IconButton } from "@/components/ui/IconButton";
 import { FIRST_RUN_DISMISSED_KEY, showFirstRun, type FirstRunStep } from "@/lib/first-run";
@@ -57,10 +57,10 @@ export function FirstRunCard({ steps }: { steps: FirstRunStep[] }) {
                 </span>
               </span>
             ) : (
-              <Link href={s.href} className="flex min-h-11 items-center gap-3 text-body text-ink">
+              <OfflineLink href={s.href} className="flex min-h-11 items-center gap-3 text-body text-ink">
                 <Circle size={20} weight="light" className="shrink-0 text-muted" aria-hidden />
                 {s.label}
-              </Link>
+              </OfflineLink>
             )}
           </li>
         ))}

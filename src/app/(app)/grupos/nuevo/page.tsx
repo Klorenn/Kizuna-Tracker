@@ -1,6 +1,6 @@
 import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { redirect } from "next/navigation";
 import { LoadFailed } from "@/components/LoadFailed";
 import { ButtonLink } from "@/components/ui/Button";
@@ -24,10 +24,10 @@ export default async function NuevoGrupoPage() {
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-1">
-      <Link href="/grupos" className="-ml-1 flex h-11 w-fit items-center gap-1 pr-2 text-body text-accent">
+      <OfflineLink href="/grupos" className="-ml-1 flex h-11 w-fit items-center gap-1 pr-2 text-body text-accent">
         <CaretLeft size={20} weight="light" aria-hidden />
         Grupos
-      </Link>
+      </OfflineLink>
       <h1 className="text-display font-semibold text-ink">Nuevo grupo</h1>
 
       {!groups.ok || !candidates.ok ? (

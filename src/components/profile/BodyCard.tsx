@@ -1,7 +1,7 @@
 "use client";
 
 import { CaretRight, LockSimple, PencilSimple, Plus, Warning } from "@phosphor-icons/react";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { useState } from "react";
 import { BodyEntryList, type BodyEntry } from "@/components/profile/BodyEntryList";
 import { BodyHeightSheet } from "@/components/profile/BodyHeightSheet";
@@ -87,13 +87,13 @@ export function BodyCard({
             <div className="border-t border-line">
               <BodyEntryList entries={entries} today={today} />
             </div>
-            <Link
+            <OfflineLink
               href="/resumen/peso"
               className="flex min-h-[52px] items-center gap-3 border-t border-line px-4 py-2 transition-colors duration-[120ms] hover:bg-field focus-visible:outline-offset-[-2px]"
             >
               <span className="flex-1 text-body text-accent">Ver evolución</span>
               <CaretRight size={18} weight="light" aria-hidden className="-mr-1 shrink-0 text-muted" />
-            </Link>
+            </OfflineLink>
           </>
         ) : null}
       </Card>

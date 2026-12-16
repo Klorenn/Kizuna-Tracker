@@ -37,7 +37,7 @@ new Serwist({
     },
     // the query is part of the cache key: /brand/x.gif?v=2 is a different entry from ?v=1
     { matcher: isStaticAsset, handler: new CacheFirst({ cacheName: STATIC_CACHE_NAME, matchOptions: { ignoreSearch: false } }) },
-    // Shell tabs + Perfil/Ajustes: network when there is one, else the copy from the last visit
+    // Authenticated app shell: network when there is one, else the copy from the last visit
     {
       matcher: isOfflineShell,
       handler: new NetworkFirst({

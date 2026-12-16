@@ -1,6 +1,6 @@
 import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { redirect } from "next/navigation";
 import { ChallengeForm } from "@/components/ChallengeForm";
 import { Card } from "@/components/ui/Card";
@@ -108,10 +108,10 @@ export default async function NuevoRetoPage({
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-1">
-      <Link href={back.href} className="flex h-11 items-center gap-1 text-[17px] text-accent">
+      <OfflineLink href={back.href} className="flex h-11 items-center gap-1 text-[17px] text-accent">
         <CaretLeft size={20} weight="light" aria-hidden />
         {back.label}
-      </Link>
+      </OfflineLink>
       <h1 className="text-display font-semibold text-ink">
         {addMode
           ? "Agregar sub-reto"

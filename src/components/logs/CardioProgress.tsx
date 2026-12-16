@@ -1,5 +1,5 @@
 import { CaretRight, PersonSimpleRun } from "@phosphor-icons/react/dist/ssr";
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 import { logEntryHref } from "@/components/logs/DayLogDetail";
 import { ProgressStat, TodayEntryLink, progressLink } from "@/components/logs/ReadingProgress";
 import { Card } from "@/components/ui/Card";
@@ -58,10 +58,10 @@ export function CardioProgress({
         </div>
       ) : null}
       {todayEntry ? <TodayEntryLink href={logEntryHref(habitId, "cardio", today)} logged={todayEntry.logged} /> : null}
-      <Link href="/resumen/distancia" className={progressLink}>
+      <OfflineLink href="/resumen/distancia" className={progressLink}>
         <span className="flex-1">Ver distancia por mes</span>
         <CaretRight size={18} weight="light" aria-hidden className="text-muted" />
-      </Link>
+      </OfflineLink>
     </Card>
   );
 }
