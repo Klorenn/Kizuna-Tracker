@@ -3,11 +3,14 @@
 import { Check, FloppyDisk, LockSimple, X } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 import { removeSavedColor, saveCustomColor, setCustomColor } from "@/app/theme-actions";
-import { CUSTOM_COLOR, MAX_SAVED_COLORS, PALETTE_VARS, paletteFrom, parseHexColor } from "@/lib/custom-color";
+import { CUSTOM_COLOR, MAX_SAVED_COLORS, PALETTE_VARS, paletteFrom, parseHexColor, withSavedColor } from "@/lib/custom-color";
+import { markLookDirty, writeLookPrefs } from "@/lib/look-prefs";
+import { isOffline } from "@/lib/offline-queue";
 
-const GENERIC_ERROR = "No pudimos guardar el color. Inténtalo de nuevo.";
 const PLUS_ONLY = "El color personalizado está disponible con Kizuna Plus.";
 const DEFAULT_PICK = "#22c55e";
+
+type Saved = { ok: true } | { ok: false; error: string };
 
 /** Paints a custom colour on this page at once: its palette as inline variables on <html>. */
 export function applyCustomColor(hex: string) {
@@ -21,6 +24,22 @@ export function clearCustomColor(named: string) {
   const root = document.documentElement;
   for (const name of PALETTE_VARS) root.style.removeProperty(name);
   root.dataset.color = named;
+}
+
+/** Online cookie write; offline / network → pending (no revert). Server refusal → refused. */
+async function tryRemote(save: () => Promise<Saved>): Promise<"ok" | "pending" | { refused: string }> {
+  if (isOffline()) {
+    markLookDirty();
+    return "pending";
+  }
+  try {
+    const r = await save();
+    if (r.ok) return "ok";
+    return { refused: r.error };
+  } catch {
+    markLookDirty();
+    return "pending";
+  }
 }
 
 /**
@@ -54,32 +73,62 @@ export function CustomColorPicker({
     latest.current = hex;
     applyCustomColor(hex);
     onActive(hex);
-    setCustomColor(hex)
-      .catch(() => ({ ok: false as const, error: GENERIC_ERROR }))
-      .then((r) => {
-        if (r.ok) return;
-        onError(r.error);
-        // a later choice already replaced this one: leave what is shown
-        if (latest.current !== hex) return;
-        latest.current = previous;
-        if (previous) applyCustomColor(previous);
-        onActive(previous);
-      });
+    writeLookPrefs({ customHex: hex });
+
+    void tryRemote(() => setCustomColor(hex)).then((outcome) => {
+      if (outcome === "ok" || outcome === "pending") return;
+      if (latest.current !== hex) return;
+      latest.current = previous;
+      writeLookPrefs({ customHex: previous });
+      if (previous) applyCustomColor(previous);
+      onActive(previous);
+      onError(outcome.refused);
+    });
   }
 
   function save() {
     if (!hasPlus) return onError(PLUS_ONLY);
     onError(null);
-    saveCustomColor(pick)
-      .catch(() => ({ ok: false as const, error: GENERIC_ERROR }))
-      .then((r) => (r.ok ? setSaved(r.saved) : onError(r.error)));
+    const previous = saved;
+    const nextSaved = withSavedColor(saved, pick);
+    setSaved(nextSaved);
+    writeLookPrefs({ savedColors: nextSaved });
+
+    void tryRemote(async () => {
+      const r = await saveCustomColor(pick);
+      if (r.ok) {
+        setSaved(r.saved);
+        writeLookPrefs({ savedColors: r.saved });
+      }
+      return r;
+    }).then((outcome) => {
+      if (outcome === "ok" || outcome === "pending") return;
+      setSaved(previous);
+      writeLookPrefs({ savedColors: previous });
+      onError(outcome.refused);
+    });
   }
 
   function remove(hex: string) {
     onError(null);
-    removeSavedColor(hex)
-      .catch(() => ({ ok: false as const, error: GENERIC_ERROR }))
-      .then((r) => (r.ok ? setSaved(r.saved) : onError(r.error)));
+    const previous = saved;
+    const nextSaved = saved.filter((c) => c !== hex);
+    setSaved(nextSaved);
+    writeLookPrefs({ savedColors: nextSaved });
+
+    void tryRemote(async () => {
+      const r = await removeSavedColor(hex);
+      if (r.ok) {
+        setSaved(r.saved);
+        writeLookPrefs({ savedColors: r.saved });
+      }
+      return r;
+    }).then((outcome) => {
+      if (outcome === "ok" || outcome === "pending") return;
+      setSaved(previous);
+      writeLookPrefs({ savedColors: previous });
+      onError(outcome.refused);
+    });
   }
 
   const isSaved = saved.includes(pick);

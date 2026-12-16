@@ -6,8 +6,8 @@ import { WebView } from "react-native-webview";
  * (react-native-webview: setIncognito -> removeAllCookies). That is how logout removes the web session without another native
  * package: a hidden incognito WebView is mounted for one load. Resolves on its load end, or after a timeout (never hangs).
  *
- * Side effect: look cookies (`bg`, theme, colour, …) go too. localStorage survives; RestoreBackground puts `bg` back from
- * kizuna:bg on the next visit (presets and "foto"). Own photo bytes stay in kizuna:bg-photo — not cleared here.
+ * Side effect: look cookies (`bg`, theme, colour, …) go too. localStorage survives; RestoreLook puts theme/colour/bg
+ * (and sliders) back from kizuna:look / kizuna:bg on the next visit. Own photo bytes stay in kizuna:bg-photo.
  */
 const TIMEOUT_MS = 2000;
 const listeners = new Set<(finish: () => void) => void>();

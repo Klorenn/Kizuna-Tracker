@@ -1,12 +1,25 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {} }) }))
 vi.mock('@/app/theme-actions', () => ({ setColor: async () => ({ ok: true }) }))
 
 import { ColorRow, commitColor } from '@/components/ColorRow'
 import { COLORS, COLOR_COLUMNS, nextColor, type Color } from '@/lib/theme'
+
+beforeEach(() => {
+  vi.stubGlobal('navigator', { onLine: true })
+  vi.stubGlobal('window', {
+    localStorage: {
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {},
+      clear: () => {},
+    },
+  })
+})
+afterEach(() => vi.unstubAllGlobals())
 
 const html = (initial: Color, hasPlus = true) => renderToStaticMarkup(createElement(ColorRow, { initial, hasPlus }))
 const radios = (h: string) => [...h.matchAll(/<button[^>]*role="radio"[^>]*>/g)].map((m) => m[0])
@@ -112,16 +125,26 @@ describe('commitColor', () => {
     expect(apply.mock.calls).toEqual([['sakura'], ['umi']])
   })
 
-  it('reverts with the generic retry copy when the action throws', async () => {
+  it('keeps the choice when the action throws (network): no revert', async () => {
     const apply = vi.fn()
     const save = vi.fn(async () => {
       throw new Error('network')
     })
-    await expect(commitColor('yuzu', 'indigo', { apply, save })).resolves.toEqual({
-      ok: false,
-      error: 'No pudimos guardar el color. Inténtalo de nuevo.',
-    })
-    expect(apply.mock.calls).toEqual([['yuzu'], ['indigo']])
+    const persistLocal = vi.fn()
+    await expect(commitColor('yuzu', 'indigo', { apply, save, persistLocal })).resolves.toEqual({ ok: true })
+    expect(apply.mock.calls).toEqual([['yuzu']])
+    expect(persistLocal).toHaveBeenCalledWith('yuzu')
+  })
+
+  it('keeps the choice when offline: skips the server and does not revert', async () => {
+    vi.stubGlobal('navigator', { onLine: false })
+    const apply = vi.fn()
+    const save = vi.fn(async () => ({ ok: true as const }))
+    const persistLocal = vi.fn()
+    await expect(commitColor('sakura', 'indigo', { apply, save, persistLocal })).resolves.toEqual({ ok: true })
+    expect(save).not.toHaveBeenCalled()
+    expect(apply.mock.calls).toEqual([['sakura']])
+    vi.unstubAllGlobals()
   })
 })
 

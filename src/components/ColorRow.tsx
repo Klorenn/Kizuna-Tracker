@@ -6,30 +6,39 @@ import { setColor } from "@/app/theme-actions";
 import { COLORS, COLOR_LABEL, COLOR_NAME, FREE_COLORS, nextColor, type Color } from "@/lib/theme";
 import { CustomColorPicker, clearCustomColor } from "@/components/CustomColorPicker";
 import { useNativeShell } from "@/components/NativeShell";
+import { commitLookChange, writeLookPrefs } from "@/lib/look-prefs";
 
 type Result = { ok: true } | { ok: false; error: string };
 
-const GENERIC_ERROR = "No pudimos guardar el color. Inténtalo de nuevo.";
 /**
- * Applies the choice at once (`apply`), then saves it. If the server refuses or the call fails,
- * it applies the previous colour back and returns the message to show. No layout depends on it.
+ * Applies + localStorage always. Online: cookies. Network/offline: keeps the choice (no revert).
+ * Server refusal: reverts unless a later choice already replaced it.
  */
 export async function commitColor(
   next: Color,
   previous: Color,
-  { apply, save, current }: { apply: (c: Color) => void; save: (c: Color) => Promise<Result>; current?: () => Color },
+  {
+    apply,
+    save,
+    current,
+    persistLocal = (c: Color) => writeLookPrefs({ color: c, customHex: null }),
+  }: {
+    apply: (c: Color) => void;
+    save: (c: Color) => Promise<Result>;
+    current?: () => Color;
+    persistLocal?: (c: Color) => void;
+  },
 ): Promise<Result> {
-  apply(next);
-  try {
-    const r = await save(next);
-    if (r.ok) return r;
-    // a later choice already replaced `next`: leave what is shown
-    if (!current || current() === next) apply(previous);
-    return r;
-  } catch {
-    if (!current || current() === next) apply(previous);
-    return { ok: false, error: GENERIC_ERROR };
-  }
+  const r = await commitLookChange({
+    next,
+    previous,
+    apply,
+    persistLocal,
+    saveRemote: save,
+    stillCurrent: () => !current || current() === next,
+  });
+  if (r.ok) return { ok: true };
+  return { ok: false, error: r.error };
 }
 
 /**

@@ -31,15 +31,14 @@ import {
   surfaceVars,
   isFreeBackground,
   isPhotoDataUrl,
-  rememberBackground,
   type Background,
   type BackgroundLevel,
   type SurfaceLevel,
 } from "@/lib/background";
+import { commitLookChange, writeLookPrefs } from "@/lib/look-prefs";
 
 type Saved = { ok: true } | { ok: false; error: string };
 
-const GENERIC_ERROR = "No pudimos guardar el cambio. Inténtalo de nuevo.";
 const PLUS_ONLY = "Este fondo está disponible con Kizuna Plus.";
 const STRENGTH_PLUS_ONLY = "La intensidad máxima está disponible con Kizuna Plus.";
 const SURFACE_PLUS_ONLY = "Los botones translúcidos están disponibles con Kizuna Plus.";
@@ -58,26 +57,27 @@ function readAsDataUrl(file: Blob): Promise<string> {
 }
 
 /**
- * One look setting: shown at once (`apply`), then saved. A refused or failed save puts the previous
- * value back, unless a later choice already replaced it. Returns the message to show, or null.
+ * Apply + localStorage always. Online: cookies. Network/offline: keep the choice (no revert).
+ * Server refusal (Plus, …): revert. Returns the message to show, or null.
  */
-async function commit<T>(
+export async function commitBackgroundPref<T>(
   next: T,
   shown: { current: T },
   apply: (v: T) => void,
+  persistLocal: (v: T) => void,
   save: (v: T) => Promise<Saved>,
 ): Promise<string | null> {
   const previous = shown.current;
-  apply(next);
-  let result: Saved;
-  try {
-    result = await save(next);
-  } catch {
-    result = { ok: false, error: GENERIC_ERROR };
-  }
-  if (result.ok) return null;
-  if (shown.current === next) apply(previous);
-  return result.error;
+  const r = await commitLookChange({
+    next,
+    previous,
+    apply,
+    persistLocal,
+    saveRemote: save,
+    stillCurrent: () => shown.current === next,
+  });
+  if (r.ok) return null;
+  return r.reverted ? r.error : null;
 }
 
 /** A labelled range input with its current value at the end. */
@@ -147,7 +147,6 @@ export function BackgroundRow({
     shownBg.current = next;
     setBg(next);
     document.documentElement.dataset.bg = next;
-    rememberBackground(next);
     if (next === "foto") applyBackgroundPhoto(readBackgroundPhoto());
   }
   function applyStrength(next: BackgroundLevel) {
@@ -186,19 +185,19 @@ export function BackgroundRow({
     }
     if (next === bg) return;
     setError(null);
-    void commit(next, shownBg, applyBg, setBackground).then(setError);
+    void commitBackgroundPref(next, shownBg, applyBg, (v) => writeLookPrefs({ background: v }), setBackground).then(setError);
   }
   function chooseStrength(next: BackgroundLevel) {
     if (!hasPlus && next > FREE_BACKGROUND_LEVEL) return setError(STRENGTH_PLUS_ONLY);
     if (next === strength) return;
     setError(null);
-    void commit(next, shownStrength, applyStrength, setBackgroundStrength).then(setError);
+    void commitBackgroundPref(next, shownStrength, applyStrength, (v) => writeLookPrefs({ strength: v }), setBackgroundStrength).then(setError);
   }
   function chooseSurface(next: SurfaceLevel) {
     if (!hasPlus && next > 0) return setError(SURFACE_PLUS_ONLY);
     if (next === surface) return;
     setError(null);
-    void commit(next, shownSurface, applySurface, setSurface).then(setError);
+    void commitBackgroundPref(next, shownSurface, applySurface, (v) => writeLookPrefs({ surface: v }), setSurface).then(setError);
   }
 
   // the framed JPEG from the picker: already the shape of this screen, so it sits centred and unzoomed
@@ -211,7 +210,7 @@ export function BackgroundRow({
       window.localStorage.setItem(BACKGROUND_PHOTO_KEY, dataUrl);
       savePhotoFrame(DEFAULT_PHOTO_FRAME);
       applyPhotoFrame(DEFAULT_PHOTO_FRAME);
-      setError(await commit<Background>("foto", shownBg, applyBg, setBackground));
+      setError(await commitBackgroundPref("foto", shownBg, applyBg, (v) => writeLookPrefs({ background: v }), setBackground));
     } catch {
       setError(PHOTO_FAILED);
     } finally {

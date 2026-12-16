@@ -4,12 +4,13 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { uploadAvatar } from "@/app/(app)/perfil/actions";
 import { usePhotoPicker } from "@/components/PhotoPicker";
+import { assertOnline } from "@/lib/offline-copy";
 import { AVATAR_COMPRESSION } from "./avatar-compression";
 
 /**
  * Profile photo picker: the app's own sheet (camera or gallery), framed with the fingers as a
  * square, compressed to 256 px in the browser, re-validated and stripped of EXIF on the server.
- * Render `input` once and call `pick()` from a button.
+ * Needs network (no offline queue). Render `input` once and call `pick()` from a button.
  */
 export function useAvatarUpload(onUploaded?: () => void) {
   const router = useRouter();
@@ -38,5 +39,9 @@ export function useAvatarUpload(onUploaded?: () => void) {
   }
 
   const picker = usePhotoPicker({ title: "Foto de perfil", aspect: 1, round: true, outWidth: 512, onPhoto: upload });
-  return { input: picker.ui, pick: picker.open, busy, error };
+  function pick() {
+    if (!assertOnline(setError)) return;
+    picker.open();
+  }
+  return { input: picker.ui, pick, busy, error };
 }

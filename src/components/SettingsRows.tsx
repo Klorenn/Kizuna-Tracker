@@ -2,7 +2,7 @@
 
 import { At, Bell, Camera, Copy, EnvelopeSimple, Globe, Palette, User, Warning } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { setTimezone, updateSettings } from "@/app/(app)/perfil/actions";
 import { ReminderSwitch } from "@/app/(app)/perfil/ajustes/NotifyPrefSwitches";
 import { removeAvatar, setAvatarPreset } from "@/app/(app)/perfil/avatar-actions";
@@ -19,6 +19,7 @@ import { ListRow } from "@/components/ui/ListRow";
 import { Segmented } from "@/components/ui/Segmented";
 import { Sheet } from "@/components/ui/Sheet";
 import { Toast, useToast } from "@/components/ui/Toast";
+import { commitLookChange, writeLookPrefs } from "@/lib/look-prefs";
 import type { TimezoneLock } from "@/lib/profile-view";
 import { THEMES, THEME_LABEL, type Color, type Theme } from "@/lib/theme";
 
@@ -274,27 +275,36 @@ const city = (tz: string) => tz.split("/").pop()?.replace(/_/g, " ") ?? tz;
 
 const THEME_OPTIONS = THEMES.map((value) => ({ value, label: THEME_LABEL[value] }));
 
-/** Sistema / Claro / Oscuro. Applies at once on <html>, then the cookie keeps it for the next SSR. */
+/** Sistema / Claro / Oscuro. Applies at once on <html>; localStorage always; cookies when online. */
 export function ThemeRow({ initial }: { initial: Theme }) {
   const router = useRouter();
   const [theme, setThemeState] = useState<Theme>(initial);
   const [error, setError] = useState<string | null>(null);
   const [, start] = useTransition();
+  const shown = useRef<Theme>(initial);
 
   function choose(next: Theme) {
-    const previous = theme;
+    if (next === shown.current) return;
+    const previous = shown.current;
     setError(null);
-    setThemeState(next);
-    document.documentElement.dataset.theme = next;
     start(async () => {
-      const r = await setTheme(next);
+      const r = await commitLookChange({
+        next,
+        previous,
+        apply: (t) => {
+          shown.current = t;
+          setThemeState(t);
+          document.documentElement.dataset.theme = t;
+        },
+        persistLocal: (t) => writeLookPrefs({ theme: t }),
+        saveRemote: setTheme,
+        stillCurrent: () => shown.current === next,
+      });
       if (!r.ok) {
-        setThemeState(previous);
-        document.documentElement.dataset.theme = previous;
         setError(r.error);
         return;
       }
-      router.refresh(); // theme-color meta and status bar follow the cookie
+      if (!r.pending) router.refresh(); // theme-color meta and status bar follow the cookie
     });
   }
 
