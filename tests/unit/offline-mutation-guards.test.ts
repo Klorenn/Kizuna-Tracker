@@ -34,11 +34,15 @@ describe("offline mutation guards", () => {
     }
   });
 
-  it("HabitRow still queues plain check-in and does not block quantity", () => {
+  it("HabitRow queues plain check-in and steps; does not block quantity", () => {
     const src = readFileSync(join(root, "src/components/HabitRow.tsx"), "utf8");
     expect(src).toContain("sendOrKeep");
     expect(src).toContain("offlineQueue.add");
-    expect(src).toMatch(/function toggleItem[\s\S]*assertOnline/);
+    expect(src).toContain("sendOrKeepItem");
+    expect(src).toContain("itemQueue.add");
+    const toggleItem = src.slice(src.indexOf("function toggleItem"), src.indexOf("async function sendOrKeepItem"));
+    expect(toggleItem).toContain("sendItem");
+    expect(toggleItem).not.toContain("assertOnline");
     expect(src).toMatch(/function openSheet[\s\S]*assertOnline/);
     // quantity control has its own queue — no assertOnline around QuantityControl
     const qtyBlock = src.slice(src.indexOf("{quantity ?"), src.indexOf("</QuantityControl>"));

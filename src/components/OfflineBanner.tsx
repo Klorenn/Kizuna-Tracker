@@ -18,7 +18,7 @@ export const BACK_ONLINE_MS = 4000;
 
 /**
  * Says so when the device loses its connection, and again when it gets it back. Offline, plain
- * check-ins and quantity taps are kept and sent later; other actions need the connection (see
+ * check-ins, steps and quantity taps are kept and sent later; other actions need the connection (see
  * OFFLINE_COPY.needsNetwork). In flow at the top (like the maintenance pill): it never covers content.
  * The server render and a browser that cannot tell both count as online; nothing shows while the
  * connection has simply been there all along.

@@ -6,6 +6,7 @@ describe("OFFLINE_COPY", () => {
     expect(OFFLINE_COPY.bannerOffline).toMatch(/puedes mirar/i);
     expect(OFFLINE_COPY.bannerOffline).toMatch(/ya abriste/i);
     expect(OFFLINE_COPY.bannerOffline).toMatch(/hábitos simples/i);
+    expect(OFFLINE_COPY.bannerOffline).toMatch(/pasos/i);
     expect(OFFLINE_COPY.bannerOffline).toMatch(/sumas/i);
     expect(OFFLINE_COPY.bannerOffline).toMatch(/necesitar red|necesita red/i);
   });

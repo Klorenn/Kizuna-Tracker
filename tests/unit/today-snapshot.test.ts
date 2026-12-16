@@ -9,11 +9,14 @@ import {
   writeTodaySnapshot,
   type TodaySnapshot,
 } from '@/lib/today-snapshot'
+import type { ItemOfflineEntry } from '@/lib/item-queue'
 import type { OfflineEntry } from '@/lib/offline-queue'
 import type { PendingSum } from '@/lib/quantity-queue'
 
 const HABIT_A = '11111111-1111-4111-8111-111111111111'
 const HABIT_B = '22222222-2222-4222-8222-222222222222'
+const ITEM_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+const ITEM_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 
 const baseHabit = (id: string, name: string, done: boolean) => ({
   id,
@@ -159,6 +162,35 @@ describe('hydrateTodaySnapshot', () => {
     })
     expect(out.sameDay).toBe(false)
     expect(out.habits[0].done).toBe(false)
+  })
+
+  it('mismo día: aplica pasos pendientes y completa el hábito si quedan todos marcados', () => {
+    const snap: TodaySnapshot = {
+      ...sample(),
+      habits: [
+        {
+          ...baseHabit(HABIT_A, 'Comer bien', false),
+          items: [
+            { id: ITEM_A, label: 'Desayuno', requiresPhoto: false, checked: true, time: null },
+            { id: ITEM_B, label: 'Almuerzo', requiresPhoto: false, checked: false, time: null },
+          ],
+        },
+      ],
+      doneCount: 0,
+      total: 1,
+    }
+    const itemQueue: ItemOfflineEntry[] = [
+      { habitId: HABIT_A, itemId: ITEM_B, day: '2026-12-15', op: 'check' },
+    ]
+    const out = hydrateTodaySnapshot(snap, {
+      deviceDay: '2026-12-15',
+      queue: [],
+      pendingSums: [],
+      itemQueue,
+    })
+    expect(out.habits[0].items.map((i) => i.checked)).toEqual([true, true])
+    expect(out.habits[0].done).toBe(true)
+    expect(out.doneCount).toBe(1)
   })
 })
 

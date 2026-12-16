@@ -7,6 +7,7 @@ import { OrderableHabits } from "@/components/OrderableHabits";
 import { QuickStart } from "@/components/QuickStart";
 import { Card } from "@/components/ui/Card";
 import { ProgressRing } from "@/components/ui/ProgressRing";
+import { itemQueue, parseItemQueue, ITEM_QUEUE_KEY } from "@/lib/item-queue";
 import { isOffline, localDay, offlineQueue, parseQueue, OFFLINE_QUEUE_KEY } from "@/lib/offline-queue";
 import { QUANTITY_QUEUE_KEY, type PendingSum } from "@/lib/quantity-queue";
 import {
@@ -56,6 +57,14 @@ function readCheckinQueue() {
   }
 }
 
+function readItemQueue() {
+  try {
+    return parseItemQueue(window.localStorage.getItem(ITEM_QUEUE_KEY));
+  } catch {
+    return parseItemQueue(null);
+  }
+}
+
 type LiveState = {
   habits: TodaySnapshotHabit[];
   doneCount: number;
@@ -85,6 +94,7 @@ export function TodayOfflineSection({
 }) {
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
   const waiting = useSyncExternalStore(offlineQueue.subscribe, offlineQueue.get, offlineQueue.serverSnapshot);
+  const waitingItems = useSyncExternalStore(itemQueue.subscribe, itemQueue.get, itemQueue.serverSnapshot);
   const [offline, setOffline] = useState<LiveState | null>(null);
 
   useEffect(() => {
@@ -103,6 +113,7 @@ export function TodayOfflineSection({
       deviceDay: device,
       queue: readCheckinQueue(),
       pendingSums: readPendingSums(),
+      itemQueue: readItemQueue(),
     });
     if (!hydrated.sameDay) {
       setOffline({
@@ -127,7 +138,7 @@ export function TodayOfflineSection({
       banner: snapshotAgeLabel(snap.savedAt),
       otherDay: false,
     });
-  }, [payload, online, waiting]);
+  }, [payload, online, waiting, waitingItems]);
 
   const live: LiveState = offline ?? {
     habits: payload.habits,
@@ -156,10 +167,11 @@ export function TodayOfflineSection({
         deviceDay: offline.today,
         queue: waiting,
         pendingSums: typeof window === "undefined" ? [] : readPendingSums(),
+        itemQueue: waitingItems,
       },
     );
     return { ...offline, doneCount: hydrated.doneCount, total: hydrated.total };
-  }, [offline, live, waiting]);
+  }, [offline, live, waiting, waitingItems]);
 
   const rows = display.habits;
   const pct = display.total === 0 ? 0 : (display.doneCount / display.total) * 100;

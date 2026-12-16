@@ -25,6 +25,7 @@ import {
 } from "@/domain/optimistic-toggle";
 import { baseSubtitle, habitSubtitle, undoLosesCopy, type TodayItem, type TodayRow } from "@/domain/today";
 import { logEntryHref } from "@/lib/log-text";
+import { applyPendingItems, itemQueue } from "@/lib/item-queue";
 import { assertOnline } from "@/lib/offline-copy";
 import { isOffline, localDay, offlineQueue, pendingDone } from "@/lib/offline-queue";
 import type { PickerBook } from "@/lib/reading-books";
@@ -113,30 +114,33 @@ function HabitRowView({
   // a confirmed flip is held until the refreshed props show it: the optimistic value alone is dropped
   // when the transition ends, and a late or stale payload would flip the row back to its old state
   const [settled, setSettled] = useState<Settled>(null);
-  // a change made without a connection waits on this device (offline-queue): until it is sent, the row
-  // shows it. `deviceDay` is known after mount; a page kept from another day counts as not done.
+  // a change made without a connection waits on this device (offline-queue / item-queue): until it is
+  // sent, the row shows it. `deviceDay` is known after mount; a page kept from another day counts as not done.
   const waiting = useSyncExternalStore(offlineQueue.subscribe, offlineQueue.get, offlineQueue.serverSnapshot);
+  const waitingItems = useSyncExternalStore(itemQueue.subscribe, itemQueue.get, itemQueue.serverSnapshot);
   const [deviceDay, setDeviceDay] = useState<string | null>(null);
   useEffect(() => setDeviceDay(localDay()), []);
+  const dayKey = deviceDay ?? today;
   const staleDay = deviceDay !== null && deviceDay !== today && isOffline();
-  const rowDone = pendingDone(waiting, row.id, deviceDay ?? today) ?? (staleDay ? false : row.done);
+  const rowDone = pendingDone(waiting, row.id, dayKey) ?? (staleDay ? false : row.done);
+  const baseItems = applyPendingItems(row.items, waitingItems, dayKey, row.id);
   const [heldItems, setHeldItems] = useState<SettledItems>({});
   const [doneNow, setDone] = useOptimistic(settledDone(rowDone, settled));
   // the steps flip at once too, and with them the "N de M" count and the habit's own box
-  const [items, flipItem] = useOptimistic(settledItems(row.items, heldItems), applyItemChange);
+  const [items, flipItem] = useOptimistic(settledItems(baseItems, heldItems), applyItemChange);
   // taps made while an action is in flight only move the latest intent; one follow-up reaches it (see tapQueue)
   const queue = useRef<ToggleQueue>(IDLE_QUEUE);
   const itemQueues = useRef<Record<string, ToggleQueue>>({});
   // what the props say right now, for async continuations that outlive the render that started them
-  const live = useRef({ done: rowDone, items: row.items });
-  live.current = { done: rowDone, items: row.items };
+  const live = useRef({ done: rowDone, items: baseItems });
+  live.current = { done: rowDone, items: baseItems };
   useEffect(() => {
     if (settledIsStale(rowDone, settled)) setSettled(null);
   }, [rowDone, settled]);
   useEffect(() => {
-    const next = pruneSettledItems(row.items, heldItems);
+    const next = pruneSettledItems(baseItems, heldItems);
     if (next !== heldItems) setHeldItems(next);
-  }, [row.items, heldItems]);
+  }, [baseItems, heldItems]);
   // props that never caught up (a stale router payload): ask for the page again, then let go
   const holding = settled !== null || Object.keys(heldItems).length > 0;
   useEffect(() => {
@@ -232,17 +236,36 @@ function HabitRowView({
 
   function toggleItem(item: TodayItem) {
     setError(null);
-    if (!assertOnline(setError)) return;
     const step = tapQueue(itemQueues.current[item.id] ?? IDLE_QUEUE, item.checked);
     itemQueues.current[item.id] = step.queue;
     if (step.run) sendItem(item.id, step.run, step.shown!);
     else startItem(async () => flipItem({ id: item.id, checked: step.shown! }));
   }
 
+  // without a connection the step flip is kept on this device and sent later (OfflineSync)
+  async function sendOrKeepItem(id: string, action: ToggleAction): Promise<{ ok: true } | { ok: false; error: string }> {
+    const keep = () => {
+      itemQueue.add({
+        habitId: row.id,
+        itemId: id,
+        day: localDay(),
+        op: action === "undo" ? "undo" : "check",
+      });
+      return { ok: true as const };
+    };
+    if (isOffline()) return keep();
+    try {
+      return await (action === "undo" ? uncheckItem(id) : checkItem(id));
+    } catch (e) {
+      if (isOffline()) return keep();
+      throw e;
+    }
+  }
+
   function sendItem(id: string, action: ToggleAction, to: boolean) {
     startItem(async () => {
       flipItem({ id, checked: to });
-      const result = await settleToggle(() => (action === "undo" ? uncheckItem(id) : checkItem(id)));
+      const result = await settleToggle(() => sendOrKeepItem(id, action));
       if (!result.ok) setError(result.error);
       const next = settleQueue(itemQueues.current[id] ?? IDLE_QUEUE, result.ok);
       itemQueues.current[id] = next.queue;

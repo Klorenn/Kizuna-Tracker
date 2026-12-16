@@ -38,6 +38,23 @@ export const CHANGE_TYPE_LABEL: Readonly<Record<ChangeType, string>> = {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.0.9',
+    date: '2026-12-16',
+    kind: 'mini',
+    title: 'Marca los pasos de tus hábitos sin conexión',
+    changes: [
+      {
+        type: 'new',
+        text: 'Sin conexión también puedes marcar o desmarcar los pasos de un hábito; se guardan solos al volver la señal, igual que los hábitos simples y las sumas.',
+      },
+    ],
+    internal: [
+      'Ciclo offline 3 (mutation queue): cola kizuna:offline-items (check/uncheck por habitId+itemId+day); OfflineSync flushea items → checkItem/uncheckItem; hydrate aplica pending items; clear en logout.',
+      'Foto de hábito sigue solo online (needsNetwork); encolar blob en WebView es frágil. Logs tipados cardio/watch/gym siguen assertOnline.',
+      'Solo se envían pasos del día local de hoy (el RPC no lleva día); entradas viejas se descartan al flush.',
+    ],
+  },
+  {
     version: '0.0.8',
     date: '2026-12-15',
     kind: 'mini',

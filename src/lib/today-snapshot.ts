@@ -10,6 +10,7 @@ import { HABIT_ICONS, type IconKey, type Visibility } from '@/domain/presets'
 import type { QuantityConfig } from '@/domain/quantity'
 import type { TodayItem, TodayRow } from '@/domain/today'
 import type { Frequency } from '@/domain/types'
+import { applyPendingItems, type ItemOfflineEntry } from '@/lib/item-queue'
 import { pendingDone, type OfflineEntry } from '@/lib/offline-queue'
 import type { PendingSum } from '@/lib/quantity-queue'
 
@@ -305,9 +306,9 @@ export function snapshotHabitToRow(h: TodaySnapshotHabit): TodayRow {
 
 /**
  * Overlay offline queues onto a snapshot for the device's local day.
- * Quantity totals include pending sums (for counts / tests); HabitRow still applies pendingDone,
- * and QuantityControl still adds pending on top of the server total — when feeding HabitRow,
- * prefer the raw snapshot habits so quantity is not double-counted.
+ * Quantity totals include pending sums (for counts / tests); HabitRow still applies pendingDone /
+ * pending steps, and QuantityControl still adds pending on top of the server total — when feeding
+ * HabitRow, prefer the raw snapshot habits so quantity is not double-counted.
  */
 export function hydrateTodaySnapshot(
   snapshot: TodaySnapshot,
@@ -315,6 +316,7 @@ export function hydrateTodaySnapshot(
     deviceDay: string
     queue: readonly OfflineEntry[]
     pendingSums: readonly PendingSum[]
+    itemQueue?: readonly ItemOfflineEntry[]
   },
 ): {
   sameDay: boolean
@@ -324,6 +326,7 @@ export function hydrateTodaySnapshot(
 } {
   const sameDay = snapshot.localDay === opts.deviceDay
   const pendingExtra = new Map<string, number>()
+  const itemQueue = opts.itemQueue ?? []
   if (sameDay) {
     for (const s of opts.pendingSums) {
       pendingExtra.set(s.habitId, (pendingExtra.get(s.habitId) ?? 0) + s.amount)
@@ -331,6 +334,8 @@ export function hydrateTodaySnapshot(
   }
   const habits = snapshot.habits.map((h) => {
     const pending = sameDay ? pendingDone(opts.queue, h.id, opts.deviceDay) : null
+    const items = sameDay ? applyPendingItems(h.items, itemQueue, opts.deviceDay, h.id) : h.items
+    const doneFromItems = sameDay && items.length > 0 ? items.every((i) => i.checked) : null
     const extra = pendingExtra.get(h.id) ?? 0
     const quantity =
       h.quantity && extra > 0
@@ -338,7 +343,8 @@ export function hydrateTodaySnapshot(
         : h.quantity
     return {
       ...h,
-      done: pending ?? h.done,
+      items,
+      done: pending ?? doneFromItems ?? h.done,
       quantity,
     }
   })

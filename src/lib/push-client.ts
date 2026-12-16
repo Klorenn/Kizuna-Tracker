@@ -1,5 +1,6 @@
 /** Browser-side helpers for web push. Client only. */
 
+import { itemQueue } from "@/lib/item-queue";
 import { offlineQueue } from "@/lib/offline-queue";
 import { SW_READY_TIMEOUT_MS, withTimeout } from "@/lib/push-status";
 import { clearQuantityQueueStorage, resetSharedQuantityQueue } from "@/lib/quantity-queue";
@@ -91,8 +92,9 @@ export async function cleanupOnSignOut(): Promise<void> {
       }
       reg?.active?.postMessage({ type: "CLEAR_CACHES" });
     }
-    // check-ins / quantity taps / Hoy snapshot belong to the account that is leaving
+    // check-ins / steps / quantity taps / Hoy snapshot belong to the account that is leaving
     offlineQueue.clear();
+    itemQueue.clear();
     clearQuantityQueueStorage();
     resetSharedQuantityQueue();
     clearTodaySnapshot();
