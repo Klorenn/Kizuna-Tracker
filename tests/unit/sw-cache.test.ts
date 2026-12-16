@@ -5,6 +5,7 @@ import {
   isOfflineShell,
   isStaticAsset,
   PRECACHE_GLOBS,
+  SHELL_CACHE_MAX_ENTRIES,
   SHELL_CACHE_NAME,
   SHELL_PATHS,
 } from '@/lib/sw-cache'
@@ -50,23 +51,44 @@ describe('versioned brand urls', () => {
 })
 
 describe('SHELL_PATHS / SHELL_CACHE_NAME', () => {
-  it('lists the five bottom-nav tabs and uses kizuna-shell', () => {
-    expect([...SHELL_PATHS]).toEqual(['/', '/amigos', '/retos', '/resumen', '/perfil'])
+  it('lists bottom-nav tabs plus perfil/ajustes shell and uses kizuna-shell', () => {
+    expect([...SHELL_PATHS]).toEqual([
+      '/',
+      '/amigos',
+      '/retos',
+      '/resumen',
+      '/perfil',
+      '/perfil/ajustes',
+      '/perfil/ajustes/novedades',
+      '/perfil/comentarios',
+    ])
     expect(SHELL_CACHE_NAME).toBe('kizuna-shell')
+    expect(SHELL_CACHE_MAX_ENTRIES).toBe(SHELL_PATHS.length)
   })
 })
 
-describe('isOfflineShell (document navigations for the bottom-nav shell)', () => {
-  it.each(['/', '/amigos', '/retos', '/resumen', '/perfil'] as const)('matches navigate to %s with empty search', (path) => {
+describe('isOfflineShell (document navigations for the bottom-nav + perfil shell)', () => {
+  it.each([
+    '/',
+    '/amigos',
+    '/retos',
+    '/resumen',
+    '/perfil',
+    '/perfil/ajustes',
+    '/perfil/ajustes/novedades',
+    '/perfil/comentarios',
+  ] as const)('matches navigate to %s with empty search', (path) => {
     expect(isOfflineShell(navigate(path))).toBe(true)
   })
 
   it('rejects RSC / query, non-navigate, unknown paths and cross-origin', () => {
     expect(isOfflineShell(navigate('/?_rsc=1'))).toBe(false)
     expect(isOfflineShell(navigate('/amigos?x=1'))).toBe(false)
+    expect(isOfflineShell(navigate('/perfil/ajustes?x=1'))).toBe(false)
     expect(isOfflineShell(req('https://kizuna.app/', true, 'document', 'cors'))).toBe(false)
     expect(isOfflineShell(navigate('/mapa'))).toBe(false)
     expect(isOfflineShell(navigate('/amigos/x'))).toBe(false)
+    expect(isOfflineShell(navigate('/perfil/otro'))).toBe(false)
     expect(isOfflineShell(req('https://otro.app/', false, 'document', 'navigate'))).toBe(false)
   })
 

@@ -8,6 +8,7 @@ import {
   isCacheableShell,
   isOfflineShell,
   isStaticAsset,
+  SHELL_CACHE_MAX_ENTRIES,
   SHELL_CACHE_NAME,
   STATIC_CACHE_NAME,
 } from '../lib/sw-cache'
@@ -36,7 +37,7 @@ new Serwist({
     },
     // the query is part of the cache key: /brand/x.gif?v=2 is a different entry from ?v=1
     { matcher: isStaticAsset, handler: new CacheFirst({ cacheName: STATIC_CACHE_NAME, matchOptions: { ignoreSearch: false } }) },
-    // BottomNav shell: network when there is one, else the copy kept from the last visit (see sw-cache.ts)
+    // Shell tabs + Perfil/Ajustes: network when there is one, else the copy from the last visit
     {
       matcher: isOfflineShell,
       handler: new NetworkFirst({
@@ -44,7 +45,7 @@ new Serwist({
         networkTimeoutSeconds: HOME_NETWORK_TIMEOUT_S,
         plugins: [
           { cacheWillUpdate: async ({ response }) => (isCacheableShell(response) ? response : null) },
-          new ExpirationPlugin({ maxEntries: 5, purgeOnQuotaError: true }),
+          new ExpirationPlugin({ maxEntries: SHELL_CACHE_MAX_ENTRIES, purgeOnQuotaError: true }),
         ],
       }),
     },

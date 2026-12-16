@@ -5,6 +5,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { GoalCard } from "@/components/GoalCard";
 import { LoadFailed } from "@/components/LoadFailed";
+import { OfflineLink } from "@/components/OfflineLink";
 import { BodyCard } from "@/components/profile/BodyCard";
 import { ActivityHeatmap } from "@/components/profile/ActivityHeatmap";
 import { HabitStrip } from "@/components/profile/HabitStrip";
@@ -103,13 +104,13 @@ export default async function PerfilPage() {
       <header className="flex flex-col gap-5">
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-[44px] font-semibold leading-[1.1] tracking-[-0.02em] text-ink">Perfil</h1>
-          <Link
+          <OfflineLink
             href="/perfil/ajustes"
             aria-label="Ajustes"
             className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-ink shadow-card transition-colors duration-[120ms] hover:bg-field"
           >
             <GearSix size={22} weight="light" aria-hidden />
-          </Link>
+          </OfflineLink>
         </div>
         <ProfileIdentity
           name={name}

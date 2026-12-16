@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { handleOfflineTabClick, shouldHardNavigateOffline } from '@/lib/offline-nav'
+import { handleOfflineShellClick, handleOfflineTabClick, shouldHardNavigateOffline } from '@/lib/offline-nav'
 
 describe('shouldHardNavigateOffline', () => {
   it('is true only when offline', () => {
@@ -8,11 +8,11 @@ describe('shouldHardNavigateOffline', () => {
   })
 })
 
-describe('handleOfflineTabClick', () => {
+describe('handleOfflineShellClick', () => {
   it('online: leaves the Link alone (no preventDefault, no assign)', () => {
     const preventDefault = vi.fn()
     const assign = vi.fn()
-    expect(handleOfflineTabClick({ preventDefault }, '/amigos', true, assign)).toBe(false)
+    expect(handleOfflineShellClick({ preventDefault }, '/amigos', true, assign)).toBe(false)
     expect(preventDefault).not.toHaveBeenCalled()
     expect(assign).not.toHaveBeenCalled()
   })
@@ -20,8 +20,12 @@ describe('handleOfflineTabClick', () => {
   it('offline: preventDefault + location.assign(href) so the SW gets a document navigate', () => {
     const preventDefault = vi.fn()
     const assign = vi.fn()
-    expect(handleOfflineTabClick({ preventDefault }, '/retos', false, assign)).toBe(true)
+    expect(handleOfflineShellClick({ preventDefault }, '/perfil/ajustes', false, assign)).toBe(true)
     expect(preventDefault).toHaveBeenCalledOnce()
-    expect(assign).toHaveBeenCalledExactlyOnceWith('/retos')
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/perfil/ajustes')
+  })
+
+  it('handleOfflineTabClick stays an alias of handleOfflineShellClick', () => {
+    expect(handleOfflineTabClick).toBe(handleOfflineShellClick)
   })
 })

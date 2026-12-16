@@ -1,10 +1,10 @@
 /**
- * The service worker caches immutable public assets, and the BottomNav shell pages (Hoy, Amigos,
- * Retos, Resumen, Perfil) so those tabs open without a connection after a prior online visit.
- * Plain check-ins still queue offline (offline-queue). Shell HTML is NetworkFirst; the kept copy
- * is only the fallback, and is dropped on sign-out (CLEAR_CACHES). Everything else (other pages,
- * RSC payloads, /api, Supabase and signed photo URLs) goes straight to the network and is never
- * stored on the device.
+ * The service worker caches immutable public assets, and shell HTML for BottomNav tabs plus
+ * Perfil / Ajustes (and their read-only subpages) so those screens open without a connection
+ * after a prior online visit. Plain check-ins still queue offline (offline-queue). Shell HTML is
+ * NetworkFirst; the kept copy is only the fallback, and is dropped on sign-out (CLEAR_CACHES).
+ * Everything else (other pages, RSC payloads, /api, Supabase and signed photo URLs) goes straight
+ * to the network and is never stored on the device.
  */
 export type CacheMatch = { url: URL; sameOrigin: boolean; request: Pick<Request, 'destination'> & Partial<Pick<Request, 'mode'>> }
 
@@ -37,11 +37,26 @@ export const PRECACHE_GLOBS = [
   'public/avatars/**/*',
 ]
 
-/** Exact BottomNav paths whose document navigations are kept for offline (empty search only). */
-export const SHELL_PATHS = ['/', '/amigos', '/retos', '/resumen', '/perfil'] as const
+/**
+ * Exact paths whose document navigations are kept for offline (empty search only).
+ * BottomNav tabs + Perfil/Ajustes tree (read-only shell; mutations still need network).
+ */
+export const SHELL_PATHS = [
+  '/',
+  '/amigos',
+  '/retos',
+  '/resumen',
+  '/perfil',
+  '/perfil/ajustes',
+  '/perfil/ajustes/novedades',
+  '/perfil/comentarios',
+] as const
 
 /** Runtime cache for shell HTML; not "precache" in the name so sign-out deletes it. */
 export const SHELL_CACHE_NAME = 'kizuna-shell'
+
+/** Bound the shell cache to the known path list (visited pages only; eviction if exceeded). */
+export const SHELL_CACHE_MAX_ENTRIES = SHELL_PATHS.length
 
 /** How long to wait for the network before showing the kept copy (a weak signal must not hang the app). */
 export const HOME_NETWORK_TIMEOUT_S = 4

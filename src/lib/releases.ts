@@ -52,6 +52,7 @@ export const RELEASES: readonly Release[] = [
       'App nativa 1.1.5: al abrir sin conexión carga Hoy con las cookies y la copia offline de la web (antes mostraba Sin conexión). Solo si ese usuario ya abrió la app con internet en ese teléfono. La carga offline no manda X-Kizuna-Native (ese header en Android podía saltarse el service worker) y usa cacheMode LOAD_CACHE_ELSE_NETWORK.',
       'Fondo tras logout nativo: el wipe de cookies borra `bg`; el espejo kizuna:bg en localStorage (RestoreBackground) lo vuelve a poner al entrar. La foto propia sigue solo en el teléfono (kizuna:bg-photo), sin sync a cuenta.',
       'Ciclo offline 1 (shell): SW cachea las 5 pestañas (kizuna-shell, NetworkFirst); BottomNav hard-nav offline; quantity en localStorage (+ migrate session); copy/banner needs-network; nativo soft-fail con goBack sin matar el shell. Deploy web + APK 1.1.6.',
+      'Shell offline extendido: también /perfil/ajustes, /perfil/ajustes/novedades, /perfil/comentarios; OfflineLink hard-nav en Perfil/Ajustes/ListRow para pegarle al matcher navigate del SW.',
     ],
   },
   {

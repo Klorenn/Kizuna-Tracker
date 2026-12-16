@@ -1,13 +1,13 @@
 import { Archive, CaretLeft, ChatCircleText, FileText, GlobeSimple, LockSimple, Scales, ShieldCheck, ShieldStar, Sparkle } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DeleteAccountButton } from "@/components/DeleteAccountButton";
 import { LoadFailed } from "@/components/LoadFailed";
 import { HideInNative } from "@/components/NativeShell";
 import { NativePlusRow } from "@/components/NativePlusRow";
 import { NotificationSection } from "@/components/NotificationSection";
+import { OfflineLink } from "@/components/OfflineLink";
 import { ShareProfileButton } from "@/components/ShareProfileButton";
 import { AccountRows, PreferenceRows } from "@/components/SettingsRows";
 import { SignOutButton } from "@/components/SignOutButton";
@@ -80,10 +80,10 @@ export default async function AjustesPage() {
   return (
     <main className="mx-auto flex max-w-md flex-col gap-6 px-5 pb-10 pt-1">
       <div className="flex flex-col gap-1">
-        <Link href="/perfil" className="-ml-1 flex h-11 w-fit items-center gap-1 pr-2 text-[17px] text-accent">
+        <OfflineLink href="/perfil" className="-ml-1 flex h-11 w-fit items-center gap-1 pr-2 text-[17px] text-accent">
           <CaretLeft size={20} weight="light" aria-hidden />
           Perfil
-        </Link>
+        </OfflineLink>
         <h1 className="text-display font-semibold text-ink">Ajustes</h1>
       </div>
 

@@ -1,6 +1,8 @@
+"use client";
+
 import { CaretRight } from "@phosphor-icons/react/dist/ssr";
-import Link from "next/link";
 import type { ReactNode } from "react";
+import { OfflineLink } from "@/components/OfflineLink";
 import { Card } from "./Card";
 
 type RowContent = {
@@ -76,9 +78,9 @@ export function ListRow({ href, download, onClick, type, disabled, "aria-label":
   }
   if (href) {
     return (
-      <Link href={href} aria-label={ariaLabel} className={`${base} ${pressable}`}>
+      <OfflineLink href={href} aria-label={ariaLabel} className={`${base} ${pressable}`}>
         <Content {...content} />
-      </Link>
+      </OfflineLink>
     );
   }
   if (onClick || type) {

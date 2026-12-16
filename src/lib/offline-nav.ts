@@ -1,4 +1,4 @@
-/** When offline, BottomNav must hard-navigate so the SW sees mode=navigate and can serve shell HTML. */
+/** When offline, in-app Links must hard-navigate so the SW sees mode=navigate and can serve shell HTML. */
 export function shouldHardNavigateOffline(online: boolean): boolean {
   return !online
 }
@@ -7,7 +7,7 @@ export function shouldHardNavigateOffline(online: boolean): boolean {
  * Soft Link (RSC) when online; document navigation when offline so the service worker shell cache hits.
  * Returns true if the soft navigation was cancelled (caller already assigned).
  */
-export function handleOfflineTabClick(
+export function handleOfflineShellClick(
   event: { preventDefault: () => void },
   href: string,
   online: boolean,
@@ -20,3 +20,6 @@ export function handleOfflineTabClick(
   assign(href)
   return true
 }
+
+/** @deprecated Prefer handleOfflineShellClick (same behavior; used by BottomNav and OfflineLink). */
+export const handleOfflineTabClick = handleOfflineShellClick

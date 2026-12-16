@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { OfflineLink } from "@/components/OfflineLink";
 
 /** Inter semibold label with an optional accent action. `scroll={false}` keeps the scroll position. */
 export function SectionHeader({
@@ -17,9 +17,9 @@ export function SectionHeader({
       <p className="min-w-0 flex-1 text-muted">{label}</p>
       {action ? (
         href ? (
-          <Link href={href} scroll={scroll} className="-my-2.5 inline-flex h-11 shrink-0 items-center text-accent">
+          <OfflineLink href={href} scroll={scroll} className="-my-2.5 inline-flex h-11 shrink-0 items-center text-accent">
             {action}
-          </Link>
+          </OfflineLink>
         ) : (
           <p className="shrink-0 text-accent">{action}</p>
         )

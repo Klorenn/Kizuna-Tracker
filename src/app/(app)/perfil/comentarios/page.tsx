@@ -1,7 +1,7 @@
 import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { LoadFailed } from "@/components/LoadFailed";
+import { OfflineLink } from "@/components/OfflineLink";
 import { Card } from "@/components/ui/Card";
 import { ListSection } from "@/components/ui/ListRow";
 import {
@@ -28,10 +28,10 @@ export default async function ComentariosPage() {
   return (
     <main className="mx-auto flex max-w-md flex-col gap-6 px-5 pb-10 pt-1">
       <div className="flex flex-col gap-1">
-        <Link href="/perfil/ajustes" className="-ml-1 flex h-11 w-fit items-center gap-1 pr-2 text-[17px] text-accent">
+        <OfflineLink href="/perfil/ajustes" className="-ml-1 flex h-11 w-fit items-center gap-1 pr-2 text-[17px] text-accent">
           <CaretLeft size={20} weight="light" aria-hidden />
           Ajustes
-        </Link>
+        </OfflineLink>
         <h1 className="text-display font-semibold text-ink">Reportar un problema o sugerir algo</h1>
       </div>
 
