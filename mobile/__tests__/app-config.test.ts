@@ -7,8 +7,8 @@ describe("app.config", () => {
     expect(expo.android?.package).toBe("com.kizunatracker.app");
     // 1.1.0 / versionCode 4 is already published; Play releases must increase the version code.
     expect(expo.android?.versionCode).toBeGreaterThanOrEqual(5);
-    expect(expo.android?.versionCode).toBe(12);
-    expect(expo.version).toBe("1.1.6");
+    expect(expo.android?.versionCode).toBe(13);
+    expect(expo.version).toBe("1.1.7");
   });
   it("registers the kizuna:// scheme and a VIEW intent filter for it, with no https filter", () => {
     expect(expo.scheme).toBe("kizuna");
