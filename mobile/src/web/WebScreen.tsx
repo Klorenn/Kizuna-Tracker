@@ -10,7 +10,7 @@ import { backScript, createBackCoordinator } from "./back-coordinator";
 import { requestWebSession } from "./handoff";
 import { nativeUserAgentName } from "./policy";
 import { useWebHandoff } from "./use-web-handoff";
-import { clearWebLinked, isWebLinked, markWebLinked, wasWebLinked } from "./web-session-state";
+import { clearWebLinked, isWebLinked, markWebLinked, offlineStartUrl, rememberLastShellUrl } from "./web-session-state";
 import { useSession } from "../auth/session";
 import { WebScreenView } from "./WebScreenView";
 
@@ -31,8 +31,8 @@ export function WebScreen({ path }: { path: string }) {
     request,
     // the WebView already holds this user's web session: no new handoff (each one mints a session on the server)
     direct: () => (isWebLinked(userId) ? `${env().apiUrl}${path}` : null),
-    // no network at start: open Hoy (the only page the service worker keeps); cookies + offline copy
-    offline: () => (wasWebLinked(userId) ? `${env().apiUrl}/` : null),
+    // no network at start: last shell path if we have one, else Hoy; cookies + offline SW copy
+    offline: () => offlineStartUrl(env().apiUrl, userId),
     onLinked: () => markWebLinked(userId),
     onStale: clearWebLinked,
   });
@@ -78,7 +78,10 @@ export function WebScreen({ path }: { path: string }) {
       onNative={(href) => router.replace(href as never)}
       onLoginLanding={onLoginLanding}
       onSignedOut={() => onWebSignedOut() || void logout()}
-      onNavigate={onPage}
+      onNavigate={(url) => {
+        rememberLastShellUrl(url, env().apiUrl);
+        onPage();
+      }}
       onCanGoBack={setCanGoBack}
       onBackReply={backBridge.reply}
     />
