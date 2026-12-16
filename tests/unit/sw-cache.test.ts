@@ -61,6 +61,8 @@ describe('SHELL_PATHS / SHELL_CACHE_NAME', () => {
       '/perfil/ajustes',
       '/perfil/ajustes/novedades',
       '/perfil/comentarios',
+      '/legal/terminos',
+      '/legal/privacidad',
     ])
     expect(SHELL_CACHE_NAME).toBe('kizuna-shell')
     expect(SHELL_CACHE_MAX_ENTRIES).toBe(SHELL_PATHS.length)
@@ -77,6 +79,8 @@ describe('isOfflineShell (document navigations for the bottom-nav + perfil shell
     '/perfil/ajustes',
     '/perfil/ajustes/novedades',
     '/perfil/comentarios',
+    '/legal/terminos',
+    '/legal/privacidad',
   ] as const)('matches navigate to %s with empty search', (path) => {
     expect(isOfflineShell(navigate(path))).toBe(true)
   })

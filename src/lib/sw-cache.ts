@@ -39,7 +39,7 @@ export const PRECACHE_GLOBS = [
 
 /**
  * Exact paths whose document navigations are kept for offline (empty search only).
- * BottomNav tabs + Perfil/Ajustes tree (read-only shell; mutations still need network).
+ * BottomNav tabs + Perfil/Ajustes tree + legal pages from Ajustes (read-only shell; mutations still need network).
  */
 export const SHELL_PATHS = [
   '/',
@@ -50,6 +50,8 @@ export const SHELL_PATHS = [
   '/perfil/ajustes',
   '/perfil/ajustes/novedades',
   '/perfil/comentarios',
+  '/legal/terminos',
+  '/legal/privacidad',
 ] as const
 
 /** Runtime cache for shell HTML; not "precache" in the name so sign-out deletes it. */
