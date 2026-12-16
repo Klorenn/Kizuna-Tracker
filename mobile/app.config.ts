@@ -16,8 +16,8 @@ const appIconPluginEntries = () =>
  * update over it. versionCode is bumped by hand (eas.json: appVersionSource "local"). Secrets and ids come from the
  * environment (EAS file/env vars), never from this file.
  */
-// Public id of @kl0ren/kizuna on EAS (not a secret); EAS_PROJECT_ID env overrides it.
-const EAS_PROJECT_ID = "771483b4-e9ea-4113-90b0-ad3b15473879";
+// Public id of @kl0renn/kizuna on EAS (not a secret); EAS_PROJECT_ID env overrides it.
+const EAS_PROJECT_ID = "13a6b826-9d28-47f4-a0eb-12d3763fe0b8";
 
 /**
  * `APP_VARIANT=dev` builds "Kizuna Dev": another package and scheme, so it installs next to the production app.
@@ -30,6 +30,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: IS_DEV ? "Kizuna Dev" : "Kizuna",
   slug: "kizuna",
+  owner: "kl0renn",
   version: "1.1.7",
   scheme: SCHEME,
   orientation: "portrait",
