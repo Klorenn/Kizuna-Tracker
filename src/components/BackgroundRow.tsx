@@ -118,8 +118,8 @@ function Slider({
 }
 
 /**
- * Ajustes > Preferencias > Fondo. Gallery sheet: Predeterminados (catalog tabs + `data-bg-preview`
- * tiles), then Subir (own photo entry, Plus)—not a last-tab tile. Below the sheet: strength and
+ * Ajustes > Preferencias > Fondo. Gallery sheet: Subir first (own photo, visible without scrolling), then
+ * Predeterminados (catalog tabs + `data-bg-preview` tiles). Below the sheet: strength and
  * surface. The photo is shrunk and kept on this device only.
  */
 export function BackgroundRow({
@@ -240,6 +240,30 @@ export function BackgroundRow({
       {/* the whole catalogue lives in its own sheet: one category at a time, so settings stay short */}
       <Sheet open={gallery} title="Elige un fondo" onClose={() => setGallery(false)} tall>
         <div className="flex flex-col gap-2">
+          <p className="section-label flex items-center gap-1.5 text-muted">
+            Subir
+            {hasPlus ? null : lock}
+          </p>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            aria-pressed={bg === "foto"}
+            aria-label={bg === "foto" ? "Cambiar tu foto de fondo" : `Subir tu foto${!hasPlus ? ", Kizuna Plus" : ""}`}
+            onClick={() => choose("foto")}
+          >
+            {bg === "foto" ? (
+              <Check size={20} weight="bold" aria-hidden />
+            ) : !hasPlus ? (
+              <LockSimple size={20} weight="light" aria-hidden />
+            ) : (
+              <ImageSquare size={20} weight="light" aria-hidden />
+            )}
+            {bg === "foto" ? "Cambiar tu foto" : "Subir tu foto"}
+          </Button>
+          <p className="text-small text-muted">{BACKGROUND_PHOTO_HINT}</p>
+        </div>
+
+        <div className="flex flex-col gap-2">
           <p className="section-label text-muted">Predeterminados</p>
           <div role="tablist" aria-label="Categorías de fondo" className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none]">
             {BACKGROUND_GROUPS.map((g) => {
@@ -299,30 +323,6 @@ export function BackgroundRow({
             })}
           </div>
           {shownGroup.credit ? <p className="text-small text-muted">{shownGroup.credit}</p> : null}
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <p className="section-label flex items-center gap-1.5 text-muted">
-            Subir
-            {hasPlus ? null : lock}
-          </p>
-          <Button
-            variant="secondary"
-            disabled={busy}
-            aria-pressed={bg === "foto"}
-            aria-label={bg === "foto" ? "Cambiar tu foto de fondo" : `Subir tu foto${!hasPlus ? ", Kizuna Plus" : ""}`}
-            onClick={() => choose("foto")}
-          >
-            {bg === "foto" ? (
-              <Check size={20} weight="bold" aria-hidden />
-            ) : !hasPlus ? (
-              <LockSimple size={20} weight="light" aria-hidden />
-            ) : (
-              <ImageSquare size={20} weight="light" aria-hidden />
-            )}
-            {bg === "foto" ? "Cambiar tu foto" : "Subir tu foto"}
-          </Button>
-          <p className="text-small text-muted">{BACKGROUND_PHOTO_HINT}</p>
         </div>
 
         <Button onClick={() => setGallery(false)}>Listo</Button>
