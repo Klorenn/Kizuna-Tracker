@@ -169,4 +169,13 @@ describe('settled value (holds the confirmed flip until fresh props agree)', () 
     const same = { b: { from: true, value: false } }
     expect(pruneSettledItems([item('b', true)], same)).toBe(same)
   })
+  test('steps: held.from must be the pre-queue state — if from already equals value, a props revert is not bridged', () => {
+    // wrong capture after itemQueue.add re-rendered with pending applied (from === value === true)
+    const wrong = { a: { from: true, value: true } }
+    const afterFlush = [item('a', false), item('b', false)]
+    expect(settledItems(afterFlush, wrong).map((i) => i.checked)).toEqual([false, false])
+    // correct capture before enqueue
+    const right = { a: { from: false, value: true } }
+    expect(settledItems(afterFlush, right).map((i) => i.checked)).toEqual([true, false])
+  })
 })

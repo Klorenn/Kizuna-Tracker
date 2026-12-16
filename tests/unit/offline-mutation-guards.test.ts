@@ -49,6 +49,25 @@ describe("offline mutation guards", () => {
     expect(qtyBlock).not.toContain("assertOnline");
   });
 
+  it("HabitRow captures held.from before settleToggle (offline queue notify must not poison from)", () => {
+    const src = readFileSync(join(root, "src/components/HabitRow.tsx"), "utf8");
+    const sendItem = src.slice(src.indexOf("function sendItem"), src.indexOf("const close = "));
+    const fromAt = sendItem.indexOf("const from = live.current.items");
+    const settleAt = sendItem.indexOf("settleToggle(() => sendOrKeepItem");
+    expect(fromAt).toBeGreaterThanOrEqual(0);
+    expect(settleAt).toBeGreaterThan(fromAt);
+    const send = src.slice(src.indexOf("function send(action"), src.indexOf("function toggleItem"));
+    const sendFrom = send.indexOf("const from = live.current.done");
+    const sendSettle = send.indexOf("settleToggle(() => sendOrKeep");
+    expect(sendFrom).toBeGreaterThanOrEqual(0);
+    expect(sendSettle).toBeGreaterThan(sendFrom);
+  });
+
+  it("logout hygiene clears item queue with check-ins and snapshot", () => {
+    const src = readFileSync(join(root, "src/lib/push-client.ts"), "utf8");
+    expect(src).toMatch(/offlineQueue\.clear\(\)[\s\S]*itemQueue\.clear\(\)[\s\S]*clearTodaySnapshot\(\)/);
+  });
+
   it("ReactionBar guards before optimistic react", () => {
     const src = readFileSync(join(root, "src/components/friends/ReactionBar.tsx"), "utf8");
     expect(src).toMatch(/function pick[\s\S]*assertOnline[\s\S]*applyReaction/);

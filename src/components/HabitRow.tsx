@@ -223,13 +223,15 @@ function HabitRowView({
   // one action in flight; when it settles, the follow-up (if the intent moved meanwhile) runs in a new one
   function send(action: ToggleAction, to: boolean) {
     start(async () => {
+      // capture before await: offlineQueue.add notifies and can re-render with pending already applied
+      const from = live.current.done;
       setDone(to);
       const result = await settleToggle(() => sendOrKeep(action));
       // a refusal or a dropped connection: the queue is dropped and the optimistic value reverts when the transition ends
       if (!result.ok) setError(result.error);
       const next = settleQueue(queue.current, result.ok);
       queue.current = next.queue;
-      setSettled(nextSettled(live.current.done, to, result));
+      setSettled(nextSettled(from, to, result));
       if (next.run) send(next.run, next.shown!);
     });
   }
@@ -264,15 +266,15 @@ function HabitRowView({
 
   function sendItem(id: string, action: ToggleAction, to: boolean) {
     startItem(async () => {
+      // capture before await: itemQueue.add notifies and can re-render with pending already applied;
+      // held.from must stay the pre-queue state so the flush→refresh gap does not flash the old checkbox
+      const from = live.current.items.find((i) => i.id === id)?.checked ?? !to;
       flipItem({ id, checked: to });
       const result = await settleToggle(() => sendOrKeepItem(id, action));
       if (!result.ok) setError(result.error);
       const next = settleQueue(itemQueues.current[id] ?? IDLE_QUEUE, result.ok);
       itemQueues.current[id] = next.queue;
-      if (result.ok) {
-        const from = live.current.items.find((i) => i.id === id)?.checked ?? !to;
-        setHeldItems((h) => ({ ...h, [id]: { from, value: to } }));
-      }
+      if (result.ok) setHeldItems((h) => ({ ...h, [id]: { from, value: to } }));
       if (next.run) sendItem(id, next.run, next.shown!);
     });
   }

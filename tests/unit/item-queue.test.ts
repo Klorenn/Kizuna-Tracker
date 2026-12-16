@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  applyPendingItems,
   localDay,
   parseItemQueue,
   pendingChecked,
@@ -60,5 +61,22 @@ describe('cola de pasos sin conexión', () => {
     expect(sendableItemAs(e(ITEM_A, '2026-12-14', 'check'), '2026-12-14')).toBe('today')
     expect(sendableItemAs(e(ITEM_A, '2026-12-13', 'check'), '2026-12-14')).toBeNull()
     expect(sendableItemAs(e(ITEM_A, '2026-12-12', 'check'), '2026-12-14')).toBeNull()
+  })
+
+  it('aplica pending al checklist del hábito y día; ignora otros', () => {
+    const items = [
+      { id: ITEM_A, checked: false },
+      { id: ITEM_B, checked: true },
+    ]
+    const q = [
+      e(ITEM_A, '2026-12-14', 'check'),
+      e(ITEM_B, '2026-12-14', 'undo'),
+      e(ITEM_A, '2026-12-15', 'check'),
+    ]
+    expect(applyPendingItems(items, q, '2026-12-14', HABIT).map((i) => i.checked)).toEqual([true, false])
+    expect(applyPendingItems(items, q, '2026-12-14', HABIT)).not.toBe(items)
+    expect(applyPendingItems(items, q, '2026-12-16', HABIT)).toBe(items)
+    const otherHabit = '22222222-2222-4222-8222-222222222222'
+    expect(applyPendingItems(items, q, '2026-12-14', otherHabit)).toBe(items)
   })
 })
