@@ -215,15 +215,16 @@ test("time: Estudiar asks how long, then adds more; the Pomodoro screen leaves i
   await addHabit(u, "Meditar", "flame", "none");
   await logIn(page, u.email, PASSWORD);
 
-  // "Hecho" opens the sheet: 1 h 25 min of Álgebra
+  // Mark first, then "+ Tiempo" for the detail: 1 h 25 min of Álgebra
   await row(page, "Estudiar").click();
-  const sheet = page.getByRole("dialog", { name: "¿Cuánto rato?" });
+  await expect(row(page, "Estudiar")).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "+ Tiempo" }).click();
+  const sheet = page.getByRole("dialog", { name: "Sumar tiempo" });
   await sheet.getByLabel("Horas").fill("1");
   await sheet.getByLabel("Minutos").fill("25");
   await sheet.getByLabel("Qué estudiaste (opcional)").fill("Álgebra");
   await sheet.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByText("1 h 25 min · Álgebra")).toBeVisible();
-  await expect(row(page, "Estudiar")).toHaveAttribute("aria-checked", "true");
   await noScroll(page);
 
   // "+ Tiempo" adds to the day
@@ -327,7 +328,10 @@ test("cardio: a run with live pace, then another outing", async ({ page }) => {
   await addHabit(u, "Meditar", "flame", "none");
   await logIn(page, u.email, PASSWORD);
 
+  // Mark first, then "+ Salida" for the outing detail
   await row(page, "Trotar").click();
+  await expect(row(page, "Trotar")).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "+ Salida" }).click();
   const sheet = page.getByRole("dialog", { name: "¿Cuánto trotaste hoy?" });
   await sheet.getByLabel("Distancia").fill("5,2");
   await sheet.getByLabel("Horas").fill("0");

@@ -49,6 +49,15 @@ describe("offline mutation guards", () => {
     expect(qtyBlock).not.toContain("assertOnline");
   });
 
+  it("HabitRow: reading/time/cardio mark without opening a sheet; watch still does", () => {
+    const src = readFileSync(join(root, "src/components/HabitRow.tsx"), "utf8");
+    const toggle = src.slice(src.indexOf("function toggle()"), src.indexOf("function run()"));
+    expect(toggle).not.toMatch(/readingFlow.*openSheet/);
+    expect(toggle).not.toMatch(/timeFlow.*openSheet/);
+    expect(toggle).not.toMatch(/cardioFlow.*openSheet/);
+    expect(toggle).toMatch(/watchFlow.*openSheet/);
+  });
+
   it("HabitRow captures held.from before settleToggle (offline queue notify must not poison from)", () => {
     const src = readFileSync(join(root, "src/components/HabitRow.tsx"), "utf8");
     const sendItem = src.slice(src.indexOf("function sendItem"), src.indexOf("const close = "));

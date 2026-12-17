@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowsClockwise, X } from "@phosphor-icons/react";
+import { ArrowsClockwise, Lightning, X } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CAMERA_SNAPSHOT_QUALITY,
@@ -8,6 +8,7 @@ import {
   cameraVideoConstraintsRelaxed,
   preferredStartupFocusMode,
   preferredTapFocusMode,
+  trackSupportsTorch,
 } from "@/lib/camera-constraints";
 import { drawSnapshot, isMirrored, type CameraFacing } from "@/lib/camera-snapshot";
 import {
@@ -22,8 +23,13 @@ import {
 } from "@/lib/camera-zoom";
 
 /** Camera controls that lib.dom does not type yet (Image Capture spec). */
-type CameraCapabilities = { zoom?: unknown; focusMode?: string[] };
-type CameraConstraints = { zoom?: number; focusMode?: string; pointsOfInterest?: { x: number; y: number }[] };
+type CameraCapabilities = { zoom?: unknown; focusMode?: string[]; torch?: boolean };
+type CameraConstraints = {
+  zoom?: number;
+  focusMode?: string;
+  pointsOfInterest?: { x: number; y: number }[];
+  torch?: boolean;
+};
 
 /** `hardware`: the camera itself zooms. Otherwise the preview is scaled and the photo cropped. */
 type ZoomMode = { range: ZoomRange; hardware: boolean };
@@ -41,8 +47,9 @@ function applyCamera(track: MediaStreamTrack | undefined, set: CameraConstraints
 /**
  * Live camera (Figma 06). Custom `getUserMedia` → `<video>` → canvas snapshot (not expo-image-picker).
  * Asks for a high ideal resolution; tap-to-focus / continuous AF only when the track reports
- * `focusMode` (often missing on iOS Safari — the OS autofocus still runs). Fallback uses the
- * system camera via `<input capture>`, which keeps native focus and full sensor resolution.
+ * `focusMode` (often missing on iOS Safari — the OS autofocus still runs). Torch/flash only when
+ * the track reports `torch`. Fallback uses the system camera via `<input capture>`, which keeps
+ * native focus and full sensor resolution.
  */
 export function CameraCapture({
   title,
@@ -62,6 +69,9 @@ export function CameraCapture({
   /** Focus mode to request on tap, or null when this camera cannot be told where to focus. */
   const [focusMode, setFocusMode] = useState<string | null>(null);
   const [focusRing, setFocusRing] = useState<{ x: number; y: number; key: number } | null>(null);
+  /** Torch only when this track exposes it (often rear camera on Android Chrome). */
+  const [torchAvailable, setTorchAvailable] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
   const zoomRef = useRef(zoom);
   const zoomJob = useRef<{ busy: boolean; wanted: number | null }>({ busy: false, wanted: null });
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -105,6 +115,9 @@ export function CameraCapture({
         const startupFocus = preferredStartupFocusMode(modes);
         if (startupFocus) void applyCamera(track, { focusMode: startupFocus });
         setFocusMode(preferredTapFocusMode(modes));
+        const hasTorch = trackSupportsTorch(caps);
+        setTorchAvailable(hasTorch);
+        setTorchOn(false);
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
@@ -178,6 +191,13 @@ export function CameraCapture({
     },
     [focusMode, facing, digitalZoom],
   );
+
+  const toggleTorch = useCallback(() => {
+    if (!torchAvailable) return;
+    const next = !torchOn;
+    setTorchOn(next);
+    void applyCamera(streamRef.current?.getVideoTracks()[0], { torch: next });
+  }, [torchAvailable, torchOn]);
 
   useEffect(() => {
     if (!focusRing) return;
@@ -260,7 +280,22 @@ export function CameraCapture({
             >
               <X size={20} weight="light" aria-hidden />
             </button>
-            <h1 className="flex-1 pr-11 text-center text-body font-medium">{title} · foto en vivo</h1>
+            <h1 className="flex-1 text-center text-body font-medium">{title} · foto en vivo</h1>
+            {mode === "live" && torchAvailable ? (
+              <button
+                type="button"
+                aria-label={torchOn ? "Apagar flash" : "Encender flash"}
+                aria-pressed={torchOn}
+                onClick={toggleTorch}
+                className={`inline-flex size-11 items-center justify-center rounded-full ${
+                  torchOn ? "bg-accent text-on-accent" : "bg-media/60"
+                }`}
+              >
+                <Lightning size={20} weight={torchOn ? "fill" : "light"} aria-hidden />
+              </button>
+            ) : (
+              <span className="size-11 shrink-0" aria-hidden />
+            )}
           </div>
         </div>
         {mode === "fallback" ? (

@@ -18,8 +18,13 @@ export const CAMERA_SNAPSHOT_QUALITY = 0.95;
  *
  * Focus / torch / zoom are not set here: those need the track's capabilities after
  * the stream opens (see CameraCapture). Safari often has no `focusMode` / POI API;
- * tap-to-focus is best-effort. Flash/torch is not exposed in the UI.
+ * tap-to-focus is best-effort. Torch is offered in the UI only when the track reports it.
  */
+
+/** True when `MediaStreamTrack.getCapabilities()` includes a usable torch/flash. */
+export function trackSupportsTorch(capabilities: { torch?: boolean } | null | undefined): boolean {
+  return capabilities?.torch === true;
+}
 export function cameraVideoConstraints(facing: CameraFacing): MediaTrackConstraints {
   return {
     facingMode: { ideal: facing },

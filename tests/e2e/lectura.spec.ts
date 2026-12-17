@@ -41,10 +41,12 @@ test("reading, rest, study and book celebrations on Hoy; books and the day readi
   await page.getByRole("radiogroup", { name: "Registro detallado" }).scrollIntoViewIfNeeded();
   await shot(page, "01-habit-form");
 
-  // Hoy → Leer → sheet (no books: the new book form starts open)
+  // Hoy → Leer: mark fast, then "Añadir registro" (no books: the new book form starts open)
   await page.goto("/");
   await page.getByRole("checkbox", { name: "Leer" }).click();
-  const sheet = dialog(page, "¿Qué leíste hoy?");
+  await expect(page.getByRole("checkbox", { name: "Leer" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "Añadir registro" }).click();
+  const sheet = dialog(page, "Añadir lectura");
   await expect(sheet).toBeVisible();
   await sheet.getByLabel("Título").fill("Dune");
   await sheet.getByLabel("Páginas totales (opcional)").fill("412");
@@ -68,9 +70,8 @@ test("reading, rest, study and book celebrations on Hoy; books and the day readi
   await expect(rest).toBeVisible();
   await shot(page, "04-rest-done");
   await rest.getByRole("button", { name: "Listo" }).click();
-  // Estudiar is a time habit now: "Hecho" opens "¿Cuánto rato?" and "Solo marcar" checks in without time
+  // Estudiar is a time habit: the box marks the day; detail is optional via "+ Tiempo"
   await page.getByRole("checkbox", { name: "Estudiar" }).click();
-  await dialog(page, "¿Cuánto rato?").getByRole("button", { name: "Solo marcar" }).click();
   const study = dialog(page, "Estudio registrado");
   await expect(study).toBeVisible();
   await shot(page, "05-study-done");
@@ -83,12 +84,15 @@ test("reading, rest, study and book celebrations on Hoy; books and the day readi
   await undo.getByRole("button", { name: "Deshacer" }).click();
   await expect(page.getByText("26 páginas · Dune")).toHaveCount(0);
   await page.getByRole("checkbox", { name: "Leer" }).click();
-  await expect(sheet).toBeVisible();
-  await sheet.getByLabel("Desde").fill("40");
-  await sheet.getByLabel("Hasta").fill("412");
+  await expect(page.getByRole("checkbox", { name: "Leer" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "Añadir registro" }).click();
+  const again = dialog(page, "Añadir lectura");
+  await expect(again).toBeVisible();
+  await again.getByLabel("Desde").fill("40");
+  await again.getByLabel("Hasta").fill("412");
   // reaching the last page ticks "Terminé este libro" by itself
-  await expect(sheet.getByRole("checkbox", { name: "Terminé este libro" })).toBeChecked();
-  await sheet.getByRole("button", { name: "Guardar" }).click();
+  await expect(again.getByRole("checkbox", { name: "Terminé este libro" })).toBeChecked();
+  await again.getByRole("button", { name: "Guardar" }).click();
   const book = dialog(page, "Terminaste Dune");
   await expect(book).toBeVisible();
   await shot(page, "06-book-done");

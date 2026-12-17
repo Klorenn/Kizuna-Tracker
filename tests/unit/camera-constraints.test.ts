@@ -9,6 +9,7 @@ import {
   cameraVideoConstraintsRelaxed,
   preferredStartupFocusMode,
   preferredTapFocusMode,
+  trackSupportsTorch,
 } from '@/lib/camera-constraints'
 
 describe('cameraVideoConstraints', () => {
@@ -42,5 +43,15 @@ describe('focus mode helpers', () => {
     expect(preferredTapFocusMode(['continuous', 'single-shot'])).toBe('single-shot')
     expect(preferredTapFocusMode(['continuous'])).toBe('continuous')
     expect(preferredTapFocusMode(['manual'])).toBeNull()
+  })
+})
+
+describe('trackSupportsTorch', () => {
+  it('solo cuando el track declara torch: true', () => {
+    expect(trackSupportsTorch({ torch: true })).toBe(true)
+    expect(trackSupportsTorch({ torch: false })).toBe(false)
+    expect(trackSupportsTorch({})).toBe(false)
+    expect(trackSupportsTorch(null)).toBe(false)
+    expect(trackSupportsTorch(undefined)).toBe(false)
   })
 })

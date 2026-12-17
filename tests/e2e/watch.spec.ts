@@ -177,12 +177,14 @@ test("series y películas: títulos, registro del día, terminadas, borrar y pá
   await expect(page.getByRole("button", { name: /Rayuela/ })).toContainText("página 40 de 412 · 10 %");
   await expect(page.getByRole("progressbar", { name: "Progreso de Rayuela" })).toHaveAttribute("aria-valuenow", "10");
 
-  // Hoy's reading sheet: a book without total offers "Añadir páginas totales"; reaching it marks "Terminé"
+  // Hoy: mark reading, then "Añadir registro"; a book without total offers "Añadir páginas totales"
   const { error: fe } = await data.user.from("books").insert({ user_id: data.userId, title: "Ficciones" });
   expect(fe).toBeNull();
   await page.goto("/");
   await page.getByRole("checkbox", { name: "Leer más" }).click();
-  const sheet = dialog(page, "¿Qué leíste hoy?");
+  await expect(page.getByRole("checkbox", { name: "Leer más" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "Añadir registro" }).click();
+  const sheet = dialog(page, "Añadir lectura");
   await expect(sheet).toBeVisible();
   await sheet.getByRole("button", { name: "Ficciones" }).click();
   await sheet.getByRole("button", { name: "Añadir páginas totales" }).click();

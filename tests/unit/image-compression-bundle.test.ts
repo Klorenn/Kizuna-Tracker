@@ -41,4 +41,11 @@ describe('habit photo check-in compression', () => {
     expect(s).toMatch(/CAMERA_SNAPSHOT_QUALITY/)
     expect(s).not.toMatch(/video:\s*\{\s*facingMode:\s*facing\s*\}/)
   })
+
+  it('CameraCapture offers torch only when the track reports it', () => {
+    const s = src('src/components/CameraCapture.tsx')
+    expect(s).toMatch(/trackSupportsTorch/)
+    expect(s).toMatch(/Encender flash/)
+    expect(s).toMatch(/torch:\s*next/)
+  })
 })

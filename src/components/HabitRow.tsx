@@ -28,8 +28,10 @@ import { logEntryHref } from "@/lib/log-text";
 import { applyPendingItems, itemQueue } from "@/lib/item-queue";
 import { assertOnline } from "@/lib/offline-copy";
 import { isOffline, localDay, offlineQueue, pendingDone } from "@/lib/offline-queue";
+import { PHOTO_PENDING_STATUS } from "@/lib/photo-copy";
+import { pendingPhoto, photoPendingQueue } from "@/lib/photo-pending-queue";
 import type { PickerBook } from "@/lib/reading-books";
-import { addLogOffered, habitRowPropsEqual } from "./habit-row-equal";
+import { addLogOffered, habitRowPropsEqual, isWorkoutTapFlow } from "./habit-row-equal";
 import { GroupChip } from "./groups/GroupChip";
 import { ItemChecklist } from "./ItemChecklist";
 import type { CardioSheetMode } from "./logs/CardioSheet";
@@ -78,11 +80,11 @@ const ACTION = "inline-flex h-11 shrink-0 items-center text-small font-medium te
 
 /**
  * List-style row inside a Card. Plain habit: tap to check. Photo: "Foto" chip. Items: checklist
- * below. Reading, time, watch and cardio habits: "Hecho" opens their sheet ("¿Qué leíste hoy?",
- * "¿Cuánto rato?", "¿Qué viste hoy?", "¿Cuánto trotaste hoy?"); time also offers "Medir" and,
- * once done, "+ Tiempo"; cardio offers "+ Salida". Quantity habits show their control (quick add,
- * running total) instead of "Hecho" and have no undo: you remove sums. Done without a log on a
- * habit with a log type: "Añadir registro". Undoing a check-in that has a log asks first.
+ * below. Reading, time and cardio: the box marks the day; detail comes after ("Añadir registro",
+ * "+ Tiempo", "+ Salida"). Watch still opens its sheet on the first tap ("¿Qué viste hoy?"). Time
+ * also offers "Medir" when not done. Quantity habits show their control (quick add, running total)
+ * instead of "Hecho" and have no undo: you remove sums. Done without a log on a habit with a log
+ * type: "Añadir registro". Undoing a check-in that has a log asks first.
  *
  * Memoized by value: a tap on one row refreshes Hoy, and the other rows keep what they rendered.
  */
@@ -187,12 +189,8 @@ function HabitRowView({
 
   function toggle() {
     setError(null);
-    if (!current) {
-      if (readingFlow) return openSheet({ type: "reading", mode: { kind: "checkin", habitId: row.id } });
-      if (timeFlow) return openSheet({ type: "time", mode: { kind: "checkin", habitId: row.id } });
-      if (watchFlow) return openSheet({ type: "watch", mode: { kind: "checkin", habitId: row.id } });
-      if (cardioFlow) return openSheet({ type: "cardio", mode: { kind: "checkin" } });
-    }
+    // reading / time / cardio: mark now; detail is "+ Tiempo", "+ Salida" or "Añadir registro"
+    if (!current && watchFlow) return openSheet({ type: "watch", mode: { kind: "checkin", habitId: row.id } });
     if (current && undoCopy) return setConfirmUndo(true);
     run();
   }
