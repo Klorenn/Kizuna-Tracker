@@ -38,7 +38,6 @@ import type { CardioSheetMode } from "./logs/CardioSheet";
 import { QuantityControl } from "./logs/QuantityControl";
 import type { ReadingSheetMode } from "./logs/ReadingSheet";
 import type { TimeSheetMode } from "./logs/TimeSheet";
-import type { WatchSheetMode } from "./logs/WatchSheet";
 import { Button } from "./ui/Button";
 import { Toast, useToast } from "./ui/Toast";
 import { VisibilityIcon } from "./habit-icon";
@@ -46,7 +45,6 @@ import { VisibilityIcon } from "./habit-icon";
 // Sheets are not on screen at first paint: each loads on demand, when its row opens it.
 const ReadingSheet = dynamic(() => import("./logs/ReadingSheet").then((m) => m.ReadingSheet), { ssr: false });
 const TimeSheet = dynamic(() => import("./logs/TimeSheet").then((m) => m.TimeSheet), { ssr: false });
-const HabitWatchSheet = dynamic(() => import("./HabitWatchSheet").then((m) => m.HabitWatchSheet), { ssr: false });
 const Sheet = dynamic(() => import("./ui/Sheet").then((m) => m.Sheet), { ssr: false });
 const CardioSheet = dynamic(() => import("./logs/CardioSheet").then((m) => m.CardioSheet), { ssr: false });
 
@@ -60,7 +58,6 @@ export type RowReading = {
 type OpenSheet =
   | { type: "reading"; mode: ReadingSheetMode }
   | { type: "time"; mode: TimeSheetMode }
-  | { type: "watch"; mode: WatchSheetMode }
   | { type: "cardio"; mode: CardioSheetMode };
 
 function Box({ done }: { done: boolean }) {
@@ -81,11 +78,11 @@ const ACTION = "inline-flex h-11 shrink-0 items-center text-small font-medium te
 /**
  * List-style row inside a Card. Plain habit: tap to check. Photo: "Foto" chip; offline marks
  * "Hecho · foto pendiente" until the photo is taken with network. Items: checklist below.
- * Reading, time and cardio: the box marks the day; detail comes after ("Añadir registro",
+ * Reading, time, watch and cardio: the box marks the day; detail comes after ("Añadir registro",
  * "+ Tiempo", "+ Salida"). Workout without photo: one tap checks in and opens registrar/rutina.
- * Watch still opens its sheet on the first tap. Time also offers "Medir" when not done. Quantity
- * habits show their control instead of "Hecho" and have no undo. Done without a log on a habit
- * with a log type: "Añadir registro". Undoing a check-in that has a log asks first.
+ * Time also offers "Medir" when not done. Quantity habits show their control instead of "Hecho"
+ * and have no undo. Done without a log on a habit with a log type: "Añadir registro". Undoing a
+ * check-in that has a log asks first.
  *
  * Memoized by value: a tap on one row refreshes Hoy, and the other rows keep what they rendered.
  */
@@ -185,7 +182,6 @@ function HabitRowView({
   const plain = !hasItems && !row.requiresPhoto;
   const readingFlow = plain && row.logType === "reading" && reading !== undefined;
   const timeFlow = plain && row.logType === "time";
-  const watchFlow = plain && row.logType === "watch";
   const cardioFlow = plain && row.logType === "cardio";
   const workoutFlow = isWorkoutTapFlow(row);
   const quantity = plain && row.logType === "quantity" ? row.quantity : null;
@@ -230,9 +226,8 @@ function HabitRowView({
       photoPendingQueue.remove({ habitId: row.id, day: localDay() });
       return;
     }
-    // reading / time / cardio: mark now; detail is "+ Tiempo", "+ Salida" or "Añadir registro"
-    // workout: one tap opens registrar/rutina; watch still opens its sheet
-    if (!current && watchFlow) return openSheet({ type: "watch", mode: { kind: "checkin", habitId: row.id } });
+    // reading / time / watch / cardio: mark now; detail is "+ Tiempo", "+ Salida" or "Añadir registro"
+    // workout: one tap opens registrar/rutina
     if (!current && workoutFlow) return openWorkout();
     if (current && undoCopy) return setConfirmUndo(true);
     run();
@@ -524,9 +519,6 @@ function HabitRowView({
       ) : null}
       {sheet?.type === "time" ? (
         <TimeSheet open mode={sheet.mode} preset={row.preset} onClose={close} onSaved={showToast} />
-      ) : null}
-      {sheet?.type === "watch" && sheet.mode.kind === "checkin" ? (
-        <HabitWatchSheet habitId={sheet.mode.habitId} onClose={close} onSaved={showToast} />
       ) : null}
       {sheet?.type === "cardio" ? (
         <CardioSheet

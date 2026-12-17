@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { CREATE_NEW } from '@/lib/challenge-accept'
 import {
   acceptSelectionReady,
+  canAcceptDirectly,
+  directAcceptHabitId,
   initialItemSelection,
   itemRowText,
   itemSummary,
@@ -64,6 +66,41 @@ describe('acceptSelectionReady', () => {
   })
   it('is ok with distinct habits', () => {
     expect(acceptSelectionReady({ i1: 'h1', i2: 'h2' })).toEqual({ ok: true })
+  })
+})
+
+describe('canAcceptDirectly', () => {
+  it('true only when ready with existing habits (no Crear)', () => {
+    expect(canAcceptDirectly({ i1: 'h1' })).toBe(true)
+    expect(canAcceptDirectly({ i1: 'h1', i2: 'h2' })).toBe(true)
+    expect(canAcceptDirectly({ i1: CREATE_NEW })).toBe(false)
+    expect(canAcceptDirectly({ i1: 'h1', i2: CREATE_NEW })).toBe(false)
+    expect(canAcceptDirectly({ i1: '' })).toBe(false)
+  })
+})
+
+describe('directAcceptHabitId', () => {
+  it('one eligible habit: that id', () => {
+    expect(directAcceptHabitId('Pesas', [{ id: 'h1', name: 'Gimnasio' }])).toBe('h1')
+  })
+  it('same-name match among several: that id', () => {
+    expect(
+      directAcceptHabitId('Agua', [
+        { id: 'h1', name: 'Gimnasio' },
+        { id: 'h2', name: 'Agua' },
+      ]),
+    ).toBe('h2')
+  })
+  it('several habits and no same-name: null (needs the sheet)', () => {
+    expect(
+      directAcceptHabitId('Pesas', [
+        { id: 'h1', name: 'Gimnasio' },
+        { id: 'h2', name: 'Agua' },
+      ]),
+    ).toBeNull()
+  })
+  it('no habits: null', () => {
+    expect(directAcceptHabitId('Pesas', [])).toBeNull()
   })
 })
 

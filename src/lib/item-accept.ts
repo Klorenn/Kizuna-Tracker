@@ -46,6 +46,29 @@ export function acceptSelectionReady(selection: Record<string, string>): { ok: t
   return { ok: true }
 }
 
+/**
+ * True when "Aceptar" can run without the sheet: selection ready and every choice is an existing
+ * habit (same-name match). Creating a habit still opens the sheet so the person confirms.
+ */
+export function canAcceptDirectly(selection: Record<string, string>): boolean {
+  if (!acceptSelectionReady(selection).ok) return false
+  return Object.values(selection).every((v) => v !== CREATE_NEW)
+}
+
+/**
+ * Habit id to accept a sub-reto in one tap, or null when the person still needs to choose
+ * (several habits and no same-name match, or none eligible).
+ */
+export function directAcceptHabitId(
+  proposedName: string,
+  habits: readonly { id: string; name: string }[],
+): string | null {
+  if (habits.length === 0) return null
+  if (habits.length === 1) return habits[0]!.id
+  const selected = defaultAcceptSelection(proposedName, habits).selected
+  return selected !== CREATE_NEW ? selected : null
+}
+
 /** "Diario" / "3 por semana", plus " · Con foto". */
 export function itemSummary(target: number | null, requiresPhoto: boolean): string {
   const f = frequencyLabel(target === null ? { type: 'daily' } : { type: 'weekly', target })

@@ -10,6 +10,7 @@ import type { IconKey } from "@/domain/presets";
 import { defaultAcceptSelection } from "@/lib/challenge-accept";
 import {
   acceptSelectionReady,
+  canAcceptDirectly,
   eligibleFor,
   initialItemSelection,
   itemSummary,
@@ -260,6 +261,13 @@ function IncomingCard({ data }: { data: ChallengeCardData }) {
     });
   }
 
+  /** Same-name habit already chosen: one tap. Creating a habit still opens the sheet. */
+  function onAcceptClick() {
+    setError(null);
+    if (canAcceptDirectly(selection)) accept();
+    else setSheet(true);
+  }
+
   return (
     <Card className="flex flex-col gap-3 p-4">
       <div className="flex items-center gap-3">
@@ -278,7 +286,7 @@ function IncomingCard({ data }: { data: ChallengeCardData }) {
         <Button variant="secondary" disabled={busy} onClick={decline}>
           Rechazar
         </Button>
-        <Button disabled={busy} onClick={() => setSheet(true)}>
+        <Button disabled={busy} onClick={onAcceptClick}>
           Aceptar
         </Button>
       </div>

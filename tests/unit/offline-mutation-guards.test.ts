@@ -49,13 +49,28 @@ describe("offline mutation guards", () => {
     expect(qtyBlock).not.toContain("assertOnline");
   });
 
-  it("HabitRow: reading/time/cardio mark without opening a sheet; watch still does", () => {
+  it("HabitRow: reading/time/watch/cardio mark without opening a sheet", () => {
     const src = readFileSync(join(root, "src/components/HabitRow.tsx"), "utf8");
     const toggle = src.slice(src.indexOf("function toggle()"), src.indexOf("function run()"));
     expect(toggle).not.toMatch(/readingFlow.*openSheet/);
     expect(toggle).not.toMatch(/timeFlow.*openSheet/);
     expect(toggle).not.toMatch(/cardioFlow.*openSheet/);
-    expect(toggle).toMatch(/watchFlow.*openSheet/);
+    expect(toggle).not.toMatch(/watchFlow.*openSheet/);
+    expect(src).not.toContain("HabitWatchSheet");
+  });
+
+  it("Retos: Aceptar can skip the sheet when a same-name habit is already chosen", () => {
+    const card = readFileSync(join(root, "src/components/ChallengeCard.tsx"), "utf8");
+    expect(card).toContain("canAcceptDirectly");
+    expect(card).toContain("onAcceptClick");
+    const item = readFileSync(join(root, "src/components/ChallengeItemRow.tsx"), "utf8");
+    expect(item).toContain("directAcceptHabitId");
+  });
+
+  it("Hoy shows pendingPhotoCopy next to the sync notice", () => {
+    const src = readFileSync(join(root, "src/components/TodayOfflineSection.tsx"), "utf8");
+    expect(src).toContain("pendingPhotoCopy");
+    expect(src).toContain("photoNotice");
   });
 
   it("HabitRow captures held.from before settleToggle (offline queue notify must not poison from)", () => {

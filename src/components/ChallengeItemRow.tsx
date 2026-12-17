@@ -5,7 +5,13 @@ import { useState, useTransition } from "react";
 import { respondChallengeItem, withdrawChallengeItem } from "@/app/(app)/retos/actions";
 import { AcceptOptions } from "@/components/AcceptOptions";
 import { defaultAcceptSelection } from "@/lib/challenge-accept";
-import { eligibleFor, itemRowText, itemSummary, type ItemRowData } from "@/lib/item-accept";
+import {
+  directAcceptHabitId,
+  eligibleFor,
+  itemRowText,
+  itemSummary,
+  type ItemRowData,
+} from "@/lib/item-accept";
 import { assertOnline } from "@/lib/offline-copy";
 import { Button } from "./ui/Button";
 import { Sheet } from "./ui/Sheet";
@@ -67,7 +73,14 @@ export function ChallengeItemRow({
           <Button variant="secondary" disabled={busy} onClick={() => run(() => respondChallengeItem(item.id, false))}>
             Rechazar
           </Button>
-          <Button disabled={busy} onClick={() => setSheet(true)}>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              const direct = directAcceptHabitId(item.theirName, choices);
+              if (direct) run(() => respondChallengeItem(item.id, true, direct));
+              else setSheet(true);
+            }}
+          >
             Aceptar
           </Button>
         </div>

@@ -287,15 +287,19 @@ test("watch: a series with episodes, a movie, and undo asks first", async ({ pag
   await addHabit(u, "Meditar", "flame", "none");
   await logIn(page, u.email, PASSWORD);
 
+  // mark first; detail is optional via "Añadir registro" (same as reading/time)
   await row(page, "Series y películas").click();
-  const sheet = page.getByRole("dialog", { name: "¿Qué viste hoy?" });
+  await expect(row(page, "Series y películas")).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("link", { name: "Añadir registro" }).click();
+  await expect(page).toHaveURL(/\/visto/);
   // with no titles yet the new-title form starts open
-  await expect(sheet.getByRole("textbox", { name: "Título", exact: true })).toBeVisible();
-  await sheet.getByRole("textbox", { name: "Título", exact: true }).fill("Dark");
-  await sheet.getByRole("button", { name: "Agregar título" }).click();
-  await sheet.getByRole("button", { name: "Un episodio más" }).click();
-  await sheet.getByRole("button", { name: "Un episodio más" }).click();
-  await sheet.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByRole("textbox", { name: "Título", exact: true })).toBeVisible();
+  await page.getByRole("textbox", { name: "Título", exact: true }).fill("Dark");
+  await page.getByRole("button", { name: "Agregar título" }).click();
+  await page.getByRole("button", { name: "Un episodio más" }).click();
+  await page.getByRole("button", { name: "Un episodio más" }).click();
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await page.goto("/");
   await expect(page.getByText("3 episodios · Dark")).toBeVisible();
   await noScroll(page);
 
@@ -308,15 +312,17 @@ test("watch: a series with episodes, a movie, and undo asks first", async ({ pag
   await expect(row(page, "Series y películas")).toHaveAttribute("aria-checked", "false");
   await expect(page.getByText("3 episodios · Dark")).toHaveCount(0);
 
-  // a movie, from the same sheet
+  // a movie, mark again then add the log
   await row(page, "Series y películas").click();
-  const again = page.getByRole("dialog", { name: "¿Qué viste hoy?" });
-  await again.getByRole("button", { name: "Nuevo título" }).click();
-  await again.getByRole("textbox", { name: "Título", exact: true }).fill("Alien");
-  await again.getByRole("radio", { name: "Película" }).click();
-  await again.getByRole("button", { name: "Agregar título" }).click();
-  await again.getByText("La vi completa").click();
-  await again.getByRole("button", { name: "Guardar" }).click();
+  await expect(row(page, "Series y películas")).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("link", { name: "Añadir registro" }).click();
+  await page.getByRole("button", { name: "Nuevo título" }).click();
+  await page.getByRole("textbox", { name: "Título", exact: true }).fill("Alien");
+  await page.getByRole("radio", { name: "Película" }).click();
+  await page.getByRole("button", { name: "Agregar título" }).click();
+  await page.getByText("La vi completa").click();
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await page.goto("/");
   await expect(page.getByText("Completa · Alien")).toBeVisible();
 });
 

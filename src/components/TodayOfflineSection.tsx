@@ -7,7 +7,7 @@ import { OrderableHabits } from "@/components/OrderableHabits";
 import { QuickStart } from "@/components/QuickStart";
 import { Card } from "@/components/ui/Card";
 import { ProgressRing } from "@/components/ui/ProgressRing";
-import { pendingSyncCopy } from "@/lib/offline-copy";
+import { pendingPhotoCopy, pendingSyncCopy } from "@/lib/offline-copy";
 import { itemQueue, parseItemQueue, ITEM_QUEUE_KEY } from "@/lib/item-queue";
 import { isOffline, localDay, offlineQueue, parseQueue, OFFLINE_QUEUE_KEY } from "@/lib/offline-queue";
 import { photoPendingQueue } from "@/lib/photo-pending-queue";
@@ -201,6 +201,7 @@ export function TodayOfflineSection({
   const rows = display.habits;
   const pct = display.total === 0 ? 0 : (display.doneCount / display.total) * 100;
   const queueNotice = pendingSyncCopy(waiting.length + waitingItems.length + pendingSumCount);
+  const photoNotice = pendingPhotoCopy(waitingPhotos.filter((p) => p.day === display.today).length);
 
   return (
     <>
@@ -212,6 +213,11 @@ export function TodayOfflineSection({
       {queueNotice ? (
         <p role="status" className="text-small text-muted">
           {queueNotice}
+        </p>
+      ) : null}
+      {photoNotice ? (
+        <p role="status" className="text-small text-muted">
+          {photoNotice}
         </p>
       ) : null}
       {rows.length === 0 ? (

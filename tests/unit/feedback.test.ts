@@ -39,13 +39,13 @@ describe('isFeedbackStatus', () => {
 describe('feedbackErrorMessage', () => {
   it('mapea el límite de envíos del RPC', () => {
     expect(feedbackErrorMessage('ERROR: feedback_rate_limited (SQLSTATE P0001)')).toBe(
-      'Llegaste al límite de envíos por hoy. Intenta mañana.',
+      'Llegaste al límite de envíos por hoy. Inténtalo mañana.',
     )
   })
 
   it('usa el mensaje genérico para cualquier otro error', () => {
-    expect(feedbackErrorMessage('algo más')).toBe('No pudimos enviarlo. Intenta de nuevo.')
-    expect(feedbackErrorMessage(undefined)).toBe('No pudimos enviarlo. Intenta de nuevo.')
+    expect(feedbackErrorMessage('algo más')).toBe('No pudimos enviarlo. Inténtalo de nuevo.')
+    expect(feedbackErrorMessage(undefined)).toBe('No pudimos enviarlo. Inténtalo de nuevo.')
   })
 })
 

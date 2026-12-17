@@ -1,14 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { OFFLINE_COPY, assertOnline, guardOnline, pendingSyncCopy } from "@/lib/offline-copy";
+import {
+  OFFLINE_COPY,
+  assertOnline,
+  guardOnline,
+  pendingPhotoCopy,
+  pendingSyncCopy,
+} from "@/lib/offline-copy";
 
 describe("OFFLINE_COPY", () => {
-  it("banner offline is ~1 line: browse what you opened; marks, steps and sums are kept", () => {
+  it("banner offline is ~1 line: browse what you opened; marks, steps, sums and pending photos are kept", () => {
     expect(OFFLINE_COPY.bannerOffline).toMatch(/sin conexión/i);
     expect(OFFLINE_COPY.bannerOffline).toMatch(/puedes mirar/i);
     expect(OFFLINE_COPY.bannerOffline).toMatch(/ya abierto/i);
     expect(OFFLINE_COPY.bannerOffline).toMatch(/marcas/i);
     expect(OFFLINE_COPY.bannerOffline).toMatch(/pasos/i);
     expect(OFFLINE_COPY.bannerOffline).toMatch(/sumas/i);
+    expect(OFFLINE_COPY.bannerOffline).toMatch(/fotos pendientes/i);
     expect(OFFLINE_COPY.bannerOffline.length).toBeLessThan(120);
   });
 
@@ -20,6 +27,12 @@ describe("OFFLINE_COPY", () => {
     expect(pendingSyncCopy(0)).toBe("");
     expect(pendingSyncCopy(1)).toBe("1 cambio se enviará al volver la señal.");
     expect(pendingSyncCopy(3)).toBe("3 cambios se enviarán al volver la señal.");
+  });
+
+  it("pendingPhotoCopy is empty when none, and asks to take the photo when signal returns", () => {
+    expect(pendingPhotoCopy(0)).toBe("");
+    expect(pendingPhotoCopy(1)).toBe("1 foto pendiente: tómala cuando vuelva la señal.");
+    expect(pendingPhotoCopy(2)).toBe("2 fotos pendientes: tómalas cuando vuelva la señal.");
   });
 });
 

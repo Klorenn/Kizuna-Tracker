@@ -44,9 +44,9 @@ export function isFeedbackStatus(v: unknown): v is FeedbackStatus {
 
 export function feedbackErrorMessage(dbMessage: string | undefined): string {
   if (dbMessage?.includes('feedback_rate_limited')) {
-    return 'Llegaste al límite de envíos por hoy. Intenta mañana.'
+    return 'Llegaste al límite de envíos por hoy. Inténtalo mañana.'
   }
-  return 'No pudimos enviarlo. Intenta de nuevo.'
+  return 'No pudimos enviarlo. Inténtalo de nuevo.'
 }
 
 function firstValue(v: string | string[] | undefined): string | undefined {
