@@ -38,6 +38,24 @@ export const CHANGE_TYPE_LABEL: Readonly<Record<ChangeType, string>> = {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.0.11',
+    date: '2026-12-16',
+    kind: 'version',
+    title: 'Hoy más claro, offline de verdad y login arreglado',
+    changes: [
+      { type: 'fixed', text: 'La app de Android vuelve a dejar iniciar sesión (fallaba en 1.1.8).' },
+      { type: 'improved', text: 'En Hoy lo primero son tus hábitos; gym y tipados se marcan al toque.' },
+      { type: 'improved', text: 'Sin red: marcas, pasos y sumas se guardan; foto queda pendiente hasta volver.' },
+      { type: 'improved', text: 'Amigos muestra la actividad primero; Retos y Resumen ponen lo urgente arriba.' },
+      { type: 'improved', text: 'La cámara saca fotos más nítidas y puede usar el flash si el teléfono lo permite.' },
+      { type: 'fixed', text: 'El panel de admin en el teléfono ya no se corre de lado.' },
+    ],
+    internal: [
+      'App nativa 1.1.10 (versionCode 16) @kl0renn/kizuna: env fkpm assert; UI/UX salto + offline foto pendiente + gym one-tap.',
+      '1.1.8 typo Supabase fkps; 1.1.9 login fix; 1.1.10 empaqueta cámara HD + orden pantallas + admin nav.',
+    ],
+  },
+  {
     version: '0.0.10',
     date: '2026-12-16',
     kind: 'mini',
