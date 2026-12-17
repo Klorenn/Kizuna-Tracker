@@ -119,8 +119,8 @@ function Slider({
 
 /**
  * Ajustes > Preferencias > Fondo. Gallery sheet: Subir first (own photo, visible without scrolling), then
- * Predeterminados (catalog tabs + `data-bg-preview` tiles). Below the sheet: strength and
- * surface. The photo is shrunk and kept on this device only.
+ * Predeterminados (catalog tabs + `data-bg-preview` tiles), then strength and surface. The photo is
+ * shrunk and kept on this device only.
  */
 export function BackgroundRow({
   initial,
@@ -325,42 +325,49 @@ export function BackgroundRow({
           {shownGroup.credit ? <p className="text-small text-muted">{shownGroup.credit}</p> : null}
         </div>
 
+        <div className="flex flex-col gap-1.5">
+          <p className="section-label text-muted">Cuánto se ve el fondo</p>
+          <Slider
+            label="Cuánto se ve el fondo"
+            value={strength}
+            min={BACKGROUND_LEVELS[0]}
+            max={BACKGROUND_LEVELS[BACKGROUND_LEVELS.length - 1]}
+            step={BACKGROUND_LEVELS[1] - BACKGROUND_LEVELS[0]}
+            shown={`${strength}%`}
+            onChange={(v) => chooseStrength(v as BackgroundLevel)}
+            hideLabel
+          />
+          {hasPlus ? null : (
+            <p className="text-small text-muted">Hasta {FREE_BACKGROUND_LEVEL}% es gratis; más arriba, con Kizuna Plus.</p>
+          )}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <p className="section-label flex items-center gap-1.5 text-muted">
+            Transparencia de botones y tarjetas
+            {hasPlus ? null : lock}
+          </p>
+          <Slider
+            label="Transparencia de botones y tarjetas"
+            value={surface}
+            min={SURFACE_LEVELS[0]}
+            max={SURFACE_LEVELS[SURFACE_LEVELS.length - 1]}
+            step={SURFACE_LEVELS[1] - SURFACE_LEVELS[0]}
+            shown={surface === 0 ? SURFACE_LABEL[0] : `${SURFACE_LABEL[surface]} · ${surface}%`}
+            onChange={(v) => chooseSurface(v as SurfaceLevel)}
+            hideLabel
+          />
+          <p className="text-small text-muted">Cuanto más alto, más se ve el fondo a través de tarjetas y botones.</p>
+        </div>
+
+        {error ? (
+          <p role="alert" className="flex items-center gap-1 text-small text-ink">
+            <Warning size={16} weight="light" className="shrink-0 text-alert" aria-hidden />
+            {error}
+          </p>
+        ) : null}
+
         <Button onClick={() => setGallery(false)}>Listo</Button>
       </Sheet>
-
-      <div className="flex flex-col gap-1.5">
-        <p className="section-label text-muted">Cuánto se ve el fondo</p>
-        <Slider
-          label="Cuánto se ve el fondo"
-          value={strength}
-          min={BACKGROUND_LEVELS[0]}
-          max={BACKGROUND_LEVELS[BACKGROUND_LEVELS.length - 1]}
-          step={BACKGROUND_LEVELS[1] - BACKGROUND_LEVELS[0]}
-          shown={`${strength}%`}
-          onChange={(v) => chooseStrength(v as BackgroundLevel)}
-          hideLabel
-        />
-        {hasPlus ? null : (
-          <p className="text-small text-muted">Hasta {FREE_BACKGROUND_LEVEL}% es gratis; más arriba, con Kizuna Plus.</p>
-        )}
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <p className="section-label flex items-center gap-1.5 text-muted">
-          Transparencia de botones y tarjetas
-          {hasPlus ? null : lock}
-        </p>
-        <Slider
-          label="Transparencia de botones y tarjetas"
-          value={surface}
-          min={SURFACE_LEVELS[0]}
-          max={SURFACE_LEVELS[SURFACE_LEVELS.length - 1]}
-          step={SURFACE_LEVELS[1] - SURFACE_LEVELS[0]}
-          shown={surface === 0 ? SURFACE_LABEL[0] : `${SURFACE_LABEL[surface]} · ${surface}%`}
-          onChange={(v) => chooseSurface(v as SurfaceLevel)}
-          hideLabel
-        />
-        <p className="text-small text-muted">Cuanto más alto, más se ve el fondo a través de tarjetas y botones.</p>
-      </div>
 
       {!hasPlus ? (
         <p className="text-small text-muted">
@@ -375,7 +382,7 @@ export function BackgroundRow({
           .
         </p>
       ) : null}
-      {error ? (
+      {!gallery && error ? (
         <p role="alert" className="flex items-center gap-1 text-small text-ink">
           <Warning size={16} weight="light" className="shrink-0 text-alert" aria-hidden />
           {error}

@@ -41,18 +41,16 @@ export function LoginForm({ onSubmit, onCreateAccount, onForgotPassword, notice 
   const disabled = busy || identifier.trim() === "" || password === "";
   return (
     <View style={{ gap: space.md }}>
-      <View style={styles.brand}>
+      {/* Brand is the hero; one primary CTA below the fields. */}
+      <View style={styles.hero} accessibilityRole="header">
+        <Cat accent={colors.ink} size={72} />
         <View style={styles.brandMark}>
-          <Cat accent={colors.ink} size={34} />
-          <Wordmark color={colors.ink} width={78} />
+          <Wordmark color={colors.ink} width={168} />
+          <Seal size={36} />
         </View>
-        <Seal size={22} />
-      </View>
-      <View style={{ gap: space.sm, marginBottom: space.sm }}>
-        <Text accessibilityRole="header" style={{ color: colors.ink, fontSize: 28, lineHeight: 32, letterSpacing: -0.56, fontFamily: FONT.semibold }}>
-          Hola de nuevo
+        <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 22, fontFamily: FONT.regular, textAlign: "center" }}>
+          Entra con tu correo o tu @usuario.
         </Text>
-        <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 22, fontFamily: FONT.regular }}>Entra con tu correo o tu @usuario.</Text>
       </View>
       {notice ? <Text style={{ color: colors.text, fontSize: 14, fontFamily: FONT.regular }}>{notice}</Text> : null}
       <Field
@@ -151,8 +149,8 @@ function Field({ label, invalid = false, error, trailing, ref, ...props }: Field
 }
 
 const styles = StyleSheet.create({
-  brand: { height: 40, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
-  brandMark: { flexDirection: "row", alignItems: "center", gap: 4 },
+  hero: { alignItems: "center", gap: 16, paddingTop: 24, paddingBottom: 8 },
+  brandMark: { flexDirection: "row", alignItems: "center", gap: 10 },
   field: { height: 44, flexDirection: "row", alignItems: "center", paddingHorizontal: 12, gap: 8 },
   input: { flex: 1, height: "100%", fontSize: 15, padding: 0 },
   eye: { minWidth: 28, minHeight: 28, alignItems: "center", justifyContent: "center" },

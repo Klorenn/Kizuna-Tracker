@@ -18,18 +18,19 @@ describe("LoginForm", () => {
     await fireEvent.press(screen.getByText("Iniciar sesión"));
     expect(await screen.findByText("Correo, usuario o contraseña incorrectos.")).toBeTruthy();
   });
-  it("offline shows Sin conexión, and a later success clears it", async () => {
+  it("offline shows the network next-step error, and a later success clears it", async () => {
+    const offline = "Sin conexión. Revisa tu red e inténtalo de nuevo.";
     const onSubmit = jest
       .fn()
-      .mockResolvedValueOnce({ ok: false, error: "Sin conexión" })
+      .mockResolvedValueOnce({ ok: false, error: offline })
       .mockResolvedValueOnce({ ok: true });
     await render(<LoginForm onSubmit={onSubmit} />);
     await fireEvent.changeText(screen.getByLabelText("Correo o @usuario"), "a@b.co");
     await fireEvent.changeText(screen.getByLabelText("Contraseña"), "pw");
     await fireEvent.press(screen.getByText("Iniciar sesión"));
-    expect(await screen.findByText("Sin conexión")).toBeTruthy();
+    expect(await screen.findByText(offline)).toBeTruthy();
     await fireEvent.press(screen.getByText("Iniciar sesión"));
-    await waitFor(() => expect(screen.queryByText("Sin conexión")).toBeNull());
+    await waitFor(() => expect(screen.queryByText(offline)).toBeNull());
   });
   it("does not submit with an empty field", async () => {
     const onSubmit = jest.fn();
@@ -43,12 +44,13 @@ describe("LoginForm", () => {
     await fireEvent.press(screen.getByText("Crea una"));
     expect(onCreateAccount).toHaveBeenCalledTimes(1);
   });
-  it("has the web's title, its subtitle and the brand header", async () => {
+  it("puts the Kizuna brand as the hero with one primary CTA", async () => {
     await render(<LoginForm onSubmit={async () => ({ ok: true })} />);
-    expect(screen.getByText("Hola de nuevo")).toBeTruthy();
+    expect(screen.queryByText("Hola de nuevo")).toBeNull();
     expect(screen.getByText("Entra con tu correo o tu @usuario.")).toBeTruthy();
     expect(screen.getByLabelText("Kizuna")).toBeTruthy(); // the wordmark
     expect(screen.getByLabelText("絆")).toBeTruthy(); // the seal
+    expect(screen.getByText("Iniciar sesión")).toBeTruthy();
   });
   it("the eye shows and hides the password, as on the web", async () => {
     await render(<LoginForm onSubmit={async () => ({ ok: true })} />);

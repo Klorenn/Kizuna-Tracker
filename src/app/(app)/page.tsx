@@ -163,32 +163,7 @@ export default async function Home() {
         <h1 className="text-[44px] font-semibold leading-[1.1] tracking-[-0.02em] text-ink">Hoy</h1>
         <NotificationBell />
       </div>
-      <HideInNative>
-        <InstallPrompt />
-      </HideInNative>
-      <PomodoroBannerLazy
-        userId={user.id}
-        timeZone={timeZone}
-        habits={view.rows.filter((r) => r.logType === "time").map((r) => ({ id: r.id, name: r.name }))}
-      />
-      <SectionHeader label={label} action="Ver metas" href="/metas" />
-      <MonthFloorRow read={month.ok ? { ok: true, completed: month.data.completed } : { ok: false }} />
-      {chip ? (
-        <OfflineLink href={`/mapa/viajes/${chip.tripId}`} className="inline-flex min-h-11 items-center text-body text-ink">
-          Viaje · {chip.name}
-        </OfflineLink>
-      ) : null}
-      {checkinDateAllowed(now, timeZone, addDays(today, -1)) ? (
-        <p className="text-small text-muted">
-          Hasta el mediodía puedes marcar ayer.{" "}
-          <OfflineLink href="/resumen" className="font-medium text-accent">
-            Ir al calendario
-          </OfflineLink>
-        </p>
-      ) : null}
-      {shouldShowFirstRunCard({ habitCount: habits.length, stepsLeft: steps.some((step) => !step.done) }) ? (
-        <FirstRunCard steps={steps} />
-      ) : null}
+      {/* First viewport: mark habits. First Run, month, Pomodoro, goals and yesterday sit below. */}
       <TodayOfflineSection payload={snapshotPayload} groups={groupRecord} readings={readingRecord}>
         {allDone ? (
           <div className="flex items-center justify-center gap-3 py-2">
@@ -233,6 +208,32 @@ export default async function Home() {
           <Archive size={16} weight="light" aria-hidden />
           {archivedCount === 1 ? "Ver 1 hábito archivado" : `Ver ${archivedCount} hábitos archivados`}
         </OfflineLink>
+      ) : null}
+      <HideInNative>
+        <InstallPrompt />
+      </HideInNative>
+      <PomodoroBannerLazy
+        userId={user.id}
+        timeZone={timeZone}
+        habits={view.rows.filter((r) => r.logType === "time").map((r) => ({ id: r.id, name: r.name }))}
+      />
+      <SectionHeader label={label} action="Ver metas" href="/metas" />
+      <MonthFloorRow read={month.ok ? { ok: true, completed: month.data.completed } : { ok: false }} />
+      {chip ? (
+        <OfflineLink href={`/mapa/viajes/${chip.tripId}`} className="inline-flex min-h-11 items-center text-body text-ink">
+          Viaje · {chip.name}
+        </OfflineLink>
+      ) : null}
+      {checkinDateAllowed(now, timeZone, addDays(today, -1)) ? (
+        <p className="text-small text-muted">
+          Hasta el mediodía puedes marcar ayer.{" "}
+          <OfflineLink href="/resumen" className="font-medium text-accent">
+            Ir al calendario
+          </OfflineLink>
+        </p>
+      ) : null}
+      {shouldShowFirstRunCard({ habitCount: habits.length, stepsLeft: steps.some((step) => !step.done) }) ? (
+        <FirstRunCard steps={steps} />
       ) : null}
     </main>
   );
