@@ -27,6 +27,12 @@ const REQUIRED_EAS_ENV = [
   "GOOGLE_SERVICES_JSON",
 ] as const;
 
+/**
+ * sa-east-1 production project ref (docs/MIGRATION-SA-EAST-1.md, .mcp.json).
+ * 1.1.8 shipped a typo (`fkps` instead of `fkfix`) that does not resolve — login API OK, setSession dies.
+ */
+export const PRODUCTION_SUPABASE_REF = "xhjgybtyfkfixkrzlfmx";
+
 /** Fail the EAS build when production secrets were never copied to this Expo project (1.1.7 crash). */
 export function assertEasBuildEnv(env: NodeJS.ProcessEnv = process.env): void {
   if (env.EAS_BUILD !== "true") return;
@@ -34,6 +40,12 @@ export function assertEasBuildEnv(env: NodeJS.ProcessEnv = process.env): void {
   if (missing.length) {
     throw new Error(
       `EAS build missing required env (APK would crash on launch): ${missing.join(", ")}. Set them on the Expo project for this environment.`,
+    );
+  }
+  const url = env.EXPO_PUBLIC_SUPABASE_URL?.trim() ?? "";
+  if (!url.includes(`${PRODUCTION_SUPABASE_REF}.supabase.co`)) {
+    throw new Error(
+      `EAS build EXPO_PUBLIC_SUPABASE_URL must be https://${PRODUCTION_SUPABASE_REF}.supabase.co (1.1.8 typo broke login). Got: ${url}`,
     );
   }
 }
@@ -52,7 +64,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   name: IS_DEV ? "Kizuna Dev" : "Kizuna",
   slug: "kizuna",
   owner: "kl0renn",
-  version: "1.1.8",
+  version: "1.1.9",
   scheme: SCHEME,
   orientation: "portrait",
   icon: "./assets/icon.png",
@@ -62,7 +74,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   updates: { url: process.env.EAS_UPDATES_URL ?? `https://u.expo.dev/${EAS_PROJECT_ID}` },
   android: {
     package: IS_DEV ? "com.kizunatracker.app.dev" : "com.kizunatracker.app",
-    versionCode: 14,
+    versionCode: 15,
     permissions: ["android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"],
     adaptiveIcon: {
       backgroundColor: "#FAFAFA",

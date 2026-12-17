@@ -1,27 +1,36 @@
-import config, { assertEasBuildEnv } from "../app.config";
+import config, { assertEasBuildEnv, PRODUCTION_SUPABASE_REF } from "../app.config";
 
 const expo = config({ config: {} } as never);
+
+const goodEasEnv = {
+  EAS_BUILD: "true",
+  EXPO_PUBLIC_SUPABASE_URL: `https://${PRODUCTION_SUPABASE_REF}.supabase.co`,
+  EXPO_PUBLIC_SUPABASE_ANON_KEY: "anon",
+  EXPO_PUBLIC_API_URL: "https://kizuna-tracker.vercel.app",
+  GOOGLE_SERVICES_JSON: "./google-services.json",
+};
 
 describe("app.config", () => {
   it("keeps the TWA identity so the APK installs as an update over it", () => {
     expect(expo.android?.package).toBe("com.kizunatracker.app");
     // 1.1.0 / versionCode 4 is already published; Play releases must increase the version code.
     expect(expo.android?.versionCode).toBeGreaterThanOrEqual(5);
-    expect(expo.android?.versionCode).toBe(14);
-    expect(expo.version).toBe("1.1.8");
+    expect(expo.android?.versionCode).toBe(15);
+    expect(expo.version).toBe("1.1.9");
   });
   it("fails EAS builds when EXPO_PUBLIC_* or GOOGLE_SERVICES_JSON are missing (1.1.7 crash)", () => {
     expect(() => assertEasBuildEnv({ EAS_BUILD: "true" })).toThrow(/EXPO_PUBLIC_SUPABASE_URL/);
+    expect(() => assertEasBuildEnv(goodEasEnv)).not.toThrow();
+    expect(() => assertEasBuildEnv({})).not.toThrow();
+  });
+  it("rejects the 1.1.8 fkps typo host that does not resolve (login setSession fails)", () => {
+    expect(PRODUCTION_SUPABASE_REF).toBe("xhjgybtyfkfixkrzlfmx");
     expect(() =>
       assertEasBuildEnv({
-        EAS_BUILD: "true",
-        EXPO_PUBLIC_SUPABASE_URL: "https://x.supabase.co",
-        EXPO_PUBLIC_SUPABASE_ANON_KEY: "anon",
-        EXPO_PUBLIC_API_URL: "https://kizuna-tracker.vercel.app",
-        GOOGLE_SERVICES_JSON: "./google-services.json",
+        ...goodEasEnv,
+        EXPO_PUBLIC_SUPABASE_URL: "https://xhjgybtyfkpskrzlfmx.supabase.co",
       }),
-    ).not.toThrow();
-    expect(() => assertEasBuildEnv({})).not.toThrow();
+    ).toThrow(/xhjgybtyfkfixkrzlfmx/);
   });
   it("registers the kizuna:// scheme and a VIEW intent filter for it, with no https filter", () => {
     expect(expo.scheme).toBe("kizuna");
