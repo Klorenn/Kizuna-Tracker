@@ -135,9 +135,31 @@ export default async function AmigosPage({
     .filter((r) => r.username)
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
 
-  // "Amigos" tab (the default): requests, your people and the activity feed.
+  // "Amigos" tab (the default): activity first; requests and your people secondary below.
   const amigosTab = (
     <>
+      <section aria-label="Actividad" className="flex flex-col gap-2">
+        <SectionHeader label="Actividad" />
+        <ActivityFeed
+          initial={feed ?? EMPTY_FEED}
+          initialError={feed ? null : "No pudimos cargar la actividad."}
+          today={today}
+          empty={
+            friends.length === 0
+              ? {
+                  title: "Aún no tienes amigos",
+                  body: "Invita a alguien con un link o búscalo por su usuario.",
+                  action: <ShareProfileButton kind="invite" label="Invitar" />,
+                }
+              : {
+                  title: "Todavía no hay actividad",
+                  body: "Cuando tus amigos registren un hábito, lo verás aquí.",
+                  action: <ShareProfileButton kind="invite" label="Invitar" />,
+                }
+          }
+        />
+      </section>
+
       {incoming.length > 0 || sent.length > 0 ? (
         <section aria-label="Solicitudes" className="flex flex-col gap-2">
           <SectionHeader
@@ -206,28 +228,6 @@ export default async function AmigosPage({
           </Card>
         </section>
       ) : null}
-
-      <section aria-label="Actividad" className="flex flex-col gap-2">
-        <SectionHeader label="Actividad" />
-        <ActivityFeed
-          initial={feed ?? EMPTY_FEED}
-          initialError={feed ? null : "No pudimos cargar la actividad."}
-          today={today}
-          empty={
-            friends.length === 0
-              ? {
-                  title: "Aún no tienes amigos",
-                  body: "Invita a alguien con un link o búscalo por su usuario.",
-                  action: <ShareProfileButton kind="invite" label="Invitar" />,
-                }
-              : {
-                  title: "Todavía no hay actividad",
-                  body: "Cuando tus amigos registren un hábito, lo verás aquí.",
-                  action: <ShareProfileButton kind="invite" label="Invitar" />,
-                }
-          }
-        />
-      </section>
     </>
   );
 
