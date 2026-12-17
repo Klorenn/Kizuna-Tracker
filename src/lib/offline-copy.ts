@@ -5,14 +5,20 @@ import { isOffline } from "@/lib/offline-queue";
  * the queues do not cover (foto, reacciones, logs tipados, etc.).
  */
 export const OFFLINE_COPY = {
-  /** Pill while the device has no connection. */
-  bannerOffline:
-    "Sin conexión. Puedes mirar las pantallas que ya abriste. Hábitos simples, pasos y sumas se guardan; las acciones que cambian datos pueden necesitar red.",
+  /** Pill while the device has no connection (~1 line). */
+  bannerOffline: "Sin conexión. Puedes mirar lo ya abierto; marcas, pasos y sumas se guardan.",
   /** Brief confirmation after the connection returns. */
   bannerOnline: "Conexión recuperada. Ya estás en línea.",
   /** Toast / inline when the person taps something we do not queue offline. */
   needsNetwork: "Esto necesita internet.",
 } as const;
+
+/** Hoy: how many check-ins / pasos / sumas wait to sync. Empty string when none. */
+export function pendingSyncCopy(count: number): string {
+  if (count <= 0) return "";
+  if (count === 1) return "1 cambio se enviará al volver la señal.";
+  return `${count} cambios se enviarán al volver la señal.`;
+}
 
 /**
  * If the device is offline, notifies with `needsNetwork` and returns false.

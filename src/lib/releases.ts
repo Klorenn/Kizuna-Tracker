@@ -38,6 +38,22 @@ export const CHANGE_TYPE_LABEL: Readonly<Record<ChangeType, string>> = {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.0.10',
+    date: '2026-12-16',
+    kind: 'mini',
+    title: 'Aviso más claro cuando no hay señal',
+    changes: [
+      {
+        type: 'improved',
+        text: 'El aviso de sin conexión es más corto, y en Hoy te dice cuántos cambios esperan a la señal.',
+      },
+    ],
+    internal: [
+      'OFFLINE_COPY.bannerOffline ~1 línea; pendingSyncCopy en Hoy (check + pasos + sumas).',
+      'Login nativo: OFFLINE_ERROR con next step (revisa tu red); 401 sigue el copy del servidor.',
+    ],
+  },
+  {
     version: '0.0.9',
     date: '2026-12-16',
     kind: 'mini',

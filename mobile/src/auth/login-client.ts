@@ -1,7 +1,9 @@
 export type LoginSession = { access_token: string; refresh_token: string; expires_at: number };
 export type LoginOutcome = { ok: true; session: LoginSession } | { ok: false; error: string };
 
-export const OFFLINE_ERROR = "Sin conexión";
+/** Offline / network throw: say so and the next step (not a credentials 401). */
+export const OFFLINE_ERROR = "Sin conexión. Revisa tu red e inténtalo de nuevo.";
+/** Unexpected answer / 5xx / setSession: next step is retry. */
 const GENERIC_ERROR = "No se pudo iniciar sesión. Inténtalo de nuevo.";
 
 type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{ status: number; json(): Promise<unknown> }>;

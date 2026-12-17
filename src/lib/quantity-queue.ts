@@ -212,6 +212,8 @@ export function createQuantityQueue(send: Send, idFactory: () => string, options
     if (!storage) return;
     try {
       storage.setItem(QUANTITY_QUEUE_KEY, JSON.stringify(list));
+      // same-tab listeners (Hoy pending banner); `storage` only fires across tabs
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("kizuna:quantity-queue"));
     } catch {
       storageBroken = true; // full or blocked: the queue keeps working in memory
     }

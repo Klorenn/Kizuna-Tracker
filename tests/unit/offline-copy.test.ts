@@ -1,18 +1,25 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { OFFLINE_COPY, assertOnline, guardOnline } from "@/lib/offline-copy";
+import { OFFLINE_COPY, assertOnline, guardOnline, pendingSyncCopy } from "@/lib/offline-copy";
 
 describe("OFFLINE_COPY", () => {
-  it("banner says you can browse screens already opened, and mutations may need the network", () => {
+  it("banner offline is ~1 line: browse what you opened; marks, steps and sums are kept", () => {
+    expect(OFFLINE_COPY.bannerOffline).toMatch(/sin conexión/i);
     expect(OFFLINE_COPY.bannerOffline).toMatch(/puedes mirar/i);
-    expect(OFFLINE_COPY.bannerOffline).toMatch(/ya abriste/i);
-    expect(OFFLINE_COPY.bannerOffline).toMatch(/hábitos simples/i);
+    expect(OFFLINE_COPY.bannerOffline).toMatch(/ya abierto/i);
+    expect(OFFLINE_COPY.bannerOffline).toMatch(/marcas/i);
     expect(OFFLINE_COPY.bannerOffline).toMatch(/pasos/i);
     expect(OFFLINE_COPY.bannerOffline).toMatch(/sumas/i);
-    expect(OFFLINE_COPY.bannerOffline).toMatch(/necesitar red|necesita red/i);
+    expect(OFFLINE_COPY.bannerOffline.length).toBeLessThan(120);
   });
 
   it("needsNetwork is a short tú line", () => {
     expect(OFFLINE_COPY.needsNetwork).toBe("Esto necesita internet.");
+  });
+
+  it("pendingSyncCopy is empty when nothing waits, and names the count otherwise", () => {
+    expect(pendingSyncCopy(0)).toBe("");
+    expect(pendingSyncCopy(1)).toBe("1 cambio se enviará al volver la señal.");
+    expect(pendingSyncCopy(3)).toBe("3 cambios se enviarán al volver la señal.");
   });
 });
 

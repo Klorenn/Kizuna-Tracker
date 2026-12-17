@@ -24,11 +24,14 @@ describe("loginRequest", () => {
       error: "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
     });
   });
-  it("Sin conexión when the request throws (offline), no crash", async () => {
+  it("offline error names the next step (check the network and retry), no crash", async () => {
     const fetchFn = jest.fn(async () => { throw new TypeError("Network request failed"); });
-    expect(await loginRequest("https://api.test", "a@b.co", "x", fetchFn as never)).toEqual({ ok: false, error: "Sin conexión" });
+    expect(await loginRequest("https://api.test", "a@b.co", "x", fetchFn as never)).toEqual({
+      ok: false,
+      error: "Sin conexión. Revisa tu red e inténtalo de nuevo.",
+    });
   });
-  it("a generic error for an unreadable or unexpected answer", async () => {
+  it("a generic non-401 error still has a next step (retry)", async () => {
     const bad = jest.fn(async () => ({ status: 200, json: async () => { throw new Error("not json"); } }));
     expect((await loginRequest("https://api.test", "a@b.co", "x", bad as never)).ok).toBe(false);
     const odd = reply(200, { ok: true });

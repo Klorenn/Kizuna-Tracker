@@ -7,6 +7,7 @@ import { OrderableHabits } from "@/components/OrderableHabits";
 import { QuickStart } from "@/components/QuickStart";
 import { Card } from "@/components/ui/Card";
 import { ProgressRing } from "@/components/ui/ProgressRing";
+import { pendingSyncCopy } from "@/lib/offline-copy";
 import { itemQueue, parseItemQueue, ITEM_QUEUE_KEY } from "@/lib/item-queue";
 import { isOffline, localDay, offlineQueue, parseQueue, OFFLINE_QUEUE_KEY } from "@/lib/offline-queue";
 import { QUANTITY_QUEUE_KEY, type PendingSum } from "@/lib/quantity-queue";
@@ -26,6 +27,16 @@ function subscribeOnline(onChange: () => void) {
   return () => {
     window.removeEventListener("online", onChange);
     window.removeEventListener("offline", onChange);
+  };
+}
+
+/** Pending quantity taps: storage (other tabs) + same-tab event from the queue write. */
+function subscribePendingSums(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener("kizuna:quantity-queue", onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener("kizuna:quantity-queue", onChange);
   };
 }
 
@@ -95,6 +106,12 @@ export function TodayOfflineSection({
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
   const waiting = useSyncExternalStore(offlineQueue.subscribe, offlineQueue.get, offlineQueue.serverSnapshot);
   const waitingItems = useSyncExternalStore(itemQueue.subscribe, itemQueue.get, itemQueue.serverSnapshot);
+  // number snapshot (stable) — a fresh array each read would loop React
+  const pendingSumCount = useSyncExternalStore(
+    subscribePendingSums,
+    () => readPendingSums().length,
+    () => 0,
+  );
   const [offline, setOffline] = useState<LiveState | null>(null);
 
   useEffect(() => {
@@ -138,7 +155,7 @@ export function TodayOfflineSection({
       banner: snapshotAgeLabel(snap.savedAt),
       otherDay: false,
     });
-  }, [payload, online, waiting, waitingItems]);
+  }, [payload, online, waiting, waitingItems, pendingSumCount]);
 
   const live: LiveState = offline ?? {
     habits: payload.habits,
@@ -171,16 +188,22 @@ export function TodayOfflineSection({
       },
     );
     return { ...offline, doneCount: hydrated.doneCount, total: hydrated.total };
-  }, [offline, live, waiting, waitingItems]);
+  }, [offline, live, waiting, waitingItems, pendingSumCount]);
 
   const rows = display.habits;
   const pct = display.total === 0 ? 0 : (display.doneCount / display.total) * 100;
+  const queueNotice = pendingSyncCopy(waiting.length + waitingItems.length + pendingSumCount);
 
   return (
     <>
       {display.banner ? (
         <p role="status" className="text-small text-muted">
           {display.banner}
+        </p>
+      ) : null}
+      {queueNotice ? (
+        <p role="status" className="text-small text-muted">
+          {queueNotice}
         </p>
       ) : null}
       {rows.length === 0 ? (
