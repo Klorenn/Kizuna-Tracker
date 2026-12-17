@@ -60,7 +60,7 @@ describe('submitFeedback', () => {
   it('maps the rate limit error', async () => {
     rpc.mockResolvedValue({ data: null, error: { message: 'feedback_rate_limited' } })
     const r = await submitFeedback(idle, form('idea', 'Una idea bastante larga'))
-    expect(r).toEqual({ status: 'error', message: 'Llegaste al límite de envíos por hoy. Intenta mañana.' })
+    expect(r).toEqual({ status: 'error', message: 'Llegaste al límite de envíos por hoy. Inténtalo mañana.' })
     expect(revalidatePath).not.toHaveBeenCalled()
   })
 })

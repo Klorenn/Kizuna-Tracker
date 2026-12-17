@@ -1,6 +1,6 @@
 "use client";
 
-import { CaretRight } from "@phosphor-icons/react/dist/ssr";
+import { CaretRight } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { OfflineLink } from "@/components/OfflineLink";
 import { Card } from "./Card";
