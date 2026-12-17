@@ -34,8 +34,10 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
   const label = name || me?.username || "Admin";
 
   return (
-    // a paper veil over the chosen background: tables and figures stay readable over a photo or a print
-    <div className="min-h-dvh bg-[color-mix(in_srgb,var(--color-paper)_82%,transparent)] lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
+    // a paper veil over the chosen background: tables and figures stay readable over a photo or a print.
+    // overflow-x-hidden: the phone tab bar must not drag the whole panel sideways.
+    // one main column (header + page) so the desktop grid is always aside | content, never four loose cells.
+    <div className="min-h-dvh overflow-x-hidden bg-[color-mix(in_srgb,var(--color-paper)_82%,transparent)] lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-gradient-to-b from-accent-soft to-surface to-45% px-3 pb-4 pt-5 lg:flex">
         <Brand className="px-3" badge />
         <div className="mt-6 flex-1 overflow-y-auto">
@@ -54,14 +56,17 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
         </div>
       </aside>
 
-      <header className="sticky top-0 z-20 border-b border-line bg-paper px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] lg:hidden">
-        <div className="flex items-center justify-between gap-3">
-          <Brand badge />
-          <BackToApp short />
-        </div>
-      </header>
+      <div className="flex min-w-0 flex-col">
+        <header className="sticky top-0 z-20 border-b border-line bg-paper px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] lg:hidden">
+          <div className="flex min-w-0 items-center justify-between gap-3">
+            <Brand badge />
+            <BackToApp short />
+          </div>
+        </header>
 
-      <div className="min-w-0 pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">{children}</div>
+        <div className="min-w-0 flex-1 pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">{children}</div>
+      </div>
+
       {/* phones: the sections live in a bottom bar, like the app's own tabs */}
       <div className="lg:hidden">
         <AdminNavActive variant="tabs" />
@@ -73,12 +78,12 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
 /** The app's purple 絆 tile (same as the favicon) plus the wordmark. */
 function Brand({ className = "", badge = false }: { className?: string; badge?: boolean }) {
   return (
-    <Link href="/admin" aria-label="Kizuna Admin" className={`flex h-10 items-center gap-2.5 ${className}`}>
+    <Link href="/admin" aria-label="Kizuna Admin" className={`flex h-10 min-w-0 items-center gap-2.5 ${className}`}>
       <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-accent text-on-accent shadow-card">
         <Kanji width={18} />
       </span>
-      <span className="text-[19px] font-semibold tracking-[-0.02em] text-ink">Kizuna</span>
-      {badge ? <RoleBadge /> : null}
+      <span className="truncate text-[19px] font-semibold tracking-[-0.02em] text-ink">Kizuna</span>
+      {badge ? <RoleBadge className="shrink-0" /> : null}
     </Link>
   );
 }
@@ -94,7 +99,7 @@ function BackToApp({ short = false }: { short?: boolean }) {
     <Link
       href="/"
       aria-label={short ? "Volver a la app" : undefined}
-      className={`flex items-center justify-center gap-1.5 text-small font-medium text-ink transition-colors duration-[120ms] hover:bg-line ${
+      className={`flex shrink-0 items-center justify-center gap-1.5 text-small font-medium text-ink transition-colors duration-[120ms] hover:bg-line ${
         short ? "h-10 rounded-full bg-field pl-3 pr-4" : "h-10 rounded-md border border-outline-strong bg-surface px-3 hover:bg-field"
       }`}
     >

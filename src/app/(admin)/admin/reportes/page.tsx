@@ -108,9 +108,9 @@ export default async function ReportesPage({
         <ul className="grid gap-3 lg:grid-cols-2">
           {(rows ?? []).map((r) => (
             <li key={r.id} className="flex flex-col rounded-lg border border-line bg-surface p-4 shadow-card">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-body font-semibold text-ink">{FEEDBACK_KIND_LABEL[r.kind as FeedbackKind] ?? r.kind}</span>
-                                <When iso={r.created_at} now={now} className="ml-auto text-small text-muted" />
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <span className="min-w-0 break-words text-body font-semibold text-ink">{FEEDBACK_KIND_LABEL[r.kind as FeedbackKind] ?? r.kind}</span>
+                <When iso={r.created_at} now={now} className="ml-auto shrink-0 text-small text-muted" />
               </div>
               <p className="mt-1 text-small text-muted">
                 <Link href={`/admin/usuarios/${r.user_id}`} className="font-medium text-accent underline-offset-2 hover:underline">

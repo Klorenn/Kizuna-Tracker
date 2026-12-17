@@ -95,7 +95,7 @@ export default async function SuscripcionesPage({
                   <Link href={`/admin/usuarios/${r.user_id}`} className={row}>
                     <UserAvatar name={r.username ?? "?"} src={avatars.get(r.user_id)?.src} preset={avatars.get(r.user_id)?.preset} />
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
                         {who(r.username)}
                         <Badge tone={entitlementTone(r.status)}>
                           {ENTITLEMENT_STATUS_LABEL[r.status as keyof typeof ENTITLEMENT_STATUS_LABEL] ?? r.status}
@@ -123,7 +123,7 @@ export default async function SuscripcionesPage({
                   <Link href={`/admin/usuarios/${r.user_id}`} className={row}>
                     <UserAvatar name={r.username ?? "?"} src={avatars.get(r.user_id)?.src} preset={avatars.get(r.user_id)?.preset} />
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
                         {who(r.username)}
                         <span className="ml-auto shrink-0 text-small text-muted">
                           {r.expires_at === null ? (

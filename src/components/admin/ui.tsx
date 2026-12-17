@@ -20,8 +20,8 @@ export function AdminShell({
   children: ReactNode;
 }) {
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-5 pb-10 pt-6 lg:px-10 lg:pt-10">
-      <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+    <main className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-6 px-5 pb-10 pt-6 lg:px-10 lg:pt-10">
+      <header className="flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-col gap-1">
           {back ? (
             <Link href={back.href} className="-ml-1 flex h-11 w-fit items-center gap-1 pr-2 text-[17px] text-accent">
@@ -128,7 +128,7 @@ export function FilterChips({
   items: { key: string; href: string; label: string; active: boolean }[];
 }) {
   return (
-    <nav aria-label={label} className="-mx-5 overflow-x-auto px-5 [scrollbar-width:none]">
+    <nav aria-label={label} className="-mx-5 overflow-x-auto px-5 [scrollbar-width:none] lg:-mx-10 lg:px-10">
       <ul className="flex w-max gap-2">
         {items.map((i) => (
           <li key={i.key}>

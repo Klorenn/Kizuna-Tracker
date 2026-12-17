@@ -123,7 +123,7 @@ export default async function UsuariosPage({
                 >
                   <UserAvatar name={u.display_name || u.username || "?"} src={avatars.get(u.id)?.src} preset={avatars.get(u.id)?.preset} />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <p className="min-w-0 truncate text-body font-semibold text-ink">@{u.username ?? "sin usuario"}</p>
                       <Badge tone={accountStateTone(state)}>{ACCOUNT_STATE_LABEL[state]}</Badge>
                       {hidden.has(u.id) ? <Badge tone="neutral">Oculta por admin</Badge> : null}

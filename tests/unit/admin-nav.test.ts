@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { AdminNavList } from '@/components/admin/AdminNav'
@@ -18,6 +20,34 @@ describe.each(['sidebar', 'tabs'] as const)('AdminNavList (%s)', (variant) => {
   })
   it('is a labelled nav landmark', () => {
     expect(html).toMatch(/^<nav[^>]*aria-label="Admin"/)
+  })
+})
+
+describe('AdminNavList tabs fit a phone without sideways scroll', () => {
+  const html = renderToStaticMarkup(AdminNavList({ current: 'usuarios', variant: 'tabs' }))
+  it('clips horizontal overflow on the bar', () => {
+    expect(html).toMatch(/overflow-x-hidden/)
+  })
+  it('shares width with flex-1 instead of a 7-column grid of fixed w-11 pills', () => {
+    expect(html).toMatch(/flex-1/)
+    expect(html).not.toMatch(/\bgrid-cols-7\b/)
+    expect(html).not.toMatch(/(^|[\s"'])w-11([\s"']|$)/)
+  })
+  it('shortens the long section names on the bar', () => {
+    expect(html).toContain('Plus')
+    expect(html).toContain('Notas')
+    expect(html).not.toMatch(/>Suscripciones</)
+    expect(html).not.toMatch(/>Novedades</)
+  })
+})
+
+describe('admin layout keeps the phone chrome from overflowing', () => {
+  const src = readFileSync(join(process.cwd(), 'src/app/(admin)/admin/layout.tsx'), 'utf8')
+  it('clips horizontal overflow on the panel root', () => {
+    expect(src).toMatch(/overflow-x-hidden/)
+  })
+  it('wraps the mobile header and the page in one main column', () => {
+    expect(src).toMatch(/flex min-w-0 flex-col/)
   })
 })
 
