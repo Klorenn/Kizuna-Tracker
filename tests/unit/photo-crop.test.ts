@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_CROP_ZOOM, clampCrop, coverScale, cropRect, frameFor, imageBox, initialCrop, panCrop, zoomCropTo } from '@/lib/photo-crop'
+import {
+  MAX_CROP_ZOOM,
+  PHOTO_CROP_JPEG_QUALITY,
+  clampCrop,
+  coverScale,
+  cropRect,
+  frameFor,
+  imageBox,
+  initialCrop,
+  panCrop,
+  zoomCropTo,
+} from '@/lib/photo-crop'
 
 const image = { w: 4000, h: 3000 }
 const frame = { w: 300, h: 300 }
@@ -48,5 +59,9 @@ describe('encuadre de fotos con los dedos', () => {
     const tall = frameFor(0.5, { w: 360, h: 500 })
     expect(tall.w).toBeCloseTo(250)
     expect(tall.h).toBeCloseTo(500)
+  })
+
+  it('el JPEG del encuadre no se sobrecomprime', () => {
+    expect(PHOTO_CROP_JPEG_QUALITY).toBeGreaterThanOrEqual(0.9)
   })
 })

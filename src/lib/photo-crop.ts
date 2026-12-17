@@ -7,6 +7,9 @@ export type Size = { w: number; h: number }
 export type Crop = { cx: number; cy: number; zoom: number }
 export const MAX_CROP_ZOOM = 5
 
+/** JPEG quality (0–1) for the framed export — keep high; size is capped by `outWidth`. */
+export const PHOTO_CROP_JPEG_QUALITY = 0.92
+
 /** Screen pixels per picture pixel when the picture just covers the frame. */
 export function coverScale(image: Size, frame: Size): number {
   return Math.max(frame.w / image.w, frame.h / image.h)

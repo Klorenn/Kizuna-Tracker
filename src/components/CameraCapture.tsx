@@ -2,6 +2,13 @@
 
 import { ArrowsClockwise, X } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  CAMERA_SNAPSHOT_QUALITY,
+  cameraVideoConstraints,
+  cameraVideoConstraintsRelaxed,
+  preferredStartupFocusMode,
+  preferredTapFocusMode,
+} from "@/lib/camera-constraints";
 import { drawSnapshot, isMirrored, type CameraFacing } from "@/lib/camera-snapshot";
 import {
   DIGITAL_ZOOM,
@@ -32,8 +39,10 @@ function applyCamera(track: MediaStreamTrack | undefined, set: CameraConstraints
 }
 
 /**
- * Live camera (Figma 06). `getUserMedia` into a <video>, snapshot to a <canvas>.
- * If the camera is unavailable, falls back to the native camera picker.
+ * Live camera (Figma 06). Custom `getUserMedia` → `<video>` → canvas snapshot (not expo-image-picker).
+ * Asks for a high ideal resolution; tap-to-focus / continuous AF only when the track reports
+ * `focusMode` (often missing on iOS Safari — the OS autofocus still runs). Fallback uses the
+ * system camera via `<input capture>`, which keeps native focus and full sensor resolution.
  */
 export function CameraCapture({
   title,
@@ -66,10 +75,19 @@ export function CameraCapture({
         return;
       }
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: facing },
-          audio: false,
-        });
+        // Prefer high ideal size; if the device rejects the min width/height, retry without the floor.
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: cameraVideoConstraints(facing),
+            audio: false,
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: cameraVideoConstraintsRelaxed(facing),
+            audio: false,
+          });
+        }
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
           return;
@@ -84,7 +102,9 @@ export function CameraCapture({
         setZoom(next.range.min);
         if (range) void applyCamera(track, { zoom: range.min });
         const modes = Array.isArray(caps.focusMode) ? caps.focusMode : [];
-        setFocusMode(modes.includes("single-shot") ? "single-shot" : modes.includes("continuous") ? "continuous" : null);
+        const startupFocus = preferredStartupFocusMode(modes);
+        if (startupFocus) void applyCamera(track, { focusMode: startupFocus });
+        setFocusMode(preferredTapFocusMode(modes));
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
@@ -115,7 +135,7 @@ export function CameraCapture({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     drawSnapshot(ctx, video, canvas.width, canvas.height, facing, crop);
-    canvas.toBlob((b) => b && onCapture(b), "image/jpeg", 0.92);
+    canvas.toBlob((b) => b && onCapture(b), "image/jpeg", CAMERA_SNAPSHOT_QUALITY);
   }, [onCapture, facing, digitalZoom]);
 
   /** The camera takes a moment per zoom change: send one at a time, always ending on the latest. */

@@ -3,7 +3,11 @@
 import { ArrowsClockwise, CaretLeft, Check, Clock, Warning } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { PHOTO_TARGET_MB, type PhotoCheckinResult } from "@/lib/checkins";
-import { PHOTO_SEND_FAILED } from "@/lib/photo-copy";
+import {
+  PHOTO_CHECKIN_INITIAL_QUALITY,
+  PHOTO_CHECKIN_MAX_EDGE,
+  PHOTO_SEND_FAILED,
+} from "@/lib/photo-copy";
 
 /** Review screen (Figma 07). Compresses to JPEG (re-encoding drops EXIF) and posts to the server. */
 export function PhotoReview({
@@ -39,12 +43,12 @@ export function PhotoReview({
       const file = blob instanceof File ? blob : new File([blob], "foto.jpg", { type: "image/jpeg" });
       const { default: imageCompression } = await import("browser-image-compression");
       const small = await imageCompression(file, {
-        maxWidthOrHeight: 1600,
+        maxWidthOrHeight: PHOTO_CHECKIN_MAX_EDGE,
         // the server accepts 4 MB (Vercel caps bodies at 4.5 MB): aim well under it
         maxSizeMB: PHOTO_TARGET_MB,
         fileType: "image/jpeg",
         useWebWorker: false,
-        initialQuality: 0.85,
+        initialQuality: PHOTO_CHECKIN_INITIAL_QUALITY,
       });
       const body = new FormData();
       body.set(field, targetId);

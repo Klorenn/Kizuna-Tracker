@@ -2,12 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { cropRect, frameFor, imageBox, initialCrop, panCrop, zoomCropTo, type Crop, type Size } from "@/lib/photo-crop";
+import {
+  PHOTO_CROP_JPEG_QUALITY,
+  cropRect,
+  frameFor,
+  imageBox,
+  initialCrop,
+  panCrop,
+  zoomCropTo,
+  type Crop,
+  type Size,
+} from "@/lib/photo-crop";
 
 /**
  * Full-screen framing of a photo: drag to move, pinch (or the mouse wheel) to zoom, like a phone's
  * own cropper. `aspect` is the frame's width / height; `round` shows a circle (profile photos) while
- * still saving the square. Hands back a JPEG `outWidth` pixels wide.
+ * still saving the square. Hands back a JPEG `outWidth` pixels wide at high quality
+ * (crop itself does not downscale past `outWidth`; callers choose the edge length).
  */
 export function PhotoCropper({
   photo,
@@ -119,7 +130,7 @@ export function PhotoCropper({
         else setFailed(true);
       },
       "image/jpeg",
-      0.86,
+      PHOTO_CROP_JPEG_QUALITY,
     );
   }
 
