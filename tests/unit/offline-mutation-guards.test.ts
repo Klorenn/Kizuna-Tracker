@@ -72,9 +72,18 @@ describe("offline mutation guards", () => {
     expect(sendSettle).toBeGreaterThan(sendFrom);
   });
 
-  it("logout hygiene clears item queue with check-ins and snapshot", () => {
+  it("logout hygiene clears item queue, photo pending, check-ins and snapshot", () => {
     const src = readFileSync(join(root, "src/lib/push-client.ts"), "utf8");
-    expect(src).toMatch(/offlineQueue\.clear\(\)[\s\S]*itemQueue\.clear\(\)[\s\S]*clearTodaySnapshot\(\)/);
+    expect(src).toMatch(
+      /offlineQueue\.clear\(\)[\s\S]*itemQueue\.clear\(\)[\s\S]*photoPendingQueue\.clear\(\)[\s\S]*clearTodaySnapshot\(\)/,
+    );
+  });
+
+  it("HabitRow marks photo pending offline instead of only toasting needsNetwork", () => {
+    const src = readFileSync(join(root, "src/components/HabitRow.tsx"), "utf8");
+    expect(src).toContain("photoPendingQueue.add");
+    expect(src).toContain("PHOTO_PENDING_STATUS");
+    expect(src).toContain("openWorkout");
   });
 
   it("ReactionBar guards before optimistic react", () => {

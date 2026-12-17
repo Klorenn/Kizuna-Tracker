@@ -10,6 +10,7 @@ import { ProgressRing } from "@/components/ui/ProgressRing";
 import { pendingSyncCopy } from "@/lib/offline-copy";
 import { itemQueue, parseItemQueue, ITEM_QUEUE_KEY } from "@/lib/item-queue";
 import { isOffline, localDay, offlineQueue, parseQueue, OFFLINE_QUEUE_KEY } from "@/lib/offline-queue";
+import { photoPendingQueue } from "@/lib/photo-pending-queue";
 import { QUANTITY_QUEUE_KEY, type PendingSum } from "@/lib/quantity-queue";
 import {
   hydrateTodaySnapshot,
@@ -106,6 +107,11 @@ export function TodayOfflineSection({
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
   const waiting = useSyncExternalStore(offlineQueue.subscribe, offlineQueue.get, offlineQueue.serverSnapshot);
   const waitingItems = useSyncExternalStore(itemQueue.subscribe, itemQueue.get, itemQueue.serverSnapshot);
+  const waitingPhotos = useSyncExternalStore(
+    photoPendingQueue.subscribe,
+    photoPendingQueue.get,
+    photoPendingQueue.serverSnapshot,
+  );
   // number snapshot (stable) — a fresh array each read would loop React
   const pendingSumCount = useSyncExternalStore(
     subscribePendingSums,
@@ -131,6 +137,7 @@ export function TodayOfflineSection({
       queue: readCheckinQueue(),
       pendingSums: readPendingSums(),
       itemQueue: readItemQueue(),
+      photoPending: photoPendingQueue.get(),
     });
     if (!hydrated.sameDay) {
       setOffline({
@@ -155,7 +162,7 @@ export function TodayOfflineSection({
       banner: snapshotAgeLabel(snap.savedAt),
       otherDay: false,
     });
-  }, [payload, online, waiting, waitingItems, pendingSumCount]);
+  }, [payload, online, waiting, waitingItems, waitingPhotos, pendingSumCount]);
 
   const live: LiveState = offline ?? {
     habits: payload.habits,
@@ -185,10 +192,11 @@ export function TodayOfflineSection({
         queue: waiting,
         pendingSums: typeof window === "undefined" ? [] : readPendingSums(),
         itemQueue: waitingItems,
+        photoPending: waitingPhotos,
       },
     );
     return { ...offline, doneCount: hydrated.doneCount, total: hydrated.total };
-  }, [offline, live, waiting, waitingItems, pendingSumCount]);
+  }, [offline, live, waiting, waitingItems, waitingPhotos, pendingSumCount]);
 
   const rows = display.habits;
   const pct = display.total === 0 ? 0 : (display.doneCount / display.total) * 100;

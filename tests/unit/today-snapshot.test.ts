@@ -11,6 +11,7 @@ import {
 } from '@/lib/today-snapshot'
 import type { ItemOfflineEntry } from '@/lib/item-queue'
 import type { OfflineEntry } from '@/lib/offline-queue'
+import type { PhotoPendingEntry } from '@/lib/photo-pending-queue'
 import type { PendingSum } from '@/lib/quantity-queue'
 
 const HABIT_A = '11111111-1111-4111-8111-111111111111'
@@ -189,6 +190,24 @@ describe('hydrateTodaySnapshot', () => {
       itemQueue,
     })
     expect(out.habits[0].items.map((i) => i.checked)).toEqual([true, true])
+    expect(out.habits[0].done).toBe(true)
+    expect(out.doneCount).toBe(1)
+  })
+
+  it('mismo día: foto pendiente cuenta como hecho (local, sin check-in en servidor)', () => {
+    const snap: TodaySnapshot = {
+      ...sample(),
+      habits: [{ ...baseHabit(HABIT_A, 'Gym', false), requiresPhoto: true, logType: 'workout' }],
+      doneCount: 0,
+      total: 1,
+    }
+    const photoPending: PhotoPendingEntry[] = [{ habitId: HABIT_A, day: '2026-12-15' }]
+    const out = hydrateTodaySnapshot(snap, {
+      deviceDay: '2026-12-15',
+      queue: [],
+      pendingSums: [],
+      photoPending,
+    })
     expect(out.habits[0].done).toBe(true)
     expect(out.doneCount).toBe(1)
   })

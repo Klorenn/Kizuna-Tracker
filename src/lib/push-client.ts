@@ -2,6 +2,7 @@
 
 import { itemQueue } from "@/lib/item-queue";
 import { offlineQueue } from "@/lib/offline-queue";
+import { photoPendingQueue } from "@/lib/photo-pending-queue";
 import { SW_READY_TIMEOUT_MS, withTimeout } from "@/lib/push-status";
 import { clearQuantityQueueStorage, resetSharedQuantityQueue } from "@/lib/quantity-queue";
 import { clearTodaySnapshot } from "@/lib/today-snapshot";
@@ -92,9 +93,10 @@ export async function cleanupOnSignOut(): Promise<void> {
       }
       reg?.active?.postMessage({ type: "CLEAR_CACHES" });
     }
-    // check-ins / steps / quantity taps / Hoy snapshot belong to the account that is leaving
+    // check-ins / steps / quantity taps / foto pendiente / Hoy snapshot belong to the account that is leaving
     offlineQueue.clear();
     itemQueue.clear();
+    photoPendingQueue.clear();
     clearQuantityQueueStorage();
     resetSharedQuantityQueue();
     clearTodaySnapshot();

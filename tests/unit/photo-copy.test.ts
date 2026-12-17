@@ -5,6 +5,7 @@ import {
   PHOTO_CHECKIN_INITIAL_QUALITY,
   PHOTO_CHECKIN_MAX_EDGE,
   PHOTO_NOT_JPEG,
+  PHOTO_PENDING_STATUS,
   PHOTO_SEND_FAILED,
   PHOTO_TARGET_MB,
   PHOTO_TOO_BIG,
@@ -20,6 +21,7 @@ describe("photo copy", () => {
     expect(PHOTO_TOO_BIG).toBe("La foto pesa demasiado. Prueba con otra o toma una nueva.");
     expect(PHOTO_NOT_JPEG).toBe("La foto debe ser una imagen JPEG.");
     expect(PHOTO_SEND_FAILED).toBe("No pudimos enviar la foto. Inténtalo de nuevo.");
+    expect(PHOTO_PENDING_STATUS).toBe("Hecho · foto pendiente");
     // the route's own refusals use these strings
     const deps = { getProfile: async () => ({ timezone: "UTC", deleted_at: null }) } as never;
     const big = await photoCheckin(deps, "u", { kind: "habit", habitId: "h" }, { bytes: new ArrayBuffer(8), type: "image/jpeg", size: MAX_PHOTO_BYTES + 1 }, new Date());

@@ -26,7 +26,7 @@ import {
 import { baseSubtitle, habitSubtitle, undoLosesCopy, type TodayItem, type TodayRow } from "@/domain/today";
 import { logEntryHref } from "@/lib/log-text";
 import { applyPendingItems, itemQueue } from "@/lib/item-queue";
-import { assertOnline } from "@/lib/offline-copy";
+import { OFFLINE_COPY, assertOnline } from "@/lib/offline-copy";
 import { isOffline, localDay, offlineQueue, pendingDone } from "@/lib/offline-queue";
 import { PHOTO_PENDING_STATUS } from "@/lib/photo-copy";
 import { pendingPhoto, photoPendingQueue } from "@/lib/photo-pending-queue";
@@ -79,12 +79,13 @@ function Box({ done }: { done: boolean }) {
 const ACTION = "inline-flex h-11 shrink-0 items-center text-small font-medium text-accent";
 
 /**
- * List-style row inside a Card. Plain habit: tap to check. Photo: "Foto" chip. Items: checklist
- * below. Reading, time and cardio: the box marks the day; detail comes after ("Añadir registro",
- * "+ Tiempo", "+ Salida"). Watch still opens its sheet on the first tap ("¿Qué viste hoy?"). Time
- * also offers "Medir" when not done. Quantity habits show their control (quick add, running total)
- * instead of "Hecho" and have no undo: you remove sums. Done without a log on a habit with a log
- * type: "Añadir registro". Undoing a check-in that has a log asks first.
+ * List-style row inside a Card. Plain habit: tap to check. Photo: "Foto" chip; offline marks
+ * "Hecho · foto pendiente" until the photo is taken with network. Items: checklist below.
+ * Reading, time and cardio: the box marks the day; detail comes after ("Añadir registro",
+ * "+ Tiempo", "+ Salida"). Workout without photo: one tap checks in and opens registrar/rutina.
+ * Watch still opens its sheet on the first tap. Time also offers "Medir" when not done. Quantity
+ * habits show their control instead of "Hecho" and have no undo. Done without a log on a habit
+ * with a log type: "Añadir registro". Undoing a check-in that has a log asks first.
  *
  * Memoized by value: a tap on one row refreshes Hoy, and the other rows keep what they rendered.
  */
@@ -120,11 +121,23 @@ function HabitRowView({
   // sent, the row shows it. `deviceDay` is known after mount; a page kept from another day counts as not done.
   const waiting = useSyncExternalStore(offlineQueue.subscribe, offlineQueue.get, offlineQueue.serverSnapshot);
   const waitingItems = useSyncExternalStore(itemQueue.subscribe, itemQueue.get, itemQueue.serverSnapshot);
+  const waitingPhotos = useSyncExternalStore(
+    photoPendingQueue.subscribe,
+    photoPendingQueue.get,
+    photoPendingQueue.serverSnapshot,
+  );
   const [deviceDay, setDeviceDay] = useState<string | null>(null);
   useEffect(() => setDeviceDay(localDay()), []);
   const dayKey = deviceDay ?? today;
   const staleDay = deviceDay !== null && deviceDay !== today && isOffline();
-  const rowDone = pendingDone(waiting, row.id, dayKey) ?? (staleDay ? false : row.done);
+  const photoPending = !row.done && !staleDay && pendingPhoto(waitingPhotos, row.id, dayKey);
+  const rowDone =
+    pendingDone(waiting, row.id, dayKey) ?? (photoPending ? true : null) ?? (staleDay ? false : row.done);
+  // server already has today's check-in: drop the local "foto pendiente" mark
+  useEffect(() => {
+    if (!row.done || !pendingPhoto(waitingPhotos, row.id, dayKey)) return;
+    photoPendingQueue.remove({ habitId: row.id, day: dayKey });
+  }, [row.done, waitingPhotos, row.id, dayKey]);
   const baseItems = applyPendingItems(row.items, waitingItems, dayKey, row.id);
   const [heldItems, setHeldItems] = useState<SettledItems>({});
   const [doneNow, setDone] = useOptimistic(settledDone(rowDone, settled));
@@ -174,6 +187,7 @@ function HabitRowView({
   const timeFlow = plain && row.logType === "time";
   const watchFlow = plain && row.logType === "watch";
   const cardioFlow = plain && row.logType === "cardio";
+  const workoutFlow = isWorkoutTapFlow(row);
   const quantity = plain && row.logType === "quantity" ? row.quantity : null;
 
   // what the row confirms right now: held flips count, so a quick second tap is not a repeat
@@ -187,10 +201,39 @@ function HabitRowView({
     setSheet(next);
   }
 
+  /** Workout: check-in then open registrar/rutina in one tap (not an empty checkbox). */
+  function openWorkout() {
+    if (!assertOnline(showToast)) return;
+    start(async () => {
+      const from = live.current.done;
+      setDone(true);
+      try {
+        const result = await checkIn(row.id);
+        if (!result.ok) {
+          setError(result.error);
+          setSettled(null);
+          return;
+        }
+        setSettled({ from, value: true });
+        router.push(logEntryHref(row.id, "workout", today));
+      } catch {
+        setSettled(null);
+        if (isOffline()) showToast(OFFLINE_COPY.needsNetwork);
+        else setError("No pudimos marcar el hábito. Inténtalo de nuevo.");
+      }
+    });
+  }
+
   function toggle() {
     setError(null);
+    if (photoPending) {
+      photoPendingQueue.remove({ habitId: row.id, day: localDay() });
+      return;
+    }
     // reading / time / cardio: mark now; detail is "+ Tiempo", "+ Salida" or "Añadir registro"
+    // workout: one tap opens registrar/rutina; watch still opens its sheet
     if (!current && watchFlow) return openSheet({ type: "watch", mode: { kind: "checkin", habitId: row.id } });
+    if (!current && workoutFlow) return openWorkout();
     if (current && undoCopy) return setConfirmUndo(true);
     run();
   }
@@ -279,8 +322,17 @@ function HabitRowView({
 
   const close = () => setSheet(null);
 
-  /** Photo check-in is not queued offline (cycle 1): say so instead of opening a dead camera. */
+  /**
+   * Offline: mark "hecho · foto pendiente" locally (no camera). Online: open the photo flow.
+   * Completing the photo still needs network.
+   */
   function onPhotoIntent(e: React.MouseEvent) {
+    if (!isOffline()) return;
+    e.preventDefault();
+    photoPendingQueue.add({ habitId: row.id, day: localDay() });
+  }
+
+  function onPhotoComplete(e: React.MouseEvent) {
     if (assertOnline(showToast)) return;
     e.preventDefault();
   }
@@ -295,6 +347,16 @@ function HabitRowView({
     );
   } else if (quantity) {
     action = null;
+  } else if (photoPending) {
+    action = (
+      <OfflineLink
+        href={`/habitos/${row.id}/foto`}
+        onClick={onPhotoComplete}
+        className={ACTION}
+      >
+        {PHOTO_PENDING_STATUS}
+      </OfflineLink>
+    );
   } else if (timeFlow && !done) {
     action = (
       <OfflineLink
@@ -401,6 +463,17 @@ function HabitRowView({
       <div className="flex min-h-[60px] items-center gap-4 py-2.5">
         {quantity ? (
           <span className="size-6 shrink-0" aria-hidden />
+        ) : photoPending && !hasItems ? (
+          <button
+            type="button"
+            onClick={toggle}
+            role="checkbox"
+            aria-checked={true}
+            aria-label={`${row.name}: ${PHOTO_PENDING_STATUS}`}
+            className="-m-2.5 flex size-11 shrink-0 items-center justify-center"
+          >
+            <Box done />
+          </button>
         ) : row.requiresPhoto && !done && !hasItems ? (
           <OfflineLink
             href={`/habitos/${row.id}/foto`}

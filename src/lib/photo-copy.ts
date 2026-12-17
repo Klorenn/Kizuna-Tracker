@@ -20,3 +20,5 @@ export const PHOTO_NOT_JPEG = "La foto debe ser una imagen JPEG.";
 export const PHOTO_SAVE_ERROR = "No pudimos guardar la foto. Inténtalo de nuevo.";
 /** The request never got an answer (offline, dropped): shown by the web uploader and the native one. */
 export const PHOTO_SEND_FAILED = "No pudimos enviar la foto. Inténtalo de nuevo.";
+/** Offline photo habit: day marked locally until the person takes the photo with network. */
+export const PHOTO_PENDING_STATUS = "Hecho · foto pendiente";

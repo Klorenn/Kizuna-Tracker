@@ -24,3 +24,13 @@ export function habitRowPropsEqual(a: HabitRowProps, b: HabitRowProps): boolean 
 export function addLogOffered(row: TodayRow, logsKnown: boolean): boolean {
   return logsKnown && row.done && row.log === null && row.logType !== "none" && row.logType !== "quantity";
 }
+
+/**
+ * Workout without photo or steps: one tap opens registrar (check-in + entrenamiento), like
+ * reading/time open their sheet — never an empty checkbox then "Registrar" after.
+ */
+export function isWorkoutTapFlow(
+  row: Pick<TodayRow, "items" | "requiresPhoto" | "logType">,
+): boolean {
+  return row.items.length === 0 && !row.requiresPhoto && row.logType === "workout";
+}

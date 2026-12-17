@@ -12,6 +12,7 @@ import type { TodayItem, TodayRow } from '@/domain/today'
 import type { Frequency } from '@/domain/types'
 import { applyPendingItems, type ItemOfflineEntry } from '@/lib/item-queue'
 import { pendingDone, type OfflineEntry } from '@/lib/offline-queue'
+import { pendingPhoto, type PhotoPendingEntry } from '@/lib/photo-pending-queue'
 import type { PendingSum } from '@/lib/quantity-queue'
 
 export const TODAY_SNAPSHOT_KEY = 'kizuna:today-snapshot'
@@ -317,6 +318,7 @@ export function hydrateTodaySnapshot(
     queue: readonly OfflineEntry[]
     pendingSums: readonly PendingSum[]
     itemQueue?: readonly ItemOfflineEntry[]
+    photoPending?: readonly PhotoPendingEntry[]
   },
 ): {
   sameDay: boolean
@@ -327,6 +329,7 @@ export function hydrateTodaySnapshot(
   const sameDay = snapshot.localDay === opts.deviceDay
   const pendingExtra = new Map<string, number>()
   const itemQueue = opts.itemQueue ?? []
+  const photoPending = opts.photoPending ?? []
   if (sameDay) {
     for (const s of opts.pendingSums) {
       pendingExtra.set(s.habitId, (pendingExtra.get(s.habitId) ?? 0) + s.amount)
@@ -334,6 +337,8 @@ export function hydrateTodaySnapshot(
   }
   const habits = snapshot.habits.map((h) => {
     const pending = sameDay ? pendingDone(opts.queue, h.id, opts.deviceDay) : null
+    const photoWait =
+      sameDay && !h.done && pendingPhoto(photoPending, h.id, opts.deviceDay) ? true : null
     const items = sameDay ? applyPendingItems(h.items, itemQueue, opts.deviceDay, h.id) : h.items
     const doneFromItems = sameDay && items.length > 0 ? items.every((i) => i.checked) : null
     const extra = pendingExtra.get(h.id) ?? 0
@@ -344,7 +349,7 @@ export function hydrateTodaySnapshot(
     return {
       ...h,
       items,
-      done: pending ?? doneFromItems ?? h.done,
+      done: pending ?? photoWait ?? doneFromItems ?? h.done,
       quantity,
     }
   })
