@@ -333,31 +333,18 @@ export default async function RetosPage() {
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-1">
       <RetosGruposSwitch current="retos" />
-      <div className="flex h-11 items-start justify-end pt-1">
+      <div className="flex items-start justify-between gap-4">
+        <h1 className="text-[44px] font-semibold leading-[1.1] tracking-[-0.02em] text-ink">Retos</h1>
         <OfflineLink
           href="/retos/nuevo"
           aria-label="Nuevo reto"
-          className="flex size-11 items-center justify-center"
+          className="flex size-11 shrink-0 items-center justify-center"
         >
           <span className="flex size-10 items-center justify-center rounded-full border-[1.5px] border-accent text-accent">
             <Plus size={20} weight="light" aria-hidden />
           </span>
         </OfflineLink>
       </div>
-      <h1 className="text-[44px] font-semibold leading-[1.1] tracking-[-0.02em] text-ink">Retos</h1>
-
-      {practiceCard ? (
-        <Card className="flex flex-col gap-1 p-4">
-          <p className="text-small font-medium text-accent">Práctica</p>
-          <p className="text-body font-medium text-ink">{practiceCard.name}</p>
-          <p className="text-small text-ink">{practiceCard.line}</p>
-          <p className="text-small text-muted">Esto es un ensayo. No entra en Deudas.</p>
-          <ButtonLink variant="secondary" href="/retos/practica">
-            Ver la práctica
-          </ButtonLink>
-          <ClosePractice id={practiceCard.id} />
-        </Card>
-      ) : null}
 
       {cards.length === 0 ? (
         <Card>
@@ -378,14 +365,7 @@ export default async function RetosPage() {
         </Card>
       ) : null}
 
-      {proposed.length > 0 ? (
-        <>
-          <SectionHeader label="Propuestos" action={String(proposed.length)} />
-          {proposed.map((c) => (
-            <ChallengeCard key={c.data.id} data={c.data} />
-          ))}
-        </>
-      ) : null}
+      {/* Activos first: the live match is the decision; proposals and practice sit below. */}
       {active.length > 0 ? (
         <>
           <SectionHeader label="Activos" />
@@ -394,6 +374,28 @@ export default async function RetosPage() {
           ))}
         </>
       ) : null}
+      {proposed.length > 0 ? (
+        <>
+          <SectionHeader label="Propuestos" action={String(proposed.length)} />
+          {proposed.map((c) => (
+            <ChallengeCard key={c.data.id} data={c.data} />
+          ))}
+        </>
+      ) : null}
+
+      {practiceCard ? (
+        <Card className="flex flex-col gap-1 p-4">
+          <p className="text-small font-medium text-accent">Práctica</p>
+          <p className="text-body font-medium text-ink">{practiceCard.name}</p>
+          <p className="text-small text-ink">{practiceCard.line}</p>
+          <p className="text-small text-muted">Esto es un ensayo. No entra en Deudas.</p>
+          <ButtonLink variant="secondary" href="/retos/practica">
+            Ver la práctica
+          </ButtonLink>
+          <ClosePractice id={practiceCard.id} />
+        </Card>
+      ) : null}
+
       {done.length > 0 ? (
         <>
           <SectionHeader label="Terminados" />

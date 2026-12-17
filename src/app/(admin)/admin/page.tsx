@@ -49,25 +49,8 @@ export default async function AdminPage() {
 
       {stats ? (
         <>
+          {/* Review queue first (reportes / errores), then pulse metrics. */}
           <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Métricas">
-            <li>
-              <StatTile icon={<UsersThree {...icon} />} label="Usuarios" value={stats.usersTotal} hint={`+${stats.usersNew7d} esta semana`} />
-            </li>
-            <li>
-              <StatTile icon={<UserPlus {...icon} />} label="Nuevos 7 días" value={stats.usersNew7d} hint={`${stats.usersNew30d} en 30 días`} />
-            </li>
-            <li>
-              <StatTile icon={<UserPlus {...icon} />} label="Nuevos 30 días" value={stats.usersNew30d} hint={`${percentOf(stats.usersNew30d, stats.usersTotal)}% del total`} />
-            </li>
-            <li>
-              <StatTile icon={<Pulse {...icon} />} label="Activos 7 días" value={stats.active7d} hint={`${percentOf(stats.active7d, stats.usersTotal)}% de los usuarios`} />
-            </li>
-            <li>
-              <StatTile icon={<Gift {...icon} />} label="Plus regalado" value={stats.plusGifted} hint="Ver suscripciones" href="/admin/suscripciones" />
-            </li>
-            <li>
-              <StatTile icon={<UserMinus {...icon} />} label="Cuentas eliminadas" value={stats.usersDeleted} />
-            </li>
             <li>
               <StatTile
                 icon={<ChatCircleText {...icon} />}
@@ -87,6 +70,24 @@ export default async function AdminPage() {
                 href="/admin/errores"
                 attention={stats.errors24h > 0}
               />
+            </li>
+            <li>
+              <StatTile icon={<Pulse {...icon} />} label="Activos 7 días" value={stats.active7d} hint={`${percentOf(stats.active7d, stats.usersTotal)}% de los usuarios`} />
+            </li>
+            <li>
+              <StatTile icon={<UsersThree {...icon} />} label="Usuarios" value={stats.usersTotal} hint={`+${stats.usersNew7d} esta semana`} />
+            </li>
+            <li>
+              <StatTile icon={<UserPlus {...icon} />} label="Nuevos 7 días" value={stats.usersNew7d} hint={`${stats.usersNew30d} en 30 días`} />
+            </li>
+            <li>
+              <StatTile icon={<UserPlus {...icon} />} label="Nuevos 30 días" value={stats.usersNew30d} hint={`${percentOf(stats.usersNew30d, stats.usersTotal)}% del total`} />
+            </li>
+            <li>
+              <StatTile icon={<Gift {...icon} />} label="Plus regalado" value={stats.plusGifted} hint="Ver suscripciones" href="/admin/suscripciones" />
+            </li>
+            <li>
+              <StatTile icon={<UserMinus {...icon} />} label="Cuentas eliminadas" value={stats.usersDeleted} />
             </li>
           </ul>
 

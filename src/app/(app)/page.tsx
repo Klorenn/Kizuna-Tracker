@@ -163,7 +163,7 @@ export default async function Home() {
         <h1 className="text-[44px] font-semibold leading-[1.1] tracking-[-0.02em] text-ink">Hoy</h1>
         <NotificationBell />
       </div>
-      {/* First viewport: mark habits. First Run, month, Pomodoro, goals and yesterday sit below. */}
+      {/* First viewport: mark habits. First Run follows; month, Pomodoro and archive sit below. */}
       <TodayOfflineSection payload={snapshotPayload} groups={groupRecord} readings={readingRecord}>
         {allDone ? (
           <div className="flex items-center justify-center gap-3 py-2">
@@ -202,21 +202,11 @@ export default async function Home() {
           )}
         />
       </TodayOfflineSection>
-      <ScheduledHabits habits={waiting} today={today} />
-      {archivedCount > 0 ? (
-        <OfflineLink href="/habitos/archivados" className="flex min-h-11 items-center justify-center gap-1.5 text-small font-medium text-accent">
-          <Archive size={16} weight="light" aria-hidden />
-          {archivedCount === 1 ? "Ver 1 hábito archivado" : `Ver ${archivedCount} hábitos archivados`}
-        </OfflineLink>
+      {/* After marking: next unlock (first run), then scheduled. Month, Pomodoro and archive sit below. */}
+      {shouldShowFirstRunCard({ habitCount: habits.length, stepsLeft: steps.some((step) => !step.done) }) ? (
+        <FirstRunCard steps={steps} />
       ) : null}
-      <HideInNative>
-        <InstallPrompt />
-      </HideInNative>
-      <PomodoroBannerLazy
-        userId={user.id}
-        timeZone={timeZone}
-        habits={view.rows.filter((r) => r.logType === "time").map((r) => ({ id: r.id, name: r.name }))}
-      />
+      <ScheduledHabits habits={waiting} today={today} />
       <SectionHeader label={label} action="Ver metas" href="/metas" />
       <MonthFloorRow read={month.ok ? { ok: true, completed: month.data.completed } : { ok: false }} />
       {chip ? (
@@ -232,9 +222,20 @@ export default async function Home() {
           </OfflineLink>
         </p>
       ) : null}
-      {shouldShowFirstRunCard({ habitCount: habits.length, stepsLeft: steps.some((step) => !step.done) }) ? (
-        <FirstRunCard steps={steps} />
+      <PomodoroBannerLazy
+        userId={user.id}
+        timeZone={timeZone}
+        habits={view.rows.filter((r) => r.logType === "time").map((r) => ({ id: r.id, name: r.name }))}
+      />
+      {archivedCount > 0 ? (
+        <OfflineLink href="/habitos/archivados" className="flex min-h-11 items-center justify-center gap-1.5 text-small font-medium text-accent">
+          <Archive size={16} weight="light" aria-hidden />
+          {archivedCount === 1 ? "Ver 1 hábito archivado" : `Ver ${archivedCount} hábitos archivados`}
+        </OfflineLink>
       ) : null}
+      <HideInNative>
+        <InstallPrompt />
+      </HideInNative>
     </main>
   );
 }

@@ -380,22 +380,18 @@ export default async function ResumenPage({
           current={{ value: currentStreak.value, label: unitLabel(currentStreak.value, currentStreak.unit) }}
           best={{ value: best.value, label: unitLabel(best.value, best.unit) }}
         />
-
-        {calendarSection}
-
         {freezeCard}
-
         {registros}
-
-        <SectionHeader label="Últimas 8 semanas" action="Check-ins" />
-        <Card className="p-4">
-          <StackedBarsLazy rows={weekly} series={series} kind="week" />
-        </Card>
-
         <SectionHeader label="Por mes" action="Check-ins" />
         <Card className="p-4">
           <StackedBarsLazy rows={monthly} series={series} kind="month" />
         </Card>
+        <SectionHeader label="Últimas 8 semanas" action="Check-ins" />
+        <Card className="p-4">
+          <StackedBarsLazy rows={weekly} series={series} kind="week" />
+        </Card>
+        {/* Calendar last: day drill-down after the month picture. */}
+        {calendarSection}
       </main>
     );
   }
@@ -414,23 +410,18 @@ export default async function ResumenPage({
         best={{ value: best, label: unitLabel(best, unit) }}
         color={habit.color}
       />
-
-      {calendarSection}
-
       {freezeCard}
-
       {registros}
-
+      <SectionHeader label="Por mes" action="Check-ins" />
+      <Card className="p-4">
+        <MonthlyBarsLazy data={monthlyCounts(dates, hasPlus ? 12 : 6, today)} color={habit.color} />
+      </Card>
       <SectionHeader label="Últimas 8 semanas" action={`Meta ${target}`} />
       <Card className="flex flex-col gap-2 p-4">
         <WeeklyBarsLazy data={weeklyCounts(dates, 8, today)} target={target} color={habit.color} />
         <p className="text-small text-muted">Barras grises: semanas bajo la meta.</p>
       </Card>
-
-      <SectionHeader label="Por mes" action="Check-ins" />
-      <Card className="p-4">
-        <MonthlyBarsLazy data={monthlyCounts(dates, hasPlus ? 12 : 6, today)} color={habit.color} />
-      </Card>
+      {calendarSection}
     </main>
   );
 }

@@ -84,6 +84,7 @@ export function LoginForm({ onSubmit, onCreateAccount, onForgotPassword, notice 
           </Pressable>
         }
       />
+      {/* One decision: enter. Recovery and sign-up stay after the CTA. */}
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled }}
@@ -97,11 +98,6 @@ export function LoginForm({ onSubmit, onCreateAccount, onForgotPassword, notice 
           <Text style={{ color: disabled ? colors.muted : colors.onAccent, fontFamily: FONT.medium, fontSize: 15 }}>Iniciar sesión</Text>
         )}
       </Pressable>
-      {onForgotPassword ? (
-        <Pressable accessibilityRole="link" onPress={onForgotPassword} hitSlop={8} style={[styles.link, { alignSelf: "center" }]}>
-          <Text style={{ color: colors.accent, fontFamily: FONT.medium, fontSize: 15 }}>Olvidé mi contraseña</Text>
-        </Pressable>
-      ) : null}
       {onCreateAccount ? (
         <View style={styles.signup}>
           <Text style={{ color: colors.muted, fontSize: 15, fontFamily: FONT.regular }}>¿No tienes cuenta?</Text>
@@ -109,6 +105,11 @@ export function LoginForm({ onSubmit, onCreateAccount, onForgotPassword, notice 
             <Text style={{ color: colors.accent, fontFamily: FONT.medium, fontSize: 15 }}>Crea una</Text>
           </Pressable>
         </View>
+      ) : null}
+      {onForgotPassword ? (
+        <Pressable accessibilityRole="link" onPress={onForgotPassword} hitSlop={8} style={[styles.link, { alignSelf: "center" }]}>
+          <Text style={{ color: colors.accent, fontFamily: FONT.medium, fontSize: 15 }}>Olvidé mi contraseña</Text>
+        </Pressable>
       ) : null}
     </View>
   );

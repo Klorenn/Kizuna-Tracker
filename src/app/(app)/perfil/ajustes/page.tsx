@@ -100,6 +100,21 @@ export default async function AjustesPage() {
         />
       </ListSection>
 
+      {/* Avisos right after cuenta: push and reminders before look prefs and the widget. */}
+      <HideInNative>
+        <NotificationSection />
+      </HideInNative>
+
+      <ListSection id="ajustes-avisos" label="Avisos">
+        {notifyPrefs === null ? (
+          <div className="border-b border-line px-4 py-3">
+            <LoadFailed href="/perfil/ajustes" />
+          </div>
+        ) : (
+          <NotifyPrefSwitches streakRisk={notifyPrefs.streakRisk} weeklySummary={notifyPrefs.weeklySummary} social={notifyPrefs.social} />
+        )}
+      </ListSection>
+
       <ListSection id="ajustes-preferencias" label="Preferencias">
         <PreferenceRows
           firstName={profile.firstName}
@@ -117,32 +132,6 @@ export default async function AjustesPage() {
           tzLock={tzLock}
           reminderOn={notifyPrefs?.reminder ?? null}
         />
-      </ListSection>
-
-      <HideInNative>
-        <NotificationSection />
-      </HideInNative>
-
-      <ListSection id="ajustes-avisos" label="Avisos">
-        {notifyPrefs === null ? (
-          <div className="border-b border-line px-4 py-3">
-            <LoadFailed href="/perfil/ajustes" />
-          </div>
-        ) : (
-          <NotifyPrefSwitches streakRisk={notifyPrefs.streakRisk} weeklySummary={notifyPrefs.weeklySummary} social={notifyPrefs.social} />
-        )}
-      </ListSection>
-
-      <ListSection id="ajustes-widget" label="Widget de Android">
-        {widgetDevices === null ? (
-          <div className="border-b border-line px-4 py-3">
-            <LoadFailed href="/perfil/ajustes" />
-          </div>
-        ) : (
-          <WidgetSection
-            devices={widgetDevices.map((d) => ({ id: d.id, label: d.label, meta: deviceMeta(d.createdAt, d.lastUsedAt, new Date()) }))}
-          />
-        )}
       </ListSection>
 
       <ListSection id="ajustes-privacidad" label="Privacidad">
@@ -172,15 +161,27 @@ export default async function AjustesPage() {
         />
       </ListSection>
 
+      <ListSection id="ajustes-habitos" label="Hábitos">
+        <ListRow href="/habitos/archivados" icon={<Archive size={20} weight="light" />} label="Hábitos archivados" chevron />
+      </ListSection>
+
+      <ListSection id="ajustes-widget" label="Widget de Android">
+        {widgetDevices === null ? (
+          <div className="border-b border-line px-4 py-3">
+            <LoadFailed href="/perfil/ajustes" />
+          </div>
+        ) : (
+          <WidgetSection
+            devices={widgetDevices.map((d) => ({ id: d.id, label: d.label, meta: deviceMeta(d.createdAt, d.lastUsedAt, new Date()) }))}
+          />
+        )}
+      </ListSection>
+
       <HideInNative>
         <ListSection id="ajustes-datos" label="Tus datos">
           <ExportDataRow />
         </ListSection>
       </HideInNative>
-
-      <ListSection id="ajustes-habitos" label="Hábitos">
-        <ListRow href="/habitos/archivados" icon={<Archive size={20} weight="light" />} label="Hábitos archivados" chevron />
-      </ListSection>
 
       <ListSection id="ajustes-ayuda" label="Ayuda">
         <ShareProfileButton kind="invite" label="Invitar a un amigo a Kizuna" variant="row" />

@@ -155,18 +155,6 @@ export default async function PerfilPage() {
 
       {freezes ? <FreezeCard left={freezes.left} allowance={freezes.allowance} plus={freezes.allowance >= FREEZES_PLUS} /> : null}
 
-      <section aria-label="Mapa">
-        <ListCard>
-          <ListRow
-            href="/mapa"
-            icon={<MapTrifold size={20} weight="light" />}
-            label="Mapa"
-            hint="Un lugar en el mes"
-            chevron
-          />
-        </ListCard>
-      </section>
-
       <section aria-label="Tus hábitos" className="flex flex-col gap-2">
         <SectionHeader label="Tus hábitos" action="Resumen" href="/resumen" />
         {!dated.ok ? (
@@ -226,6 +214,19 @@ export default async function PerfilPage() {
       </section>
 
       <BodyCard entries={bodyEntries.ok ? bodyEntries.rows : null} height={profile.heightCm} today={today} />
+
+      {/* Mapa and public profile after your progress: secondary destinations. */}
+      <section aria-label="Mapa">
+        <ListCard>
+          <ListRow
+            href="/mapa"
+            icon={<MapTrifold size={20} weight="light" />}
+            label="Mapa"
+            hint="Un lugar en el mes"
+            chevron
+          />
+        </ListCard>
+      </section>
 
       <section aria-labelledby="perfil-publico" className="flex flex-col gap-2">
         <h2 id="perfil-publico" className="section-label text-muted">
