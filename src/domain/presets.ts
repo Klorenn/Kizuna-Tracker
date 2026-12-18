@@ -184,6 +184,18 @@ export function normalizeHabitDraft(d: HabitDraft): HabitDraft {
   return d.logType !== 'quantity' && d.quantity !== null ? { ...d, quantity: null } : d
 }
 
+/**
+ * Photo on while editing a time or quantity habit. Those two logs create the day by themselves, so they
+ * cannot ask for a photo: turning it on drops the log and the day is marked with the photo.
+ * Creating a habit keeps both fields, and validation still explains the clash.
+ */
+export function photoTogglePatch(draft: HabitDraft, on: boolean, editing: boolean): Partial<HabitDraft> {
+  if (editing && on && (draft.logType === 'time' || draft.logType === 'quantity')) {
+    return { requiresPhoto: true, logType: 'none' }
+  }
+  return { requiresPhoto: on }
+}
+
 export function validateHabitDraft(d: HabitDraft): { ok: true } | { ok: false; error: string } {
   const fail = (error: string) => ({ ok: false as const, error })
   const name = d.name.trim()

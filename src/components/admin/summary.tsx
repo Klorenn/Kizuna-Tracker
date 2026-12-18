@@ -13,6 +13,7 @@ export function StatTile({
   hint,
   href,
   attention = false,
+  wide = false,
 }: {
   icon: ReactNode;
   label: string;
@@ -21,26 +22,36 @@ export function StatTile({
   href?: string;
   /** Something to look at: the icon and hint switch to the alert color (the hint text says why). */
   attention?: boolean;
+  /** Full-width row: number on the right, so a phone can scan the queue without a stack of tiles. */
+  wide?: boolean;
 }) {
-  const body = (
+  const iconBox = (
+    <span
+      aria-hidden
+      className={`flex size-9 shrink-0 items-center justify-center rounded-[10px] ${
+        attention ? "bg-alert-soft text-alert-text" : "bg-accent-soft text-accent"
+      }`}
+    >
+      {icon}
+    </span>
+  );
+  const body = wide ? (
+    <div className="flex items-center gap-3">
+      {iconBox}
+      <div className="min-w-0 flex-1">
+        <p className="text-body font-medium text-ink">{label}</p>
+        {hint ? <p className={`text-small ${attention ? "font-medium text-alert-text" : "text-muted"}`}>{hint}</p> : null}
+      </div>
+      <p className="text-[28px] font-semibold tabular-nums leading-none tracking-[-0.02em] text-ink">{value.toLocaleString("es")}</p>
+    </div>
+  ) : (
     <>
       <div className="flex items-start justify-between gap-2">
-        <p className="text-[32px] font-semibold tabular-nums leading-none tracking-[-0.02em] text-ink">
-          {value.toLocaleString("es")}
-        </p>
-        <span
-          aria-hidden
-          className={`flex size-9 shrink-0 items-center justify-center rounded-[10px] ${
-            attention ? "bg-alert-soft text-alert-text" : "bg-accent-soft text-accent"
-          }`}
-        >
-          {icon}
-        </span>
+        <p className="text-[32px] font-semibold tabular-nums leading-none tracking-[-0.02em] text-ink">{value.toLocaleString("es")}</p>
+        {iconBox}
       </div>
       <p className="mt-2 text-small font-medium leading-snug text-ink">{label}</p>
-      {hint ? (
-        <p className={`mt-0.5 text-small ${attention ? "font-medium text-alert-text" : "text-muted"}`}>{hint}</p>
-      ) : null}
+      {hint ? <p className={`mt-0.5 text-small ${attention ? "font-medium text-alert-text" : "text-muted"}`}>{hint}</p> : null}
     </>
   );
   const box = "block h-full rounded-lg border border-line bg-surface p-4 shadow-card";
@@ -66,14 +77,14 @@ export function CheckinChart({ days }: { days: { date: string; count: number }[]
     <div
       role="img"
       aria-label={`Check-ins por día: ${ticks.map((d) => `${d.tick.long}, ${d.count}`).join("; ")}`}
-      className="flex w-full items-end gap-1 sm:gap-2"
+      className="-mx-4 flex w-[calc(100%+2rem)] items-end gap-1 overflow-x-auto px-4 [scrollbar-width:none] sm:gap-2 [&::-webkit-scrollbar]:hidden"
     >
       {ticks.map((d, i) => {
         const pct = barPercent(d.count, max);
         const last = i === ticks.length - 1;
         return (
-          <div key={d.date} aria-hidden title={`${d.tick.long}: ${d.count}`} className="flex min-w-0 flex-1 flex-col items-center gap-1">
-            <span className="h-4 max-w-full truncate font-mono text-[11px] leading-4 text-muted sm:text-[12px]">
+          <div key={d.date} aria-hidden title={`${d.tick.long}: ${d.count}`} className="flex min-w-9 flex-1 flex-col items-center gap-1">
+            <span className="h-4 font-mono text-[11px] leading-4 text-muted sm:text-[12px]">
               {d.count > 0 ? d.count : ""}
             </span>
             <div className="flex w-full items-end justify-center" style={{ height: PLOT }}>

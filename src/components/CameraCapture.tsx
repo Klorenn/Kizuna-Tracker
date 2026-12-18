@@ -6,6 +6,7 @@ import {
   CAMERA_SNAPSHOT_QUALITY,
   cameraVideoConstraints,
   cameraVideoConstraintsRelaxed,
+  captureSizeUpgrade,
   preferredStartupFocusMode,
   preferredTapFocusMode,
   trackSupportsTorch,
@@ -23,7 +24,13 @@ import {
 } from "@/lib/camera-zoom";
 
 /** Camera controls that lib.dom does not type yet (Image Capture spec). */
-type CameraCapabilities = { zoom?: unknown; focusMode?: string[]; torch?: boolean };
+type CameraCapabilities = {
+  zoom?: unknown;
+  focusMode?: string[];
+  torch?: boolean;
+  width?: { max?: number };
+  height?: { max?: number };
+};
 type CameraConstraints = {
   zoom?: number;
   focusMode?: string;
@@ -104,7 +111,14 @@ export function CameraCapture({
         }
         streamRef.current = stream;
         const track = stream.getVideoTracks()[0];
-        const caps = (track?.getCapabilities?.() ?? {}) as CameraCapabilities;
+        const opened = (track?.getCapabilities?.() ?? {}) as CameraCapabilities;
+        const upgrade = captureSizeUpgrade(opened);
+        if (track && upgrade) {
+          await track
+            .applyConstraints({ width: { ideal: upgrade.width }, height: { ideal: upgrade.height } })
+            .catch(() => {});
+        }
+        const caps = (track?.getCapabilities?.() ?? opened) as CameraCapabilities;
         const range = hardwareZoomRange(caps.zoom);
         const next = range ? { range, hardware: true } : DIGITAL_MODE;
         setZoomMode(next);

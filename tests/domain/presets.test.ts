@@ -4,6 +4,7 @@ import {
   PRESETS,
   customDraft,
   normalizeHabitDraft,
+  photoTogglePatch,
   dayComplete,
   presetDraft,
   validateHabitDraft,
@@ -162,6 +163,15 @@ describe('presets (v4)', () => {
     for (const key of ['water', 'walk', 'study', 'watch', 'run'] as const) {
       expect(validateHabitDraft(presetDraft(key))).toEqual({ ok: true })
     }
+  })
+
+  it('editing a time or quantity habit can turn photo on by dropping that log', () => {
+    const study = presetDraft('study')
+    expect(photoTogglePatch(study, true, true)).toEqual({ requiresPhoto: true, logType: 'none' })
+    expect(photoTogglePatch(presetDraft('water'), true, true)).toEqual({ requiresPhoto: true, logType: 'none' })
+    expect(photoTogglePatch(study, true, false)).toEqual({ requiresPhoto: true })
+    expect(photoTogglePatch({ ...study, logType: 'none', requiresPhoto: false }, true, true)).toEqual({ requiresPhoto: true })
+    expect(photoTogglePatch({ ...study, requiresPhoto: true, logType: 'none' }, false, true)).toEqual({ requiresPhoto: false })
   })
 })
 

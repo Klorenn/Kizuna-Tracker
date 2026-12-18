@@ -41,6 +41,28 @@ export function cameraVideoConstraintsRelaxed(facing: CameraFacing): MediaTrackC
     height: { ideal: 1080 },
   };
 }
+
+/**
+ * After the stream opens, some WebViews ignore the ideal size and stay on a small mode.
+ * Ask again for the largest size the track reports, capped at the 4K ideal so a huge
+ * sensor mode is not pulled in only to be crushed on upload.
+ */
+export function captureSizeUpgrade(caps: {
+  width?: { max?: number };
+  height?: { max?: number };
+}): { width: number; height: number } | null {
+  const width = caps.width?.max;
+  const height = caps.height?.max;
+  if (typeof width !== "number" || typeof height !== "number") return null;
+  if (!Number.isFinite(width) || !Number.isFinite(height)) return null;
+  const w = Math.floor(width);
+  const h = Math.floor(height);
+  if (w < CAMERA_MIN_WIDTH || h < CAMERA_MIN_HEIGHT) return null;
+  const long = Math.max(w, h);
+  if (long <= CAMERA_IDEAL_WIDTH) return { width: w, height: h };
+  const scale = CAMERA_IDEAL_WIDTH / long;
+  return { width: Math.round(w * scale), height: Math.round(h * scale) };
+}
 /** Prefer continuous AF when the camera reports it, so the preview stays sharp before a tap. */
 export function preferredStartupFocusMode(focusModes: readonly string[]): string | null {
   if (focusModes.includes("continuous")) return "continuous";

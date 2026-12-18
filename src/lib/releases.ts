@@ -38,6 +38,17 @@ export const CHANGE_TYPE_LABEL: Readonly<Record<ChangeType, string>> = {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.0.12',
+    date: '2026-12-18',
+    kind: 'mini',
+    title: 'Hábitos con foto y admin más claro',
+    changes: [
+      { type: 'fixed', text: 'Puedes editar un hábito y pedirle foto aunque se haya creado sin ella.' },
+      { type: 'improved', text: 'El panel de admin en el teléfono muestra cuántos reportes y errores hay, y se puede buscar una cuenta desde el resumen.' },
+      { type: 'improved', text: 'La cámara pide la resolución más alta que el teléfono ofrece, para que la foto no se quede borrosa.' },
+    ],
+  },
+  {
     version: '0.0.11',
     date: '2026-12-16',
     kind: 'version',

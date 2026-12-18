@@ -375,6 +375,13 @@ export default async function HabitoPage({
             {meta.join(" · ")}
           </p>
         </div>
+        <OfflineLink
+          href={`/habitos/${habit.id}/editar`}
+          aria-label={`Editar ${habit.name}`}
+          className="flex size-11 shrink-0 items-center justify-center rounded-full text-accent"
+        >
+          <PencilSimple size={22} weight="light" aria-hidden />
+        </OfflineLink>
       </div>
 
       <div className="flex gap-3">

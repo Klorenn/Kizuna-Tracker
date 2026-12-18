@@ -10,6 +10,7 @@ import {
   PRESETS,
   PRESET_KEYS,
   customDraft,
+  photoTogglePatch,
   presetDraft,
   validateHabitDraft,
   type HabitDraft,
@@ -267,10 +268,15 @@ export function HabitForm({
           <Toggle
             label="Requiere foto"
             checked={draft.requiresPhoto}
-            onChange={(requiresPhoto) => patch({ requiresPhoto })}
+            onChange={(on) => patch(photoTogglePatch(draft, on, editing))}
           />
         </div>
       )}
+      {editing && draft.requiresPhoto && draft.logType === "none" && (initial.logType === "time" || initial.logType === "quantity") ? (
+        <p className="text-small text-pretty text-muted">
+          Al pedir foto se quita el registro de tiempo o de cantidad. El día se marca con la foto.
+        </p>
+      ) : null}
 
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2 text-small">

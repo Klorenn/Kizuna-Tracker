@@ -3,12 +3,13 @@ import { join } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { AdminNavList } from '@/components/admin/AdminNav'
+import { CheckinChart } from '@/components/admin/summary'
 import { adminSectionFor } from '@/lib/admin/nav'
 
 const HREFS = ['/admin"', '/admin/usuarios"', '/admin/suscripciones"', '/admin/reportes"', '/admin/errores"', '/admin/novedades"', '/admin/ajustes"']
 
-describe.each(['sidebar', 'tabs'] as const)('AdminNavList (%s)', (variant) => {
-  const html = renderToStaticMarkup(AdminNavList({ current: 'usuarios', variant }))
+describe('AdminNavList sidebar', () => {
+  const html = renderToStaticMarkup(AdminNavList({ current: 'usuarios', variant: 'sidebar' }))
   it('lists the seven sections in order (Ajustes last)', () => {
     const idx = HREFS.map((h) => html.indexOf(`href="${h}`))
     expect(idx.every((i) => i >= 0)).toBe(true)
@@ -23,21 +24,55 @@ describe.each(['sidebar', 'tabs'] as const)('AdminNavList (%s)', (variant) => {
   })
 })
 
-describe('AdminNavList tabs fit a phone without sideways scroll', () => {
+describe('AdminNavList tabs fit a phone', () => {
   const html = renderToStaticMarkup(AdminNavList({ current: 'usuarios', variant: 'tabs' }))
-  it('clips horizontal overflow on the bar', () => {
-    expect(html).toMatch(/overflow-x-hidden/)
+  it('is a labelled nav landmark and marks only the current section', () => {
+    expect(html).toMatch(/^<nav[^>]*aria-label="Admin"/)
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1)
+    expect(html).toMatch(/href="\/admin\/usuarios"/)
   })
-  it('shares width with flex-1 instead of a 7-column grid of fixed w-11 pills', () => {
+  it('clips horizontal overflow and shares width, without a 7-column grid', () => {
+    expect(html).toMatch(/overflow-x-hidden/)
     expect(html).toMatch(/flex-1/)
     expect(html).not.toMatch(/\bgrid-cols-7\b/)
     expect(html).not.toMatch(/(^|[\s"'])w-11([\s"']|$)/)
   })
-  it('shortens the long section names on the bar', () => {
-    expect(html).toContain('Plus')
-    expect(html).toContain('Notas')
-    expect(html).not.toMatch(/>Suscripciones</)
-    expect(html).not.toMatch(/>Novedades</)
+  it('shows how many reports and errors are waiting', () => {
+    const html = renderToStaticMarkup(AdminNavList({ current: 'resumen', variant: 'tabs', attention: { reportes: 2, errores: 120 } }))
+    expect(html).toContain('Reportes, 2 por ver')
+    expect(html).toContain('Errores, 120 por ver')
+    expect(html).toContain('>2<')
+    expect(html).toContain('>99+<')
+    expect(html).not.toContain('Usuarios, ')
+  })
+  it('keeps four sections on the bar and parks the rest behind Más', () => {
+    expect(html).toContain('Resumen')
+    expect(html).toContain('Usuarios')
+    expect(html).toContain('Reportes')
+    expect(html).toContain('Errores')
+    expect(html).toContain('Más')
+    expect(html).not.toContain('Plus')
+    expect(html).not.toContain('Notas')
+    expect(html).not.toContain('Suscripciones')
+    expect(html).not.toContain('Novedades')
+    expect(html).not.toContain('href="/admin/ajustes"')
+  })
+})
+
+describe('CheckinChart on a phone', () => {
+  it('gives each day room and scrolls sideways instead of crushing the numbers', () => {
+    const html = renderToStaticMarkup(
+      CheckinChart({
+        days: [
+          { date: '2026-12-17', count: 4 },
+          { date: '2026-12-18', count: 12 },
+        ],
+      }),
+    )
+    expect(html).toContain('overflow-x-auto')
+    expect(html).toContain('min-w-9')
+    expect(html).toContain('>12<')
+    expect(html).not.toContain('truncate')
   })
 })
 
@@ -48,6 +83,9 @@ describe('admin layout keeps the phone chrome from overflowing', () => {
   })
   it('wraps the mobile header and the page in one main column', () => {
     expect(src).toMatch(/flex min-w-0 flex-col/)
+  })
+  it('leaves room under the page so the last card clears the phone bar', () => {
+    expect(src).toMatch(/pb-\[calc\(5\.5rem\+env\(safe-area-inset-bottom\)\)\]/)
   })
 })
 

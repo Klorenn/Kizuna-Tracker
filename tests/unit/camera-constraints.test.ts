@@ -7,6 +7,7 @@ import {
   CAMERA_SNAPSHOT_QUALITY,
   cameraVideoConstraints,
   cameraVideoConstraintsRelaxed,
+  captureSizeUpgrade,
   preferredStartupFocusMode,
   preferredTapFocusMode,
   trackSupportsTorch,
@@ -29,6 +30,13 @@ describe('cameraVideoConstraints', () => {
     expect(c.facingMode).toEqual({ ideal: 'user' })
     expect(c.width).toEqual({ ideal: 1920 })
     expect(c.height).toEqual({ ideal: 1080 })
+  })
+
+  it('después de abrir, pide el máximo del sensor sin pasar de 4K', () => {
+    expect(captureSizeUpgrade({ width: { max: 1920 }, height: { max: 1080 } })).toEqual({ width: 1920, height: 1080 })
+    expect(captureSizeUpgrade({ width: { max: 4032 }, height: { max: 3024 } })).toEqual({ width: 3840, height: 2880 })
+    expect(captureSizeUpgrade({ width: { max: 640 }, height: { max: 480 } })).toBeNull()
+    expect(captureSizeUpgrade({})).toBeNull()
   })
 })
 

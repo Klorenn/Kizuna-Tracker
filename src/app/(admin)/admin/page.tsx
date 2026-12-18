@@ -1,4 +1,4 @@
-import { Bug, ChatCircleText, ClockCounterClockwise, Gift, Pulse, Tray, UserMinus, UserPlus, UsersThree } from "@phosphor-icons/react/dist/ssr";
+import { Bug, ChatCircleText, ClockCounterClockwise, Gift, MagnifyingGlass, Pulse, Tray, UserMinus, UserPlus, UsersThree } from "@phosphor-icons/react/dist/ssr";
 import { ActionTimeline, CheckinChart, StatTile } from "@/components/admin/summary";
 import { AdminShell, Alert, Badge, Empty, Panel } from "@/components/admin/ui";
 import { requireAdmin } from "@/lib/admin/require-admin";
@@ -43,15 +43,37 @@ export default async function AdminPage() {
   return (
     <AdminShell
       title={greetingFor(me ? `${me.first_name} ${me.last_name}` : null, me?.username)}
-      description={`${longDay(now)}. Cómo va Kizuna hoy: usuarios, actividad y lo que hay que revisar.`}
+      description={longDay(now)}
     >
+      <form method="get" action="/admin/usuarios" role="search" className="flex gap-2">
+        <div className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-md border border-outline-strong bg-surface px-3 transition-[border-color,box-shadow] duration-[120ms] focus-within:border-accent focus-within:shadow-[inset_0_0_0_1px_var(--color-accent)]">
+          <MagnifyingGlass size={20} aria-hidden className="shrink-0 text-muted" />
+          <input
+            type="search"
+            name="q"
+            required
+            minLength={2}
+            maxLength={100}
+            placeholder="Usuario, nombre o email"
+            aria-label="Buscar usuario"
+            className="h-full min-w-0 flex-1 bg-transparent text-body text-ink caret-accent outline-none placeholder:text-muted"
+          />
+        </div>
+        <button
+          type="submit"
+          className="inline-flex h-12 shrink-0 items-center rounded-md bg-accent px-5 text-body font-medium text-on-accent transition-colors duration-[120ms] hover:bg-accent-hover"
+        >
+          Buscar
+        </button>
+      </form>
+
       {!stats ? <Alert tone="error">No se pudieron leer las métricas.</Alert> : null}
 
       {stats ? (
         <>
           {/* Review queue first (reportes / errores), then pulse metrics. */}
           <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Métricas">
-            <li>
+            <li className="col-span-2 lg:col-span-1">
               <StatTile
                 icon={<ChatCircleText {...icon} />}
                 label="Reportes nuevos"
@@ -59,9 +81,10 @@ export default async function AdminPage() {
                 hint={stats.feedbackNew > 0 ? "Por revisar" : "Todo revisado"}
                 href="/admin/reportes"
                 attention={stats.feedbackNew > 0}
+                wide
               />
             </li>
-            <li>
+            <li className="col-span-2 lg:col-span-1">
               <StatTile
                 icon={<Bug {...icon} />}
                 label="Errores 24 h"
@@ -69,6 +92,7 @@ export default async function AdminPage() {
                 hint={stats.errors24h > 0 ? "Revisar errores" : "Sin errores"}
                 href="/admin/errores"
                 attention={stats.errors24h > 0}
+                wide
               />
             </li>
             <li>

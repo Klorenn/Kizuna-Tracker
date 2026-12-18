@@ -6,7 +6,9 @@ import { Kanji } from "@/components/brand/Kanji";
 import { Avatar } from "@/components/ui/Avatar";
 import { ensureAdminPlus } from "@/lib/admin/admin-plus";
 import { requireAdmin } from "@/lib/admin/require-admin";
+import { parseAdminStats } from "@/lib/admin/stats";
 import { avatarMap } from "@/lib/admin/view";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -32,6 +34,7 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
   const handle = me?.username ? `@${me.username}` : null;
   const avatar = me ? (avatarMap([{ id: userId, avatar_path: me.avatar_path, avatar_updated_at: me.avatar_updated_at, avatar_preset: me.avatar_preset }]).get(userId) ?? null) : null;
   const label = name || me?.username || "Admin";
+  const attention = await attentionCounts();
 
   return (
     // a paper veil over the chosen background: tables and figures stay readable over a photo or a print.
@@ -41,7 +44,7 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
       <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-gradient-to-b from-accent-soft to-surface to-45% px-3 pb-4 pt-5 lg:flex">
         <Brand className="px-3" badge />
         <div className="mt-6 flex-1 overflow-y-auto">
-          <AdminNavActive variant="sidebar" />
+          <AdminNavActive variant="sidebar" attention={attention} />
         </div>
         <div className="flex flex-col gap-3 border-t border-line pt-4">
           <div className="flex items-center gap-3 rounded-lg bg-surface p-2.5 shadow-card ring-1 ring-line">
@@ -64,12 +67,12 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
           </div>
         </header>
 
-        <div className="min-w-0 flex-1 pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">{children}</div>
+        <div className="min-w-0 flex-1 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-0">{children}</div>
       </div>
 
       {/* phones: the sections live in a bottom bar, like the app's own tabs */}
       <div className="lg:hidden">
-        <AdminNavActive variant="tabs" />
+        <AdminNavActive variant="tabs" attention={attention} />
       </div>
     </div>
   );
@@ -92,6 +95,19 @@ function RoleBadge({ className = "" }: { className?: string }) {
   return (
     <span className={`inline-flex h-5 w-fit items-center rounded-full bg-accent-soft px-2 text-label font-semibold text-accent ${className}`}>Admin</span>
   );
+}
+
+/** Open reports and errors from the last day. A failed read hides the badges; the pages still load on their own. */
+async function attentionCounts() {
+  try {
+    const { data, error } = await createAdminClient().rpc("admin_stats");
+    if (error) return undefined;
+    const stats = parseAdminStats(data);
+    if (!stats) return undefined;
+    return { reportes: stats.feedbackNew, errores: stats.errors24h };
+  } catch {
+    return undefined;
+  }
 }
 
 function BackToApp({ short = false }: { short?: boolean }) {

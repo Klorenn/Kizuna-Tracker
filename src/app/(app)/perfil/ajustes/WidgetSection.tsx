@@ -105,7 +105,7 @@ export function WidgetSection({ devices }: { devices: WidgetDeviceView[] }) {
             <span className="truncate text-body text-ink">{d.label}</span>
             <span className="text-small text-muted">{d.meta}</span>
           </span>
-          <Button variant="ghost" className="w-auto" onClick={() => disconnect(d.id)} disabled={busy} aria-label={`Desconectar ${d.label}`}>
+          <Button variant="ghost" className="w-auto! shrink-0" onClick={() => disconnect(d.id)} disabled={busy} aria-label={`Desconectar ${d.label}`}>
             Desconectar
           </Button>
         </div>

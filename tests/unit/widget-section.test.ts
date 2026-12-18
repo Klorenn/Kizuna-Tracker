@@ -20,6 +20,7 @@ describe('WidgetSection', () => {
     const html = render([dev(1), dev(2)])
     expect(html).toContain('Pixel 1')
     expect(html).toContain('Pixel 2')
+    expect(html).toContain('w-auto!')
     expect(html.match(/Desconectar/g)?.length).toBeGreaterThanOrEqual(2)
   })
   it('con 3 dispositivos el botón está desactivado y explica el tope', () => {
