@@ -22,7 +22,7 @@ const CAT_GIFS = {
 export type CatAsset = keyof typeof CAT_GIFS;
 
 export function resolveCatStrategy(pref: string | undefined): CatStrategy {
-  return pref?.trim().toLowerCase() === "mask" ? "mask" : "tint";
+  return pref?.trim().toLowerCase() === "tint" ? "tint" : "mask";
 }
 
 type Props = { accent: string; size?: number; strategy?: CatStrategy; asset?: CatAsset; testID?: string };

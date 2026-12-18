@@ -1,0 +1,163 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/database.types";
+import { flush } from "./flush";
+import { clearHoy, readOutbox, readSnapshot, writeOutbox, writeSnapshot } from "./store";
+import type { HoySnapshot, Op } from "./types";
+
+jest.mock("react-native-mmkv", () => {
+  const mem = new Map<string, string>();
+  return {
+    createMMKV: () => ({
+      getString: (k: string) => mem.get(k),
+      set: (k: string, v: string) => void mem.set(k, v),
+      remove: (k: string) => mem.delete(k),
+    }),
+  };
+});
+
+const USER = "user-1";
+const TODAY = "2026-12-18";
+const ZONE = "UTC";
+const NOW = new Date("2026-12-18T10:00:00.000Z");
+
+function check(habitId: string, day = TODAY): Op {
+  return { kind: "check", habitId, day, zone: ZONE, op: "check" };
+}
+function item(day: string): Op {
+  return { kind: "item", habitId: "h1", itemId: "i1", day, zone: ZONE, op: "check" };
+}
+function add(entryId: string, day = TODAY): Op {
+  return { kind: "quantity", entryId, habitId: "h3", amount: 1, day, zone: ZONE, op: "add" };
+}
+
+function client(rpc: jest.Mock): SupabaseClient<Database> {
+  return { rpc } as unknown as SupabaseClient<Database>;
+}
+
+function snap(): HoySnapshot {
+  return {
+    userId: USER,
+    savedAt: "2026-12-18T08:00:00.000Z",
+    today: TODAY,
+    timeZone: ZONE,
+    habits: [],
+    items: [],
+    itemChecks: [],
+    todayCheckins: [],
+    checkins: [],
+    logs: {},
+    quantity: {},
+    freezes: null,
+  };
+}
+
+describe("hoy flush", () => {
+  afterEach(() => clearHoy());
+
+  it("a quantity add from an earlier day makes no RPC", async () => {
+    const rpc = jest.fn();
+    writeOutbox({ userId: USER, ops: [add("e1", "2026-12-17")] });
+    await flush(USER, { client: client(rpc), now: new Date("2026-12-18T15:00:00.000Z") });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(readOutbox(USER)?.ops).toEqual([]);
+  });
+
+  it("an item whose day is not today makes no RPC", async () => {
+    const rpc = jest.fn();
+    writeOutbox({ userId: USER, ops: [item("2026-12-17")] });
+    await flush(USER, { client: client(rpc), now: NOW });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(readOutbox(USER)?.ops).toEqual([]);
+  });
+
+  it("a yesterday check at or after local noon makes no RPC", async () => {
+    const rpc = jest.fn();
+    writeOutbox({ userId: USER, ops: [check("h1", "2026-12-17")] });
+    await flush(USER, { client: client(rpc), now: new Date("2026-12-18T12:00:00.000Z") });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(readOutbox(USER)?.ops).toEqual([]);
+  });
+
+  it("a yesterday check before noon calls create_checkin_on once", async () => {
+    const rpc = jest.fn(async () => ({ data: [{ checkin_id: "c", created: true }], error: null }));
+    writeOutbox({ userId: USER, ops: [check("h1", "2026-12-17")] });
+    await flush(USER, { client: client(rpc), now: new Date("2026-12-18T11:00:00.000Z") });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith("create_checkin_on", { p_habit_id: "h1", p_date: "2026-12-17" });
+  });
+
+  it("two flushes at once send each entryId once", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const ids: string[] = [];
+    const rpc = jest.fn(async (_name: string, args: { p_entry_id: string }) => {
+      ids.push(args.p_entry_id);
+      await gate;
+      return { data: [{ total: 1, target: 2, done: false }], error: null };
+    });
+    writeOutbox({ userId: USER, ops: [add("e1"), add("e2")] });
+    const deps = { client: client(rpc), now: NOW };
+    const first = flush(USER, deps);
+    const second = flush(USER, deps);
+    try {
+      release();
+      await Promise.all([first, second]);
+      expect(ids).toEqual(["e1", "e2"]);
+    } finally {
+      release();
+    }
+  });
+
+  it("when the first RPC throws, that op stays and the next habit is not sent", async () => {
+    const seen: string[] = [];
+    const rpc = jest.fn(async (_name: string, args: { p_habit_id: string }) => {
+      seen.push(args.p_habit_id);
+      if (seen.length === 1) throw new Error("network");
+      return { data: [{ checkin_id: "c", created: true }], error: null };
+    });
+    writeOutbox({ userId: USER, ops: [check("h1"), check("h2")] });
+    const result = await flush(USER, { client: client(rpc), now: NOW });
+    expect(result.finished).toBe(false);
+    expect(seen).toEqual(["h1"]);
+    expect(readOutbox(USER)?.ops.map((op) => (op.kind === "check" ? op.habitId : ""))).toEqual(["h1", "h2"]);
+  });
+
+  it("photo_required drops that op and still sends the next one", async () => {
+    const seen: string[] = [];
+    const rpc = jest.fn(async (_name: string, args: { p_habit_id: string }) => {
+      seen.push(args.p_habit_id);
+      if (args.p_habit_id === "h1") return { data: null, error: { message: "photo_required" } };
+      return { data: [{ checkin_id: "c", created: false }], error: null };
+    });
+    writeOutbox({ userId: USER, ops: [check("h1"), check("h2")] });
+    await flush(USER, { client: client(rpc), now: NOW });
+    expect(seen).toEqual(["h1", "h2"]);
+    expect(readOutbox(USER)?.ops).toEqual([]);
+  });
+
+  it("with an item and a check queued, check_item happens before create_checkin", async () => {
+    const names: string[] = [];
+    const rpc = jest.fn(async (name: string) => {
+      names.push(name);
+      if (name === "check_item") return { data: [{ checkin_item_id: "ci", created: true, day_completed: false }], error: null };
+      return { data: [{ checkin_id: "c", created: true }], error: null };
+    });
+    writeOutbox({ userId: USER, ops: [check("h1"), item(TODAY)] });
+    await flush(USER, { client: client(rpc), now: NOW });
+    expect(names).toEqual(["check_item", "create_checkin"]);
+  });
+
+  it("a flush aborted by the network does not replace the snapshot", async () => {
+    const saved = snap();
+    writeSnapshot(saved);
+    writeOutbox({ userId: USER, ops: [check("h1")] });
+    const rpc = jest.fn(async () => {
+      throw new Error("network");
+    });
+    const result = await flush(USER, { client: client(rpc), now: NOW });
+    expect(result.finished).toBe(false);
+    expect(readSnapshot(USER)).toEqual(saved);
+  });
+});

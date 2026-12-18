@@ -36,7 +36,7 @@ describe("useWebHandoff", () => {
     const d = { ...make([{ ok: false, reason: "offline" }]), offline: () => "https://kizuna.example/retos" };
     const { result } = await run(d as never);
     await act(async () => undefined);
-    expect(result.current.state).toEqual({ kind: "ready", url: "https://kizuna.example/retos" });
+    expect(result.current.state).toEqual({ kind: "ready", url: "https://kizuna.example/retos", offline: true });
     await act(async () => result.current.retry());
     expect(result.current.state).toEqual({ kind: "offline" });
   });

@@ -118,7 +118,7 @@ describe("WebScreen (the whole app in one WebView)", () => {
     clearWebLinkedMemory(); // cold start: memory empty, disk still has this user
     mockHandoff = { ok: false, reason: "offline" };
     await mount("/retos");
-    expect(mockView.state).toEqual({ kind: "ready", url: "https://kizuna.example/" });
+    expect(mockView.state).toEqual({ kind: "ready", url: "https://kizuna.example/", offline: true });
     expect(mockReplace).not.toHaveBeenCalledWith("/login");
   });
   it("offline cold start opens the last shell path visited, not always Hoy", async () => {
@@ -127,7 +127,7 @@ describe("WebScreen (the whole app in one WebView)", () => {
     clearWebLinkedMemory();
     mockHandoff = { ok: false, reason: "offline" };
     await mount("/retos");
-    expect(mockView.state).toEqual({ kind: "ready", url: "https://kizuna.example/mapa" });
+    expect(mockView.state).toEqual({ kind: "ready", url: "https://kizuna.example/mapa", offline: true });
   });
   it("onNavigate persists a clean shell path and ignores handoff/login", async () => {
     await mount();

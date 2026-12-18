@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType, type Ref, type RefObject } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { WebView } from "react-native-webview";
-import type { AndroidWebViewProps } from "react-native-webview/lib/WebViewTypes";
+import type { AndroidWebViewProps, WebViewErrorEvent, WebViewMessageEvent } from "react-native-webview/lib/WebViewTypes";
 import { useTheme } from "../theme/ThemeProvider";
 import type { HandoffState } from "./use-web-handoff";
 import { decideNavigation, isExpiredLanding, isWebSignedOut, parseBackReply } from "./policy";
+import { SHELL_CAPTURE_JS, createShellAssembler, parseShellChunk } from "./shell-document";
 
 // The package types intersect the iOS, Android and Windows props, which makes literal props (false, "never") unassignable;
 // the app is Android only, so the component is typed by its Android props.
@@ -12,6 +13,12 @@ const AppWebView = WebView as unknown as ComponentType<AndroidWebViewProps & { r
 
 /** Wait before goBack on a post-load error: SW / HTTP cache may still win a brief race with onError. */
 export const SOFT_FAIL_GRACE_MS = 300;
+
+/**
+ * Android emits onPageFinished and then onReceivedError for the same failed navigation.
+ * A finish is a real paint only if no error arrives in this window.
+ */
+export const PAINT_CONFIRM_MS = 50;
 
 type Props = {
   state: HandoffState;
@@ -28,8 +35,12 @@ type Props = {
   onNavigate?: (url: string) => void;
   /** Android back: lets the container call goBack */
   onCanGoBack?: (can: boolean) => void;
-  /** the page's answer to the back button (validated: exact shape, our origin). Without it the WebView has no message channel at all. */
+  /** the page's answer to the back button (validated: exact shape, our origin) */
   onBackReply?: (reply: { id: number; handled: boolean }) => void;
+  /** saved shell HTML for a URL, used when the network cannot open that page */
+  readShell?: (url: string) => string | null;
+  /** a confirmed paint posted its document; kept on the device for the next offline open */
+  onShellDocument?: (url: string, html: string) => void;
 };
 
 const MESSAGE: Partial<Record<HandoffState["kind"], { title: string; body?: string }>> = {
@@ -53,23 +64,33 @@ function Message({ copy, onRetry }: { copy: { title: string; body?: string }; on
 
 /**
  * One web screen of the app. It is only ever given the handoff URL of our own origin and refuses every other navigation.
- * The only bridge is the back reply (`onBackReply`: one validated message shape from our origin; the app injects only the back call
- * when the button is pressed). No file access, no mixed content, no extra windows.
+ * The bridge accepts two validated shapes from our origin: the back reply, and a shell-document chunk
+ * (saved on the device so the next offline open does not depend on the service worker). The app injects
+ * only the back call, when the button is pressed, and the shell capture after a confirmed paint.
+ * No file access, no mixed content, no extra windows.
  */
-export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, onExternal, onPair, onNative, onLoginLanding, onSignedOut, onNavigate, onCanGoBack, onBackReply }: Props) {
+export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, onExternal, onPair, onNative, onLoginLanding, onSignedOut, onNavigate, onCanGoBack, onBackReply, readShell, onShellDocument }: Props) {
   const { colors } = useTheme();
   // the page failed to load (no network): the WebView stays mounted underneath, so its history survives the retry
   const [loadFailed, setLoadFailed] = useState(false);
+  // a network error swapped the document for the copy saved on this phone
+  const [fallback, setFallback] = useState<{ baseUrl: string; html: string } | null>(null);
   // no page has loaded yet: a reload() would drop the handoff's X-Kizuna-Native header (the server answers 403), so retry asks the parent
   const loaded = useRef(false);
   const httpFailed = useRef(false);
   // this document navigation already painted (cache / network won): a late onError must not goBack
   const navOk = useRef(false);
+  // a shell page has painted in this WebView at least once (a later failed nav goes back instead of a fatal screen)
+  const painted = useRef(false);
   const softFailTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const paintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const paintGen = useRef(0);
+  const assembler = useRef(createShellAssembler());
   // the page the user is on, and a key that remounts the WebView when its renderer died (a dead one never recovers by itself)
   const lastUrl = useRef<string | null>(null);
   const [instance, setInstance] = useState(0);
   const handoffUrl = state.kind === "ready" ? state.url : null;
+  const offlineBoot = state.kind === "ready" && state.offline === true;
   // handoff needs the native header; a direct / offline load must not send it — extra headers on Android
   // can skip the service worker and fail hard with no network even when Hoy is cached
   const isHandoff = Boolean(handoffUrl?.includes("/auth/native-handoff?"));
@@ -79,12 +100,29 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
       softFailTimer.current = null;
     }
   };
-  useEffect(() => () => clearSoftFail(), []);
+  const clearPaint = () => {
+    if (paintTimer.current != null) {
+      clearTimeout(paintTimer.current);
+      paintTimer.current = null;
+    }
+  };
+  useEffect(() => () => {
+    clearSoftFail();
+    clearPaint();
+  }, []);
+  // offline cold start: open the saved document directly, so the WebView never requests the network and never shows its error page
+  const doc = useMemo(() => {
+    if (fallback) return fallback;
+    if (!offlineBoot || !handoffUrl || isHandoff || !readShell) return null;
+    const html = readShell(handoffUrl);
+    return html ? { baseUrl: handoffUrl, html } : null;
+  }, [fallback, offlineBoot, handoffUrl, isHandoff, readShell]);
   const source = useMemo(() => {
     if (!handoffUrl) return undefined;
+    if (doc) return { html: doc.html, baseUrl: doc.baseUrl };
     const uri = lastUrl.current ?? handoffUrl;
     return isHandoff ? { uri, headers: { "X-Kizuna-Native": "1" } } : { uri };
-  }, [handoffUrl, instance, isHandoff]);
+  }, [handoffUrl, instance, isHandoff, doc]);
   const onRendererGone = () => {
     // before any page loaded the link is spent (one-time): ask the parent for a fresh one; later the session cookies carry the page
     if (!loaded.current || !lastUrl.current) onRetry();
@@ -126,14 +164,17 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
           else if (d.action === "native") onNative(d.href);
           return false;
         }}
-        onMessage={
-          onBackReply
-            ? (e) => {
-                const r = parseBackReply(e.nativeEvent.data, e.nativeEvent.url, origin);
-                if (r) onBackReply(r);
-              }
-            : undefined
-        }
+        onMessage={(e: WebViewMessageEvent) => {
+          const back = parseBackReply(e.nativeEvent.data, e.nativeEvent.url, origin);
+          if (back) {
+            onBackReply?.(back);
+            return;
+          }
+          const chunk = parseShellChunk(e.nativeEvent.data, e.nativeEvent.url, origin);
+          if (!chunk) return;
+          const html = assembler.current(chunk);
+          if (html) onShellDocument?.(chunk.url, html);
+        }}
         onNavigationStateChange={(nav) => {
           if (decideNavigation(nav.url, origin).action === "allow" && !isExpiredLanding(nav.url, origin) && !isWebSignedOut(nav.url, origin)) lastUrl.current = nav.url;
           if (isExpiredLanding(nav.url, origin)) onLoginLanding();
@@ -144,17 +185,31 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
         onLoadStart={() => {
           httpFailed.current = false;
           navOk.current = false;
+          paintGen.current += 1;
           clearSoftFail();
+          clearPaint();
         }}
-        onError={() => {
-          // never loaded: fatal overlay (cold start / first handoff with no cache)
-          if (!loaded.current) {
+        onError={(e: WebViewErrorEvent) => {
+          // a confirmed paint already won this navigation: a late onError must not cover it or go back
+          if (navOk.current) return;
+          paintGen.current += 1;
+          clearPaint();
+          navOk.current = false;
+          const failUrl = e.nativeEvent?.url || lastUrl.current || handoffUrl || "";
+          const saved = failUrl && readShell ? readShell(failUrl) : null;
+          // the copy we are already showing failed too: don't swap it for itself
+          if (saved && doc?.baseUrl !== failUrl) {
+            setFallback({ baseUrl: failUrl, html: saved });
+            setLoadFailed(false);
+            return;
+          }
+          // never painted: fatal overlay. The Android error page stays underneath, covered.
+          if (!painted.current) {
+            loaded.current = false;
             setLoadFailed(true);
             return;
           }
-          // this navigation already painted (shell was in SW/HTTP cache): ignore a late/spurious onError
-          if (navOk.current) return;
-          // not cached yet, or still racing with cache: wait briefly — if onLoad wins, keep the shell
+          // a later navigation missed the cache: step back to the page that was open
           clearSoftFail();
           softFailTimer.current = setTimeout(() => {
             softFailTimer.current = null;
@@ -171,10 +226,19 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
         }}
         onLoad={() => {
           if (httpFailed.current) return;
+          // finish is not a paint yet: Android sends this and then onError for a failed load
           loaded.current = true;
-          navOk.current = true;
           clearSoftFail();
-          setLoadFailed(false);
+          const gen = paintGen.current;
+          clearPaint();
+          paintTimer.current = setTimeout(() => {
+            paintTimer.current = null;
+            if (paintGen.current !== gen) return;
+            painted.current = true;
+            navOk.current = true;
+            setLoadFailed(false);
+            webRef?.current?.injectJavaScript?.(SHELL_CAPTURE_JS);
+          }, PAINT_CONFIRM_MS);
         }}
         style={{ flex: 1, backgroundColor: colors.bg }}
       />

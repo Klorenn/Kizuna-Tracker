@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import type { WebView } from "react-native-webview";
-import { SOFT_FAIL_GRACE_MS, WebScreenView } from "./WebScreenView";
+import { PAINT_CONFIRM_MS, SOFT_FAIL_GRACE_MS, WebScreenView } from "./WebScreenView";
 
 jest.mock("react-native-webview", () => {
   const { View } = jest.requireActual("react-native");
@@ -27,8 +27,8 @@ describe("WebScreenView", () => {
     expect(props().geolocationEnabled).toBe(true);
     expect(props().allowFileAccess).toBe(false);
     expect(props().mixedContentMode).toBe("never");
-    // nothing is injected up front; without a back handler there is no message channel at all
-    expect(props().onMessage).toBeUndefined();
+    // nothing is injected up front; the message channel only accepts the back reply and a shell chunk
+    expect(typeof props().onMessage).toBe("function");
     expect(props().injectedJavaScript).toBeUndefined();
     expect(props().injectedJavaScriptBeforeContentLoaded).toBeUndefined();
   });
@@ -56,9 +56,12 @@ describe("WebScreenView", () => {
   it("after a successful load, a later offline error on an uncached nav goes back instead of a fatal Sin conexión overlay", async () => {
     jest.useFakeTimers();
     const goBack = jest.fn();
-    const webRef = { current: { goBack, reload: jest.fn() } as unknown as WebView };
+    const webRef = { current: { goBack, reload: jest.fn(), injectJavaScript: jest.fn() } as unknown as WebView };
     await render(<WebScreenView {...base} webRef={webRef} state={ready} />);
     await act(async () => props().onLoad({ nativeEvent: {} }));
+    await act(async () => {
+      jest.advanceTimersByTime(PAINT_CONFIRM_MS);
+    });
     await act(async () => props().onLoadStart({ nativeEvent: {} }));
     await act(async () => props().onError({ nativeEvent: { description: "net::ERR_INTERNET_DISCONNECTED" } }));
     expect(screen.queryByText("Sin conexión")).toBeNull();
@@ -87,15 +90,20 @@ describe("WebScreenView", () => {
     jest.useRealTimers();
   });
   it("if a shell route already painted from cache, a late onError is ignored (no goBack, no fatal overlay)", async () => {
+    jest.useFakeTimers();
     const goBack = jest.fn();
-    const webRef = { current: { goBack, reload: jest.fn() } as unknown as WebView };
+    const webRef = { current: { goBack, reload: jest.fn(), injectJavaScript: jest.fn() } as unknown as WebView };
     await render(<WebScreenView {...base} webRef={webRef} state={ready} />);
     await act(async () => props().onLoad({ nativeEvent: {} }));
     await act(async () => props().onLoadStart({ nativeEvent: {} }));
     await act(async () => props().onLoad({ nativeEvent: {} }));
+    await act(async () => {
+      jest.advanceTimersByTime(PAINT_CONFIRM_MS);
+    });
     await act(async () => props().onError({ nativeEvent: { description: "net::ERR_INTERNET_DISCONNECTED" } }));
     expect(goBack).not.toHaveBeenCalled();
     expect(screen.queryByText("Sin conexión")).toBeNull();
+    jest.useRealTimers();
   });
   it("direct offline shell loads keep LOAD_CACHE_ELSE_NETWORK so hard nav can hit HTTP/SW cache without the native header", async () => {
     jest.useFakeTimers();
@@ -103,9 +111,12 @@ describe("WebScreenView", () => {
     expect(props().cacheMode).toBe("LOAD_CACHE_ELSE_NETWORK");
     expect(props().source.headers).toBeUndefined();
     await act(async () => props().onLoad({ nativeEvent: {} }));
+    await act(async () => {
+      jest.advanceTimersByTime(PAINT_CONFIRM_MS);
+    });
     await act(async () => props().onLoadStart({ nativeEvent: {} }));
     await act(async () => props().onError({ nativeEvent: {} }));
-    // already loaded: never a fatal overlay even before grace/goBack
+    // already painted: never a fatal overlay even before grace/goBack
     expect(screen.queryByText("Sin conexión")).toBeNull();
     jest.useRealTimers();
   });
@@ -133,12 +144,55 @@ describe("WebScreenView", () => {
     await act(async () => props().onHttpError({ nativeEvent: { statusCode: 404, url: `${O}/favicon.ico` } }));
     expect(screen.queryByText("Sin conexión")).toBeNull();
   });
-  it("a successful load clears the offline screen by itself", async () => {
+  it("a successful load clears the offline screen once the paint is confirmed", async () => {
+    jest.useFakeTimers();
     await render(<WebScreenView {...base} state={ready} />);
     await act(async () => props().onError({ nativeEvent: {} }));
     expect(screen.getByText("Sin conexión")).toBeTruthy();
     await act(async () => props().onLoad({ nativeEvent: {} }));
+    expect(screen.getByText("Sin conexión")).toBeTruthy();
+    await act(async () => {
+      jest.advanceTimersByTime(PAINT_CONFIRM_MS);
+    });
     expect(screen.queryByText("Sin conexión")).toBeNull();
+    jest.useRealTimers();
+  });
+  it("Android's finish-then-error on a cold start is a failure, not a paint", async () => {
+    jest.useFakeTimers();
+    await render(<WebScreenView {...base} state={ready} />);
+    await act(async () => props().onLoad({ nativeEvent: {} }));
+    await act(async () => props().onError({ nativeEvent: { description: "net::ERR_INTERNET_DISCONNECTED", url: ready.url } }));
+    await act(async () => {
+      jest.advanceTimersByTime(PAINT_CONFIRM_MS);
+    });
+    expect(screen.getByText("Sin conexión")).toBeTruthy();
+    jest.useRealTimers();
+  });
+  it("offline cold start opens the saved document and never requests the network", async () => {
+    const html = `<!DOCTYPE html><html data-theme="light"><body>Hoy</body></html>`;
+    await render(<WebScreenView {...base} readShell={(url) => (url === `${O}/` ? html : null)} state={{ kind: "ready", url: `${O}/`, offline: true }} />);
+    expect(props().source).toEqual({ html, baseUrl: `${O}/` });
+    expect(props().source.headers).toBeUndefined();
+    expect(props().cacheMode).toBe("LOAD_CACHE_ELSE_NETWORK");
+    expect(screen.queryByText("Sin conexión")).toBeNull();
+  });
+  it("a network error for a shell we already saved loads that copy instead of the error page", async () => {
+    const html = `<!DOCTYPE html><html data-theme="light"><body>Retos</body></html>`;
+    await render(<WebScreenView {...base} readShell={(url) => (url === `${O}/retos` ? html : null)} state={{ kind: "ready", url: `${O}/retos` }} />);
+    expect(props().source).toEqual({ uri: `${O}/retos` });
+    await act(async () => props().onLoad({ nativeEvent: {} }));
+    await act(async () => props().onError({ nativeEvent: { description: "net::ERR_INTERNET_DISCONNECTED", url: `${O}/retos` } }));
+    expect(props().source).toEqual({ html, baseUrl: `${O}/retos` });
+    expect(screen.queryByText("Sin conexión")).toBeNull();
+  });
+  it("a shell chunk from our origin is kept; anything else is dropped", async () => {
+    const onShellDocument = jest.fn();
+    const html = `<!DOCTYPE html><html data-theme="light"><body>Hoy</body></html>`;
+    await render(<WebScreenView {...base} onShellDocument={onShellDocument} state={{ kind: "ready", url: `${O}/` }} />);
+    props().onMessage({ nativeEvent: { data: JSON.stringify({ t: "kizuna.shell", i: 0, n: 1, u: `${O}/`, c: html }), url: `${O}/` } });
+    expect(onShellDocument).toHaveBeenCalledWith(`${O}/`, html);
+    props().onMessage({ nativeEvent: { data: JSON.stringify({ t: "kizuna.shell", i: 0, n: 1, u: "https://evil.com/", c: html }), url: "https://evil.com/" } });
+    expect(onShellDocument).toHaveBeenCalledTimes(1);
   });
   it("the WebView background is the theme background (no white flash before the page paints)", async () => {
     await render(<WebScreenView {...base} state={ready} />);

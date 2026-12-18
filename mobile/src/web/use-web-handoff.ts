@@ -3,7 +3,7 @@ import type { HandoffResult } from "./handoff";
 
 export type HandoffState =
   | { kind: "loading" }
-  | { kind: "ready"; url: string }
+  | { kind: "ready"; url: string; offline?: boolean }
   | { kind: "unauthenticated" }
   | { kind: "offline" }
   | { kind: "failed" }
@@ -49,7 +49,7 @@ export function useWebHandoff(
       // once per screen: if this load also fails the WebView shows "Sin conexión" with its retry
       offlineTried.current = true;
       direct.current = true;
-      setState({ kind: "ready", url: depsRef.current.offline()! });
+      setState({ kind: "ready", url: depsRef.current.offline()!, offline: true });
     }
     else setState({ kind: r.reason === "unauthorized" ? "unauthenticated" : r.reason === "offline" ? "offline" : "failed" });
   }, [path]);

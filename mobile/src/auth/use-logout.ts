@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { useMemo } from "react";
 import { cacheKv } from "../data/wiring";
 import { clearPersistedCache } from "../data/persist";
+import { clearHoy } from "../hoy/store";
 import { authStorage } from "../lib/auth-storage";
 import { supabase } from "../lib/supabase";
 import { pushRegistrar } from "../push/wiring";
@@ -22,7 +23,10 @@ export function useLogout() {
         unregisterPush: () => pushRegistrar.unregister(),
         cancelScheduled: () => Notifications.cancelAllScheduledNotificationsAsync(),
         signOut: () => signOutEverywhere(supabase().auth),
-        clearPersisted: () => clearPersistedCache(cacheKv),
+        clearPersisted: () => {
+          clearPersistedCache(cacheKv);
+          clearHoy();
+        },
         clearAuthStore: () => authStorage.clear(),
         wipeWebSession: async () => {
           clearWebLinked();

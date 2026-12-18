@@ -3,15 +3,14 @@ import { processColor, StyleSheet } from "react-native";
 import { Cat, resolveCatStrategy } from "./Cat";
 
 describe("resolveCatStrategy", () => {
-  it("defaults to expo-image tintColor", () => {
-    expect(resolveCatStrategy(undefined)).toBe("tint");
-    expect(resolveCatStrategy("")).toBe("tint");
-    expect(resolveCatStrategy("garbage")).toBe("tint");
+  it("defaults to mask for correct rendering on Android/mobile", () => {
+    expect(resolveCatStrategy(undefined)).toBe("mask");
+    expect(resolveCatStrategy("")).toBe("mask");
+    expect(resolveCatStrategy("garbage")).toBe("mask");
   });
-  it("falls back to MaskedView when the spike says tint does not work on the GIF", () => {
-    expect(resolveCatStrategy("mask")).toBe("mask");
-    expect(resolveCatStrategy("MASK")).toBe("mask");
-    expect(resolveCatStrategy(" tint ")).toBe("tint");
+  it("allows explicit tint", () => {
+    expect(resolveCatStrategy("tint")).toBe("tint");
+    expect(resolveCatStrategy(" TINT ")).toBe("tint");
   });
 });
 

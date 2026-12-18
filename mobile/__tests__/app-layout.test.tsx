@@ -7,6 +7,7 @@ jest.mock("expo-router", () => {
 });
 jest.mock("../src/auth/session", () => ({ useSession: () => ({ state: { status: "signedIn" } }) }));
 jest.mock("../src/push/PushBridge", () => ({ PushBridge: () => null }));
+jest.mock("../src/hoy/sync", () => ({ HoySync: () => null }));
 jest.mock("../src/push/PushPrompt", () => {
   const { Text: T } = jest.requireActual("react-native");
   return { PushPrompt: () => <T>prompt</T> };

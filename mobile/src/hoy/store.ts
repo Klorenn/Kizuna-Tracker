@@ -1,0 +1,111 @@
+import { createMMKV } from "react-native-mmkv";
+import type { HoyOutbox, HoySnapshot } from "./types";
+
+/**
+ * Hoy on this phone (MMKV id `hoy`). Distinct from `cache`, `shell-docs`, `web` and the encrypted auth store.
+ * The screen reads this; it is not a fallback for a failed request.
+ */
+
+const SNAPSHOT = "snapshot";
+const OUTBOX = "outbox";
+
+type Store = { getString(key: string): string | undefined; set(key: string, value: string): void; remove(key: string): unknown };
+let store: Store | null | undefined;
+let generation = 0;
+const listeners = new Set<() => void>();
+
+function disk(): Store | null {
+  if (store === undefined) {
+    try {
+      store = createMMKV({ id: "hoy" }) as unknown as Store;
+    } catch {
+      store = null;
+    }
+  }
+  return store;
+}
+
+function emit() {
+  for (const listener of [...listeners]) listener();
+}
+
+/** Bumped by `clearHoy`, so a flush still in flight cannot write the account back after logout. */
+export const hoyGeneration = () => generation;
+
+export function subscribeHoy(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function plain(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function isSnapshot(value: unknown, userId: string): value is HoySnapshot {
+  if (!plain(value) || value.userId !== userId) return false;
+  if (typeof value.savedAt !== "string" || typeof value.today !== "string" || typeof value.timeZone !== "string") return false;
+  if (!Array.isArray(value.habits) || !Array.isArray(value.items) || !Array.isArray(value.itemChecks)) return false;
+  if (!Array.isArray(value.todayCheckins) || !Array.isArray(value.checkins)) return false;
+  if (!plain(value.logs) || !plain(value.quantity)) return false;
+  if (value.freezes === null) return true;
+  return plain(value.freezes) && plain(value.freezes.byHabit) && plain(value.freezes.schedules);
+}
+
+function isOutbox(value: unknown, userId: string): value is HoyOutbox {
+  return plain(value) && value.userId === userId && Array.isArray(value.ops);
+}
+
+function readJson<T>(key: string, userId: string, ok: (value: unknown, userId: string) => value is T): T | null {
+  try {
+    const raw = disk()?.getString(key);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return ok(parsed, userId) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** This user's snapshot, or null when the JSON is broken or belongs to someone else. */
+export function readSnapshot(userId: string): HoySnapshot | null {
+  return readJson(SNAPSHOT, userId, isSnapshot);
+}
+
+export function writeSnapshot(snapshot: HoySnapshot): void {
+  const d = disk();
+  if (!d) return;
+  try {
+    d.set(SNAPSHOT, JSON.stringify(snapshot));
+  } catch {
+    return;
+  }
+  emit();
+}
+
+export function readOutbox(userId: string): HoyOutbox | null {
+  return readJson(OUTBOX, userId, isOutbox);
+}
+
+export function writeOutbox(outbox: HoyOutbox): void {
+  const d = disk();
+  if (!d) return;
+  try {
+    d.set(OUTBOX, JSON.stringify(outbox));
+  } catch {
+    return;
+  }
+  emit();
+}
+
+/** Logout: nothing of Hoy stays on the phone. */
+export function clearHoy(): void {
+  generation += 1;
+  try {
+    const d = disk();
+    d?.remove(SNAPSHOT);
+    d?.remove(OUTBOX);
+  } catch {
+    // logout still finishes
+  }
+  emit();
+}

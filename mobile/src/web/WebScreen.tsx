@@ -10,6 +10,7 @@ import { backScript, createBackCoordinator } from "./back-coordinator";
 import { requestWebSession } from "./handoff";
 import { nativeUserAgentName } from "./policy";
 import { useWebHandoff } from "./use-web-handoff";
+import { readShellDocument, saveShellDocument } from "./shell-store";
 import { clearWebLinked, isWebLinked, markWebLinked, offlineStartUrl, rememberLastShellUrl } from "./web-session-state";
 import { useSession } from "../auth/session";
 import { WebScreenView } from "./WebScreenView";
@@ -26,6 +27,9 @@ export function WebScreen({ path }: { path: string }) {
     const jwt = data.session?.access_token;
     return jwt ? requestWebSession(env().apiUrl, jwt, p) : ({ ok: false, reason: "unauthorized" } as const);
   }, []);
+  const origin = env().apiUrl;
+  const readShell = useCallback((url: string) => readShellDocument(url, origin), [origin]);
+  const onShellDocument = useCallback((url: string, html: string) => saveShellDocument(url, origin, html), [origin]);
   const userId = useSession().session?.user.id ?? "";
   const { state, onLoginLanding, onWebSignedOut, onPage, retry } = useWebHandoff(path, {
     request,
@@ -69,7 +73,7 @@ export function WebScreen({ path }: { path: string }) {
   return (
     <WebScreenView
       state={state}
-      origin={env().apiUrl}
+      origin={origin}
       userAgentName={nativeUserAgentName(Constants.expoConfig?.version)}
       webRef={webRef}
       onRetry={retry}
@@ -79,11 +83,13 @@ export function WebScreen({ path }: { path: string }) {
       onLoginLanding={onLoginLanding}
       onSignedOut={() => onWebSignedOut() || void logout()}
       onNavigate={(url) => {
-        rememberLastShellUrl(url, env().apiUrl);
+        rememberLastShellUrl(url, origin);
         onPage();
       }}
       onCanGoBack={setCanGoBack}
       onBackReply={backBridge.reply}
+      readShell={readShell}
+      onShellDocument={onShellDocument}
     />
   );
 }

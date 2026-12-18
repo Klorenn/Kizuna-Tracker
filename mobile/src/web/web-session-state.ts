@@ -1,4 +1,5 @@
 import { createMMKV } from "react-native-mmkv";
+import { clearShellDocuments } from "./shell-store";
 import { isShellPathname } from "./shell-pathname";
 
 /** Whether the WebView already holds a web session for this user in this app run: one handoff is enough unless it lands on /login. */
@@ -51,6 +52,7 @@ export const clearWebLinked = () => {
     const d = disk();
     d?.remove(LINKED_KEY);
     d?.remove(LAST_SHELL_KEY);
+    clearShellDocuments();
   } catch {}
 };
 /** Drops only the in-memory flag (as after a process restart); the disk value stays for offline start. */
