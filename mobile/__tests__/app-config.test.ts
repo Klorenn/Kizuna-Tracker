@@ -15,8 +15,8 @@ describe("app.config", () => {
     expect(expo.android?.package).toBe("com.kizunatracker.app");
     // 1.1.0 / versionCode 4 is already published; Play releases must increase the version code.
     expect(expo.android?.versionCode).toBeGreaterThanOrEqual(5);
-    expect(expo.android?.versionCode).toBe(16);
-    expect(expo.version).toBe("1.1.10");
+    expect(expo.android?.versionCode).toBe(17);
+    expect(expo.version).toBe("1.1.11");
   });
   it("fails EAS builds when EXPO_PUBLIC_* or GOOGLE_SERVICES_JSON are missing (1.1.7 crash)", () => {
     expect(() => assertEasBuildEnv({ EAS_BUILD: "true" })).toThrow(/EXPO_PUBLIC_SUPABASE_URL/);
