@@ -38,6 +38,23 @@ export const CHANGE_TYPE_LABEL: Readonly<Record<ChangeType, string>> = {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.0.13',
+    date: '2026-12-18',
+    kind: 'mini',
+    title: 'Administradores del grupo y Hoy sin conexión',
+    changes: [
+      { type: 'new', text: 'En un grupo, Administración tiene Administradores: puedes nombrar o quitar hasta 3.' },
+      {
+        type: 'fixed',
+        text: 'Sin conexión, la app abre lo último que ya habías visto, y en Hoy puedes marcar hábitos, sumar y marcar pasos.',
+      },
+    ],
+    internal: [
+      'set_group_admin ya existía. La edición de retos sigue fuera: producción no tiene update_challenge (migración 20261217172334).',
+      'Nativo 1.1.11: Hoy web con red; sin red, Hoy nativo si hay snapshot. Shell HTML en MMKV. onLoad de Android antes de onError no cuenta como pintura (PAINT_CONFIRM_MS).',
+    ],
+  },
+  {
     version: '0.0.12',
     date: '2026-12-18',
     kind: 'mini',

@@ -9,12 +9,12 @@
  * callbacks `onLeft`, `onEdited`, `onCommitmentSet`, `onArchived`, `onMemberRemoved`, `onRoleChanged`
  * (the parent keeps its view in step with what the server accepted).
  * Of each member it shows name, @usuario, avatar and role, nothing else.
- * Administrators: "Invitar", a menu per member, "Editar grupo", "Cambiar compromiso", "Archivar
- * grupo". Everyone: "Salir del grupo". An archived group is read-only: no actions at all.
+ * Administrators: "Invitar", a menu per member, "Editar grupo", "Cambiar compromiso",
+ * "Administradores", "Archivar grupo". Everyone: "Salir del grupo". An archived group is read-only.
  * Every action has a pending state and a single-flight guard; server errors (`last_admin`,
  * `admin_limit`, `invite_limit`...) show inside the sheet where the action was taken.
  */
-import { Archive, DotsThree, PencilSimple, SignOut, Target, UserPlus } from "@phosphor-icons/react";
+import { Archive, DotsThree, PencilSimple, ShieldCheck, SignOut, Target, UserPlus } from "@phosphor-icons/react";
 import { memo, useCallback, useState } from "react";
 import { LoadFailed } from "@/components/LoadFailed";
 import { Button } from "@/components/ui/Button";
@@ -38,6 +38,7 @@ import {
   ConfirmBody,
   EditGroupForm,
   InviteView,
+  AdminsBody,
   MemberMenuBody,
   type InviteState,
 } from "./AdminSheets";
@@ -148,6 +149,7 @@ type Open =
   | { kind: "edit" }
   | { kind: "commitment" }
   | { kind: "archive" }
+  | { kind: "admins" }
   | { kind: "leave" }
   | { kind: "member"; userId: string; step: "menu" | "confirm" };
 
@@ -281,6 +283,19 @@ export function MembersList({
         }
       />
     );
+  } else if (open?.kind === "admins") {
+    title = "Administradores";
+    const others = members?.filter((m) => m.userId !== myUserId) ?? null;
+    body = (
+      <AdminsBody
+        members={others}
+        pending={pending}
+        error={error}
+        onToggle={(m) =>
+          void track(async () => doSetAdmin(runner, actions.setAdmin, detail.id, m.userId, m.role !== "admin", onRoleChanged))
+        }
+      />
+    );
   } else if (open?.kind === "archive") {
     title = "Archivar grupo";
     body = (
@@ -385,6 +400,7 @@ export function MembersList({
         <ListSection id="group-admin" label="Administración">
           <ListRow icon={<PencilSimple size={20} weight="light" />} label="Editar grupo" onClick={() => show({ kind: "edit" })} chevron />
           <ListRow icon={<Target size={20} weight="light" />} label="Cambiar compromiso" onClick={() => show({ kind: "commitment" })} chevron />
+          <ListRow icon={<ShieldCheck size={20} weight="light" />} label="Administradores" onClick={() => show({ kind: "admins" })} chevron />
           <ListRow icon={<Archive size={20} weight="light" />} label="Archivar grupo" tone="danger" onClick={() => show({ kind: "archive" })} />
         </ListSection>
       ) : null}

@@ -97,21 +97,21 @@ describe('MembersList: who can do what', () => {
     expect(h).toContain('aria-label="Opciones de BETO"')
     expect(h).toContain('aria-label="Opciones de CAMI"')
     expect(h).not.toContain('aria-label="Opciones de ANA"')
-    for (const s of ['Editar grupo', 'Cambiar compromiso', 'Archivar grupo', 'Salir del grupo']) expect(t).toContain(s)
+    for (const s of ['Editar grupo', 'Cambiar compromiso', 'Administradores', 'Archivar grupo', 'Salir del grupo']) expect(t).toContain(s)
   })
 
   it('a plain member: only the list and "Salir del grupo"', () => {
     const h = render({ detail: { role: 'member' }, me: 'u-beto' })
     const t = text(h)
     expect(t).toContain('Salir del grupo')
-    for (const s of ['Invitar', 'Editar grupo', 'Cambiar compromiso', 'Archivar grupo']) expect(t).not.toContain(s)
+    for (const s of ['Invitar', 'Editar grupo', 'Cambiar compromiso', 'Administradores', 'Archivar grupo']) expect(t).not.toContain(s)
     expect(h).not.toContain('Opciones de')
   })
 
   it('an archived group is read-only: no actions at all, not even for an administrator', () => {
     const h = render({ detail: { archived: true } })
     const t = text(h)
-    for (const s of ['Invitar', 'Editar grupo', 'Cambiar compromiso', 'Archivar grupo', 'Salir del grupo']) expect(t).not.toContain(s)
+    for (const s of ['Invitar', 'Editar grupo', 'Cambiar compromiso', 'Administradores', 'Archivar grupo', 'Salir del grupo']) expect(t).not.toContain(s)
     expect(h).not.toContain('Opciones de')
     expect(h.match(/<li/g)).toHaveLength(3)
     expect(h).not.toContain('<button')

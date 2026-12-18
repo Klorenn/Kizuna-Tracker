@@ -341,3 +341,41 @@ export function MemberMenuBody({
     </div>
   );
 }
+
+/** Other members of the group, each with promote or demote. The caller is not in the list. */
+export function AdminsBody({
+  members,
+  pending,
+  error,
+  onToggle,
+}: {
+  /** `null` when the members read failed. */
+  members: GroupBoardRow[] | null;
+  pending: boolean;
+  error: string | null;
+  onToggle: (member: GroupBoardRow) => void;
+}) {
+  if (!members) {
+    return <p className="text-body text-ink">No pudimos cargar a los miembros. Vuelve a entrar al grupo.</p>;
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-small text-muted">Un grupo puede tener hasta 3 administradores.</p>
+      {error ? <ErrorLine>{error}</ErrorLine> : null}
+      {members.length === 0 ? (
+        <p className="text-body text-ink">Cuando entre alguien más, puedes hacerlo administrador.</p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {members.map((m) => (
+            <li key={m.userId} className="flex flex-col gap-2">
+              <p className="text-body font-medium text-ink">{m.displayName}</p>
+              <Button variant="secondary" disabled={pending} onClick={() => onToggle(m)}>
+                {m.role === "admin" ? "Quitar administrador" : "Hacer administrador"}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
