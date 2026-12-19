@@ -39,6 +39,14 @@ export const CHALLENGE_ERRORS: Record<string, string> = {
   challenge_active: 'Un reto activo no se elimina. Pide cancelarlo y espera a que la otra persona confirme.',
   challenge_not_deletable: 'No puedes eliminar este reto.',
   unpaid_debts: 'Este reto tiene deudas sin pagar. Márcalas como pagadas antes de eliminarlo.',
+  challenge_not_editable: 'Solo quien creó el reto puede cambiarlo, y solo mientras está propuesto o activo.',
+  invalid_frequency: 'Elige si el reto es diario o semanal.',
+  invalid_weeks: 'La duración va de 1 a 52 semanas.',
+  invalid_fine: 'La multa debe ser un monto entero entre $1 y $10.000.000.',
+  stake_exclusive: 'Elige multa o una consecuencia, no las dos.',
+  stake_note_long: 'La consecuencia puede tener hasta 80 caracteres.',
+  weeks_too_short: 'La duración no puede quedar más corta que el tiempo que ya pasó.',
+  frequency_locked: 'Ya hay períodos cerrados. Puedes cambiar la multa, las semanas y los días, no si es diario o semanal.',
 }
 
 const KEYS_LONGEST_FIRST = Object.keys(CHALLENGE_ERRORS).sort((a, b) => b.length - a.length)

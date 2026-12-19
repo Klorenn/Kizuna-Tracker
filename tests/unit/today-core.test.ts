@@ -56,7 +56,7 @@ describe('loadTodayCore', () => {
 
 describe('loadTodayData wrapper equivalence', () => {
   test('returns exactly what loadTodayCore returns for the same reads, chips from my_groups', async () => {
-    const group = { id: 'g1', name: 'Corremos', icon: 'target', color: 'teal', role: 'member', member_count: 3, commitment_name: 'Correr', commitment_icon: 'target', target_per_week: 3, requires_photo: false, my_habit_id: 'h1', my_done: 0, my_counts: true, complied_count: 0, counted_count: 3, streak: 0, archived: false }
+    const group = { id: 'g1', name: 'Corremos', icon: 'target', color: 'teal', role: 'member', member_count: 3, commitment_name: 'Correr', commitment_icon: 'target', target_per_week: 3, requires_photo: false, my_habit_id: 'h1', my_habit_ids: ['h1'], my_done: 0, my_counts: true, complied_count: 0, counted_count: 3, streak: 0, archived: false, retos: [{ id: '99999999-9999-4999-8999-999999999999', kind: 'marca', name: 'Correr', icon: 'target', targetPerWeek: 3, requiresPhoto: false, approvalsNeeded: 1, sortOrder: 0, next: null }], al_dia_count: 0 }
     const respond = (q: Recorded) => {
       if (q.table === 'habits') return { data: [habit('h1'), habit('h2')] }
       if (q.table === 'rpc:checkin_dates') return { data: [{ habit_id: 'h1', dates: ['2026-11-25'] }] }

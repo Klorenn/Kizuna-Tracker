@@ -54,7 +54,7 @@ async function session(browser: Browser, u: U): Promise<{ ctx: BrowserContext; p
 async function createGroup(page: Page, name: string, commitment: string) {
   await page.goto("/grupos/nuevo");
   await page.getByLabel("Nombre del grupo").fill(name);
-  await page.getByRole("textbox", { name: "Compromiso" }).fill(commitment);
+  await page.getByRole("textbox", { name: "Reto" }).fill(commitment);
   await page.getByRole("switch", { name: "Pedir foto como prueba" }).click();
   await expect(page.getByRole("radio", { name: new RegExp(`Crear «${commitment}»`) })).toBeChecked();
   await page.getByRole("button", { name: "Crear grupo" }).click();

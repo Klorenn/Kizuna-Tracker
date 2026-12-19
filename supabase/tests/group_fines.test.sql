@@ -128,6 +128,7 @@ select tests.grp(tests.gid(31), 'Fotos', 81, true), tests.mem(tests.gid(31), 81,
        tests.mem(tests.gid(31), 86, 'member', true), tests.mem(tests.gid(31), 87, 'member', true);
 select tests.grp(tests.gid(32), 'Sin fotos', 95), tests.mem(tests.gid(32), 95, 'admin'), tests.mem(tests.gid(32), 96);
 select tests.grp(tests.gid(33), 'Otras fotos', 97, true), tests.mem(tests.gid(33), 97, 'admin', true), tests.mem(tests.gid(33), 98, 'member', true);
+select public.groups_backfill_retos();
 -- a check-in is (user, k) on habit k=6 (photo habit); `ago` is its age; `d` its local date
 create function tests.shot(p_u int, p_k int, p_ago interval, p_d date, p_habit int default 6) returns void language sql as $f$
   insert into public.checkins (id, habit_id, user_id, local_date, photo_path, created_at)
@@ -877,8 +878,8 @@ select is(tests.val($$ select string_agg(k, ',' order by k collate "C") from (se
   'group_id,group_name,local_date,reason', 'H19 with exactly group_id, group_name, local_date and reason');
 select throws_ok($$ select public.reject_group_checkin(tests.gid(31), tests.c(83, 1), 'Otra vez') $$, 'P0001', 'checkin_not_found', 'H20 rejecting it again is checkin_not_found');
 select tests.as(84);
-select is((select count(*)::int from public.group_wall(tests.gid(31)) w where w.checkin_id = tests.c(83, 1)), 0, 'H21 a rejected photo leaves the wall');
-select is((select done from public.group_board(tests.gid(31)) b where b.user_id = tests.u(83)), 0, 'H22 and does not count on the board');
+select is((select count(*)::int from public.group_wall(tests.gid(31)) w where w.checkin_id = tests.c(83, 1)), 1, 'H21 a rejected photo stays on the wall');
+select is((select done::int from public.group_board(tests.gid(31)) b where b.user_id = tests.u(83)), 0, 'H22 board done still follows O votes, not the admin reject');
 -- an admin cannot reject another admin''s photo... but can: the other admin rejects 81's, and 81 cannot undo it
 select tests.as(82);
 select public.reject_group_checkin(tests.gid(31), tests.c(81, 1), 'No se ve el gimnasio');
@@ -950,15 +951,15 @@ grant execute on function tests.po(int, int) to authenticated, anon, service_rol
 select tests.as(81);
 select is((select array_agg(name order by name) from storage.objects where bucket_id = 'proofs'
     and name = any (array[tests.po(83, 1), tests.po(87, 1), tests.po(84, 1), tests.po(86, 3), tests.po(86, 1), tests.po(81, 1)])),
-  (select array_agg(n order by n) from unnest(array[tests.po(83, 1), tests.po(86, 1), tests.po(84, 1), tests.po(81, 1)]) n),
-  'H48 an admin reads the photos rejected through the group (open week) and the plain ones, not the challenge-rejected one, not the closed week''s');
+  (select array_agg(n order by n) from unnest(array[tests.po(83, 1), tests.po(87, 1), tests.po(84, 1), tests.po(86, 3), tests.po(86, 1), tests.po(81, 1)]) n),
+  'H48 an admin who is a live fellow member reads the live group photos, including rejected ones');
 select tests.as(82);
 select is((select count(*)::int from storage.objects where bucket_id = 'proofs' and name = tests.po(83, 1)), 1, 'H49 so does the other admin');
 select tests.as(84);
 select is((select array_agg(name order by name) from storage.objects where bucket_id = 'proofs'
     and name = any (array[tests.po(83, 1), tests.po(87, 1), tests.po(84, 1), tests.po(86, 3), tests.po(86, 1), tests.po(81, 1)])),
-  (select array_agg(n order by n) from unnest(array[tests.po(84, 1), tests.po(81, 1)]) n),
-  'H50 a plain member reads no rejected photo (only the undone ones, which count again)');
+  (select array_agg(n order by n) from unnest(array[tests.po(83, 1), tests.po(87, 1), tests.po(84, 1), tests.po(86, 3), tests.po(86, 1), tests.po(81, 1)]) n),
+  'H50 a plain fellow member still reads a live group photo after an admin reject');
 select tests.as(95);
 select is((select count(*)::int from storage.objects where bucket_id = 'proofs'
     and name = any (array[tests.po(83, 1), tests.po(86, 1), tests.po(84, 1), tests.po(81, 1)])), 0, 'H51 an admin of another group reads none');
@@ -975,8 +976,8 @@ update public.habits set visibility = 'friends' where id = tests.h(83, 6);
 insert into public.group_weeks (group_id, week_start, closed_at, commitment_name, target_per_week, requires_photo, members_counted, members_complied)
 values (tests.gid(31), tests.wk(), now(), 'Gym', 2, true, 0, 0);
 select tests.as(81);
-select is((select count(*)::int from storage.objects where bucket_id = 'proofs' and name = any (array[tests.po(83, 1), tests.po(86, 1)])), 0,
-  'H53 once the week of the photo is closed the admin no longer reads it');
+select is((select count(*)::int from storage.objects where bucket_id = 'proofs' and name = any (array[tests.po(83, 1), tests.po(86, 1)])), 2,
+  'H53 once the week of the photo is closed a live fellow member still reads a rejected photo-reto photo');
 reset role;
 delete from public.group_weeks where group_id = tests.gid(31) and week_start = tests.wk();
 -- the owner leaves
@@ -1045,6 +1046,7 @@ insert into public.group_fines (id, group_id, amount, purpose, proposed_by, prop
 insert into public.group_fine_votes (fine_id, user_id, accepted, voted_at) values
   (tests.gid(143), tests.u(111), true, timestamptz '2026-11-16 10:00 America/Santiago'), (tests.gid(144), tests.u(113), true, timestamptz '2026-11-20 10:00 America/Santiago');
 delete from public.notifications where type in ('group_fund_debt', 'group_fine_expired', 'group_week_closed');
+select public.groups_backfill_retos();
 set local role service_role;
 insert into t_n select 'run1', public.close_due_group_weeks(timestamptz '2026-11-24 12:00 America/Santiago');
 reset role;
@@ -1150,6 +1152,7 @@ select tests.h(u, 1), tests.u(u), d::date from (values (151, '2026-11-02'), (151
 insert into public.checkins (habit_id, user_id, local_date) values
   (tests.h(156, 1), tests.u(156), date '2026-11-03'), (tests.h(156, 2), tests.u(156), date '2026-11-03'), (tests.h(156, 3), tests.u(156), date '2026-11-03'),
   (tests.h(157, 1), tests.u(157), date '2026-11-02'), (tests.h(157, 1), tests.u(157), date '2026-11-03'), (tests.h(157, 2), tests.u(157), date '2026-11-03');
+select public.groups_backfill_retos();
 set local role service_role;
 insert into t_n select 'run4', public.close_due_group_weeks(timestamptz '2026-11-10 12:00 America/Santiago');
 reset role;
@@ -1179,6 +1182,7 @@ insert into public.group_members (group_id, user_id, role, habit_id, joined_at, 
 insert into public.group_fines (id, group_id, amount, purpose, proposed_by, proposed_at, expires_at, eligible_count, status, starts_on, decided_at) values
   (tests.gid(145), tests.gid(43), 800, 'Fotos', tests.u(131), now() - interval '10 days', now() - interval '3 days', 4, 'active', tests.wk(), now() - interval '9 days');
 insert into public.group_fine_members (group_id, fine_id, user_id, bound_from) select tests.gid(43), tests.gid(145), tests.u(u), tests.wk() from unnest(array[131, 132, 133, 134]) u;
+select public.groups_backfill_retos();
 select tests.shot(133, 1, interval '1 hour', tests.today());
 select tests.shot(134, 1, interval '1 hour', tests.today());
 select tests.shot(131, 1, interval '1 hour', tests.today());
@@ -1189,12 +1193,16 @@ select public.reject_group_checkin(tests.gid(43), tests.c(134, 1), 'Dudosa');
 select tests.as(132);
 select public.undo_group_checkin_rejection(tests.gid(43), tests.c(134, 1));
 reset role;
+insert into public.group_photo_votes (checkin_id, voter_id, vote) values
+  (tests.c(131, 1), tests.u(132), 'o'),
+  (tests.c(132, 1), tests.u(131), 'o'),
+  (tests.c(134, 1), tests.u(131), 'o');
 set local role service_role;
 -- the week of the photos ends on tests.wk() + 7; a moment two days after it every photo is older than 24 hours
 insert into t_n select 'run3', public.close_due_group_weeks(((tests.wk() + 9)::timestamp + interval '12 hours') at time zone 'America/Santiago');
 reset role;
 select is((select array_agg(debtor_id::text || '/' || amount order by debtor_id) from public.group_fund_debts where group_id = tests.gid(43)),
-  array[tests.u(133)::text || '/800'], 'K1 the rejected photo does not count, so its owner owes; the undone one counts, so its owner does not');
+  array[tests.u(133)::text || '/800'], 'K1 a photo without the O minimum does not count, so its owner owes; a photo that reached the O minimum counts, so its owner does not');
 select is((select array_agg(week_start order by week_start) from public.group_weeks where group_id = tests.gid(43)), array[tests.wk() - 7, tests.wk()], 'K2 both weeks closed');
 select is((select fine_amount from public.group_weeks where group_id = tests.gid(43) and week_start = tests.wk() - 7), null, 'K3 the week before the fine began carries no fine');
 

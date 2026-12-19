@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { drawSnapshot, isMirrored } from '@/lib/camera-snapshot'
+import { drawSnapshot, isMirrored, takeStillPhoto } from '@/lib/camera-snapshot'
 
 function fakeCtx() {
   const calls: unknown[][] = []
@@ -33,5 +33,11 @@ describe('foto de la cámara frontal: igual a la vista previa (espejo)', () => {
     const video = {}
     drawSnapshot(ctx, video as CanvasImageSource, 640, 480, 'environment')
     expect(calls).toEqual([['drawImage', video, 0, 0, 640, 480]])
+  })
+})
+
+describe('takeStillPhoto', () => {
+  it('returns null when ImageCapture is missing or the track is gone', async () => {
+    expect(await takeStillPhoto(undefined)).toBeNull()
   })
 })

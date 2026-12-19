@@ -114,7 +114,7 @@ public final class WidgetStateReducer {
         for (WidgetPayload.Habit h : p.habits) {
             boolean checked = h.isToggle() && s.optimistic.contains(h.id);
             if (checked) ticked++;
-            if (rows.size() < maxRows) rows.add(new RenderModel.Row(h.id, h.name, h.isToggle(), checked));
+            if (rows.size() < maxRows) rows.add(new RenderModel.Row(h.id, h.name, h.isToggle(), checked, h.action));
         }
         int done = p.done + ticked;
         int pending = Math.max(0, p.pending - ticked);

@@ -23,7 +23,6 @@ import { loadMyMap, loadMyMonth, loadMyOutingInvite, type MapPinView, type Outin
 import { signOutingPhotos } from "@/lib/outing-photo-urls";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerClient } from "@/lib/supabase/server";
-import { cityZones } from "@/lib/places";
 import { loadMyMonthIndex, loadMyTrips } from "@/lib/trips-data";
 import { getViewer, viewerMissingDestination } from "@/lib/viewer";
 
@@ -241,7 +240,6 @@ export default async function MapaPage({
     ],
   });
   const showPlaces = screen.kind === "ready" || marks.length > 0;
-  const zones = map.data.pins.length > 0 ? await cityZones(map.data.pins) : [];
   const cards: Record<string, PlaceCardData> = {};
   for (const pin of map.data.pins) {
     cards[pin.id] = {
@@ -324,9 +322,9 @@ export default async function MapaPage({
       </div>
       {showPlaces ? (
         <>
-          <MapBoard pins={marks} zones={zones} cards={cards} />
+          <MapBoard pins={marks} zones={[]} cards={cards} />
           {marks.some((mark) => mark.visited) ? (
-            <p className="text-small text-muted">En color están los lugares que ya visitaste.</p>
+            <p className="text-small text-muted">El punto marca el lugar que visitaste.</p>
           ) : null}
           {placeLabels(map.data.pins).map((label) => (
             <p key={label} className="text-small text-muted">

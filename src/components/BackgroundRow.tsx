@@ -118,9 +118,8 @@ function Slider({
 }
 
 /**
- * Ajustes > Preferencias > Fondo. Gallery sheet: Subir first (own photo, visible without scrolling), then
- * Predeterminados (catalog tabs + `data-bg-preview` tiles), then strength and surface. The photo is
- * shrunk and kept on this device only.
+ * Ajustes > Preferencias > Fondo. Gallery sheet: two tabs, Predeterminados (catalog) and Subir
+ * (own photo), then strength and surface. The photo is shrunk and kept on this device only.
  */
 export function BackgroundRow({
   initial,
@@ -171,6 +170,7 @@ export function BackgroundRow({
   });
 
   const [gallery, setGallery] = useState(false);
+  const [galleryTab, setGalleryTab] = useState<"presets" | "upload">(initial === "foto" ? "upload" : "presets");
   // the category shown in the gallery: the one that holds the current background until another is picked
   const [group, setGroup] = useState<string | null>(null);
   const shownGroup =
@@ -239,11 +239,34 @@ export function BackgroundRow({
       {picker.ui}
       {/* the whole catalogue lives in its own sheet: one category at a time, so settings stay short */}
       <Sheet open={gallery} title="Elige un fondo" onClose={() => setGallery(false)} tall>
-        <div className="flex flex-col gap-2">
-          <p className="section-label flex items-center gap-1.5 text-muted">
+        <div role="tablist" aria-label="Tipo de fondo" className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={galleryTab === "presets"}
+            onClick={() => setGalleryTab("presets")}
+            className={`inline-flex h-11 items-center justify-center rounded-md text-body font-medium ${
+              galleryTab === "presets" ? "bg-accent text-on-accent" : "bg-field text-ink"
+            }`}
+          >
+            Predeterminados
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={galleryTab === "upload"}
+            onClick={() => setGalleryTab("upload")}
+            className={`inline-flex h-11 items-center justify-center gap-1.5 rounded-md text-body font-medium ${
+              galleryTab === "upload" ? "bg-accent text-on-accent" : "bg-field text-ink"
+            }`}
+          >
             Subir
             {hasPlus ? null : lock}
-          </p>
+          </button>
+        </div>
+
+        {galleryTab === "upload" ? (
+        <div className="flex flex-col gap-2">
           <Button
             variant="secondary"
             disabled={busy}
@@ -262,9 +285,8 @@ export function BackgroundRow({
           </Button>
           <p className="text-small text-muted">{BACKGROUND_PHOTO_HINT}</p>
         </div>
-
+        ) : (
         <div className="flex flex-col gap-2">
-          <p className="section-label text-muted">Predeterminados</p>
           <div role="tablist" aria-label="Categorías de fondo" className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none]">
             {BACKGROUND_GROUPS.map((g) => {
               const on = g.label === shownGroup.label;
@@ -324,6 +346,7 @@ export function BackgroundRow({
           </div>
           {shownGroup.credit ? <p className="text-small text-muted">{shownGroup.credit}</p> : null}
         </div>
+        )}
 
         <div className="flex flex-col gap-1.5">
           <p className="section-label text-muted">Cuánto se ve el fondo</p>

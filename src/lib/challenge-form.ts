@@ -54,12 +54,39 @@ export function stakeFromCategory(
 
 /**
  * Active, finished, cancelled or declined: either player. A proposal nobody accepted yet: only the creator.
- * The database still refuses an active challenge whose unpaid debts do not cancel out.
+ * Deleting removes the challenge, its sub-retos and its debts, paid or not.
  */
 export function canDeleteChallenge(status: string, viewerIsCreator: boolean): boolean {
   if (status === 'active' || status === 'finished' || status === 'cancelled' || status === 'declined') return true
   if (status === 'proposed') return viewerIsCreator
   return false
+}
+
+/** The creator can change frequency, weeks and the stake while the challenge is still proposed or active. */
+export function canEditChallenge(status: string, viewerIsCreator: boolean): boolean {
+  return viewerIsCreator && (status === 'proposed' || status === 'active')
+}
+
+/**
+ * Weeks already underway, counting the current one. A challenge that has not started can still be 1 week.
+ * `startsOn` and `today` are `YYYY-MM-DD` in the challenge timezone.
+ */
+export function minEditableWeeks(startsOn: string | null, today: string): number {
+  if (!startsOn || today < startsOn) return 1
+  const start = Date.parse(`${startsOn}T00:00:00Z`)
+  const now = Date.parse(`${today}T00:00:00Z`)
+  if (!Number.isFinite(start) || !Number.isFinite(now)) return 1
+  const days = Math.floor((now - start) / 86_400_000)
+  return Math.min(MAX_WEEKS, Math.max(1, Math.floor(days / 7) + 1))
+}
+
+/** The stake control that matches what the database already stored. A note that is not a preset is "Otra". */
+export function stakeCategoryFromStored(fineAmount: number, stakeNote: string | null | undefined): StakeCategory {
+  if (fineAmount > 0) return 'money'
+  const note = normalizeStakeNote(stakeNote)
+  if (!note) return 'none'
+  const preset = (Object.entries(STAKE_NOTE_PRESET) as [StakeCategory, string][]).find(([, text]) => text === note)
+  return preset ? preset[0] : 'other'
 }
 
 export type ChallengeInput = {
@@ -95,9 +122,16 @@ export function stakePhrase(fineAmount: number, stakeNote: string | null | undef
   return note ?? 'sin multa'
 }
 
-export function validateChallengeInput(input: ChallengeInput): { ok: true } | { ok: false; error: string } {
-  if (!input.rivalId) return { ok: false, error: 'Elige a quién retar.' }
-  if (!input.habitId) return { ok: false, error: 'Elige un hábito.' }
+export type ChallengeTermsInput = {
+  frequency: Frequency
+  weeks: number
+  fineAmount: number
+  stakeNote?: string | null
+  stake?: StakeKind
+}
+
+/** Frequency, duration and stake. Creating a challenge also requires a friend and a habit. */
+export function validateChallengeTerms(input: ChallengeTermsInput): { ok: true } | { ok: false; error: string } {
   if (
     input.frequency.type === 'weekly' &&
     (!Number.isInteger(input.frequency.target) || input.frequency.target < 1 || input.frequency.target > 7)
@@ -122,6 +156,12 @@ export function validateChallengeInput(input: ChallengeInput): { ok: true } | { 
     if (note.length > MAX_STAKE_NOTE) return { ok: false, error: 'La consecuencia puede tener hasta 80 caracteres.' }
   }
   return { ok: true }
+}
+
+export function validateChallengeInput(input: ChallengeInput): { ok: true } | { ok: false; error: string } {
+  if (!input.rivalId) return { ok: false, error: 'Elige a quién retar.' }
+  if (!input.habitId) return { ok: false, error: 'Elige un hábito.' }
+  return validateChallengeTerms(input)
 }
 
 export function parseNewChallengeParams(params: URLSearchParams): { habitId: string | null; habitLocked: boolean } {

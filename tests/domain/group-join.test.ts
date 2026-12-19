@@ -6,6 +6,7 @@ import { groupErrorCopy } from '@/lib/groups-copy'
 import { safeNextPath } from '@/lib/supabase/public-paths'
 
 const CODE = 'K7QM4PXD'
+const LINKS = [{ retoId: 'r1', habit: { kind: 'create' as const } }]
 
 describe('groupInviteLoginHref', () => {
   it('sends the visitor to login and back to the invitation', () => {
@@ -28,20 +29,20 @@ describe('watchAlreadyMember', () => {
     const join = vi.fn(async () => ({ ok: true as const, data: { id: 'g1' } }))
     const seen = vi.fn()
     const wrapped = watchAlreadyMember(join, seen)
-    expect(await wrapped(CODE, { kind: 'create' })).toEqual({ ok: true, data: { id: 'g1' } })
-    expect(join).toHaveBeenCalledWith(CODE, { kind: 'create' })
+    expect(await wrapped(CODE, LINKS)).toEqual({ ok: true, data: { id: 'g1' } })
+    expect(join).toHaveBeenCalledWith(CODE, LINKS)
     expect(seen).not.toHaveBeenCalled()
   })
   it('tells the page when the person is already in the group, and still returns the error', async () => {
     const result = { ok: false as const, error: ALREADY_MEMBER_COPY }
     const seen = vi.fn()
     const wrapped = watchAlreadyMember(async () => result, seen)
-    expect(await wrapped(CODE, { kind: 'create' })).toBe(result)
+    expect(await wrapped(CODE, LINKS)).toBe(result)
     expect(seen).toHaveBeenCalledTimes(1)
   })
   it('any other error is not "already a member"', async () => {
     const seen = vi.fn()
-    await watchAlreadyMember(async () => ({ ok: false as const, error: 'Este grupo está completo.' }), seen)(CODE, { kind: 'create' })
+    await watchAlreadyMember(async () => ({ ok: false as const, error: 'Este grupo está completo.' }), seen)(CODE, LINKS)
     expect(seen).not.toHaveBeenCalled()
   })
 })

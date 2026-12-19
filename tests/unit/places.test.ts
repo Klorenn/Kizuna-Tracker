@@ -229,7 +229,13 @@ describe('cityOutline', () => {
       ],
       fetchImpl,
     )
-    expect(zones).toHaveLength(1)
+    expect(zones).toEqual([])
+  })
+
+  test('marcar la UFRO deja el punto, no la comuna de Temuco', async () => {
+    const fetchImpl: typeof fetch = async () => jsonResponse(city)
+    const zones = await cityZones([{ lat: -38.7465, lng: -72.6168 }], fetchImpl)
+    expect(zones).toEqual([])
   })
 })
 

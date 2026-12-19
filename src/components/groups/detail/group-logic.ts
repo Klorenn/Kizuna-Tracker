@@ -9,12 +9,14 @@ import { feedDayLabel } from "@/lib/feed";
 import { CONNECTION_ERROR, safeAction } from "@/lib/safe-action";
 import {
   GROUP_LIMITS,
+  type GroupActions,
   type GroupBoardRow,
   type GroupDetail,
   type GroupRole,
   type GroupCommitment,
   type GroupDate,
   type GroupResult,
+  type GroupRetoHabitChoice,
   type GroupWallCursor,
   type GroupWallItem,
   type GroupWallPage,
@@ -26,25 +28,45 @@ import {
 export const isComplied = (r: Pick<GroupBoardRow, "counts" | "done" | "target">): boolean =>
   r.counts && r.done >= r.target;
 
-/** "Cumplen N de M": M counts only the members whose week already counts. */
+/** One row per person: the board now carries one row per linked reto. */
+export function uniqueMembers(rows: readonly GroupBoardRow[]): GroupBoardRow[] {
+  const seen = new Set<string>();
+  const out: GroupBoardRow[] = [];
+  for (const r of rows) {
+    if (seen.has(r.userId)) continue;
+    seen.add(r.userId);
+    out.push(r);
+  }
+  return out;
+}
+
+/** "Cumplen N de M": M counts only the members whose week already counts. Several retos: a person counts once. */
 export function complianceOf(rows: readonly GroupBoardRow[]): { complied: number; counted: number } {
+  const byUser = new Map<string, GroupBoardRow[]>();
+  for (const r of rows) {
+    const list = byUser.get(r.userId);
+    if (list) list.push(r);
+    else byUser.set(r.userId, [r]);
+  }
   let complied = 0;
   let counted = 0;
-  for (const r of rows) {
-    if (!r.counts) continue;
+  for (const list of byUser.values()) {
+    const live = list.filter((r) => r.counts);
+    if (live.length === 0) continue;
     counted += 1;
-    if (isComplied(r)) complied += 1;
+    if (live.every(isComplied)) complied += 1;
   }
   return { complied, counted };
 }
 
 const progress = (r: GroupBoardRow) => (r.target > 0 ? Math.min(r.done, r.target) / r.target : 0);
 
-/** Progress first (done over target), then name. Members who start next Monday go last. */
+/** Progress first (done over target), then name. Marca members who start next Monday go last. Cantidad is today's progress. */
 export function sortBoard(rows: readonly GroupBoardRow[]): GroupBoardRow[] {
+  const countsNow = (r: GroupBoardRow) => r.counts || r.kind === "cantidad";
   return [...rows].sort(
     (a, b) =>
-      Number(b.counts) - Number(a.counts) ||
+      Number(countsNow(b)) - Number(countsNow(a)) ||
       progress(b) - progress(a) ||
       b.done - a.done ||
       a.displayName.localeCompare(b.displayName, "es", { sensitivity: "base" }) ||
@@ -187,4 +209,21 @@ export function applyMembers(rows: GroupBoardRow[] | null, o: Overlay): GroupBoa
   return rows
     .filter((r) => !o.removed.includes(r.userId))
     .map((r) => (o.roles[r.userId] && o.roles[r.userId] !== r.role ? { ...r, role: o.roles[r.userId] } : r));
+}
+
+/** Links each pending reto, skipping ids that already succeeded so a retry does not hit habit_in_group. */
+export async function linkPendingRetos(
+  groupId: string,
+  links: readonly GroupRetoHabitChoice[],
+  already: ReadonlySet<string>,
+  linkReto: GroupActions["linkReto"],
+): Promise<{ ok: true; linked: string[] } | { ok: false; error: string; linked: string[] }> {
+  const linked = [...already];
+  for (const link of links) {
+    if (linked.includes(link.retoId)) continue;
+    const r = await linkReto(groupId, link.retoId, link.habit);
+    if (!r.ok) return { ok: false, error: r.error, linked };
+    linked.push(link.retoId);
+  }
+  return { ok: true, linked };
 }

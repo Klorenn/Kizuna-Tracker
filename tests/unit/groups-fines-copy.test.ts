@@ -28,7 +28,12 @@ describe('fineErrorCopy', () => {
 
   it('covers exactly the codes of the fine contract, apart from the core ones', () => {
     expect([...FINE_ERROR_CODES].sort()).toEqual(Object.keys(EXPECTED).sort())
-    for (const c of FINE_ERROR_CODES) expect(GROUP_ERROR_CODES).not.toContain(c)
+    // vote_group_photo also raises these, so the core group copy knows them too.
+    const sharedWithCore = new Set(['checkin_not_found', 'no_photo_rule'])
+    for (const c of FINE_ERROR_CODES) {
+      if (sharedWithCore.has(c)) expect(GROUP_ERROR_CODES).toContain(c)
+      else expect(GROUP_ERROR_CODES).not.toContain(c)
+    }
   })
 
   it('falls back to the core group codes the same RPCs raise', () => {

@@ -55,7 +55,8 @@ export function SignOutButton({ variant = "button", userId }: { variant?: "butto
         await signOut();
         return; // the server action redirects to /bienvenida
       } catch (e) {
-        if (isRedirectError(e)) throw e;
+        // the action already navigated; rethrowing from the click handler becomes an unhandled rejection
+        if (isRedirectError(e) || (e instanceof Error && e.message === "NEXT_REDIRECT")) return;
         if (attempt === 1) {
           setError("No pudimos cerrar la sesión. Inténtalo de nuevo.");
           setBusy(false);

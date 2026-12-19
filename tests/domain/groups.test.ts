@@ -15,10 +15,11 @@ import {
   validateGroupDraft,
   validateGroupFields,
   validateCommitment,
+  validateReto,
   weekLabel,
   weekCompliedLabel,
 } from '@/domain/groups'
-import type { GroupDraft } from '@/lib/groups-contract'
+import { GROUP_LIMITS, type GroupDraft, type GroupReto } from '@/lib/groups-contract'
 
 const HABIT = '11111111-1111-4111-8111-111111111111'
 const draft = (over: Partial<GroupDraft> = {}): GroupDraft => ({
@@ -26,7 +27,7 @@ const draft = (over: Partial<GroupDraft> = {}): GroupDraft => ({
   icon: 'barbell',
   color: 'indigo',
   description: '',
-  commitment: { name: 'Ir al gym', icon: 'barbell', targetPerWeek: 3, requiresPhoto: false },
+  reto: { kind: 'marca', name: 'Ir al gym', icon: 'barbell', targetPerWeek: 3, requiresPhoto: false },
   habit: { kind: 'create' },
   ...over,
 })
@@ -43,11 +44,11 @@ describe('isUuid', () => {
 describe('validateGroupDraft', () => {
   it('accepts a valid draft and trims text', () => {
     const r = validateGroupDraft(
-      draft({ name: '  Gym  ', description: ' hola ', commitment: commit({ name: ' Gym ', targetPerWeek: 7, requiresPhoto: true }) }),
+      draft({ name: '  Gym  ', description: ' hola ', reto: { kind: 'marca', ...commit({ name: ' Gym ', targetPerWeek: 7, requiresPhoto: true }) } }),
     )
     expect(r).toEqual({
       ok: true,
-      draft: draft({ name: 'Gym', description: 'hola', commitment: commit({ targetPerWeek: 7, requiresPhoto: true }) }),
+      draft: draft({ name: 'Gym', description: 'hola', reto: { kind: 'marca', ...commit({ targetPerWeek: 7, requiresPhoto: true }), approvalsNeeded: 1 }, visibility: 'private' }),
     })
   })
   it('name must have 3 to 40 letters', () => {
@@ -67,30 +68,30 @@ describe('validateGroupDraft', () => {
       error: 'La descripción puede tener hasta 140 letras.',
     })
   })
-  it('commitment name is required and at most 40', () => {
-    expect(validateGroupDraft(draft({ commitment: commit({ name: '  ' }) }))).toEqual({ ok: false, error: 'Escribe el compromiso del grupo.' })
-    expect(validateGroupDraft(draft({ commitment: commit({ name: 'x'.repeat(41) }) }))).toEqual({
+  it('reto name is required and at most 40', () => {
+    expect(validateGroupDraft(draft({ reto: { kind: 'marca', ...commit({ name: '  ' }) } }))).toEqual({ ok: false, error: 'Escribe el reto del grupo.' })
+    expect(validateGroupDraft(draft({ reto: { kind: 'marca', ...commit({ name: 'x'.repeat(41) }) } }))).toEqual({
       ok: false,
-      error: 'El compromiso puede tener hasta 40 letras.',
+      error: 'El reto puede tener hasta 40 letras.',
     })
-    expect(validateGroupDraft(draft({ commitment: commit({ name: 'x'.repeat(40) }) })).ok).toBe(true)
+    expect(validateGroupDraft(draft({ reto: { kind: 'marca', ...commit({ name: 'x'.repeat(40) }) } })).ok).toBe(true)
   })
   it('target is an integer from 1 to 7', () => {
     for (const targetPerWeek of [0, 8, -1, 2.5, NaN, Infinity, '3']) {
-      expect(validateGroupDraft(draft({ commitment: commit({ targetPerWeek }) as never }))).toEqual({
+      expect(validateGroupDraft(draft({ reto: { kind: 'marca', ...commit({ targetPerWeek }) } as never }))).toEqual({
         ok: false,
         error: 'Elige entre 1 y 7 veces por semana.',
       })
     }
-    for (const targetPerWeek of [1, 7]) expect(validateGroupDraft(draft({ commitment: commit({ targetPerWeek }) })).ok).toBe(true)
+    for (const targetPerWeek of [1, 7]) expect(validateGroupDraft(draft({ reto: { kind: 'marca', ...commit({ targetPerWeek }) } })).ok).toBe(true)
   })
   it('requiresPhoto must be a boolean', () => {
-    expect(validateGroupDraft(draft({ commitment: commit({ requiresPhoto: 'yes' }) as never }))).toEqual(REVIEW)
+    expect(validateGroupDraft(draft({ reto: { kind: 'marca', ...commit({ requiresPhoto: 'yes' }) } as never }))).toEqual(REVIEW)
   })
   it('icons and colour must be known keys', () => {
     expect(validateGroupDraft(draft({ icon: 'nope' }))).toEqual(REVIEW)
     expect(validateGroupDraft(draft({ color: '#fff' }))).toEqual(REVIEW)
-    expect(validateGroupDraft(draft({ commitment: commit({ icon: 'nope' }) }))).toEqual(REVIEW)
+    expect(validateGroupDraft(draft({ reto: { kind: 'marca', ...commit({ icon: 'nope' }) } }))).toEqual(REVIEW)
   })
   it('habit choice: create, or a habit with a uuid', () => {
     expect(validateGroupDraft(draft({ habit: { kind: 'habit', habitId: HABIT } })).ok).toBe(true)
@@ -110,6 +111,53 @@ describe('validateGroupFields and validateCommitment', () => {
   })
   it('commitment shares the target rule', () => {
     expect(validateCommitment(commit({ targetPerWeek: 9 }))).toEqual({ ok: false, error: 'Elige entre 1 y 7 veces por semana.' })
+  })
+})
+
+const marca = (over: Record<string, unknown> = {}): GroupReto =>
+  ({ kind: 'marca', name: 'Gym', icon: 'barbell', targetPerWeek: 3, requiresPhoto: false, ...over }) as GroupReto
+const cantidad = (over: Record<string, unknown> = {}): GroupReto =>
+  ({
+    kind: 'cantidad',
+    name: 'Flexiones',
+    icon: 'target',
+    quantity: { unit: 'times', label: null, target: 1, step: 1, display: 'base', glassMl: 250 },
+    ...over,
+  }) as GroupReto
+
+describe('validateReto', () => {
+  it('caps live retos at 5', () => {
+    expect(GROUP_LIMITS.retos).toBe(5)
+  })
+  it('accepts a marca reto with the commitment name and target rules', () => {
+    const r = validateReto(marca({ name: ' Gym ', targetPerWeek: 7, requiresPhoto: true, approvalsNeeded: 2 }))
+    expect(r).toEqual({
+      ok: true,
+      reto: { kind: 'marca', name: 'Gym', icon: 'barbell', targetPerWeek: 7, requiresPhoto: true, approvalsNeeded: 2 },
+    })
+  })
+  it('marca name is required and at most 40; target is 1 to 7', () => {
+    expect(validateReto(marca({ name: '  ' }))).toEqual({ ok: false, error: 'Escribe el reto del grupo.' })
+    expect(validateReto(marca({ name: 'x'.repeat(41) }))).toEqual({
+      ok: false,
+      error: 'El reto puede tener hasta 40 letras.',
+    })
+    expect(validateReto(marca({ targetPerWeek: 0 }))).toEqual({ ok: false, error: 'Elige entre 1 y 7 veces por semana.' })
+    expect(validateReto(marca({ targetPerWeek: 8 }))).toEqual({ ok: false, error: 'Elige entre 1 y 7 veces por semana.' })
+  })
+  it('accepts a cantidad reto and reuses quantity config rules', () => {
+    expect(validateReto(cantidad()).ok).toBe(true)
+    expect(validateReto(cantidad({ quantity: { unit: 'times', label: null, target: 0, step: 1, display: 'base', glassMl: 250 } }))).toEqual({
+      ok: false,
+      error: 'La meta debe ser mayor que 0.',
+    })
+  })
+  it('refuses a cantidad reto with a photo flag', () => {
+    expect(validateReto({ ...cantidad(), requiresPhoto: true } as never).ok).toBe(false)
+  })
+  it('refuses an unknown kind or a bad icon', () => {
+    expect(validateReto({ ...marca(), kind: 'otro' } as never)).toEqual(REVIEW)
+    expect(validateReto(marca({ icon: 'nope' }))).toEqual(REVIEW)
   })
 })
 

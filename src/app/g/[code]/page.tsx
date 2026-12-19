@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { LoadFailed } from "@/components/LoadFailed";
 import { Card } from "@/components/ui/Card";
 import { inviteRouteDecision, TOO_MANY_COPY } from "@/domain/group-invite";
-import { eligibleGroupHabits, linkedHabitIds } from "@/domain/group-habits";
+import { linkedHabitIds } from "@/domain/group-habits";
 import { groupInviteLoginHref } from "@/domain/group-join";
 import { loadHabitCandidates } from "@/lib/group-habits-data";
 import { loadMyGroups } from "@/lib/groups-data";
@@ -82,13 +82,9 @@ export default async function InvitePage({ params }: { params: Promise<{ code: s
         preview={found?.preview ?? null}
         signedIn={user !== null}
         loginHref={groupInviteLoginHref(code)}
-        habits={
-          groups?.ok && candidates?.ok
-            ? eligibleGroupHabits(candidates.data, linkedHabitIds(groups.data), {
-                requiresPhoto: found?.preview.commitment.requiresPhoto ?? false,
-              })
-            : []
-        }
+        habits={[]}
+        candidates={groups?.ok && candidates?.ok ? candidates.data : []}
+        linkedIds={groups?.ok ? [...linkedHabitIds(groups.data)] : []}
         code={code}
         groupHref={found?.memberGroupId ? `/grupos/${found.memberGroupId}` : "/grupos"}
         alreadyMember={member}

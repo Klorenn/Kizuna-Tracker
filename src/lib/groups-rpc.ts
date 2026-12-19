@@ -1,5 +1,5 @@
-import type { GroupCommitment, GroupWallCursor } from '@/lib/groups-contract'
-import type { Database } from '@/lib/supabase/database.types'
+import type { GroupCommitment, GroupReto, GroupWallCursor } from '@/lib/groups-contract'
+import type { Database, Json } from '@/lib/supabase/database.types'
 
 /**
  * The single seam over the Grupos RPCs (migrations 0023 and 0024, generated types). Nothing else in the app calls `supabase.rpc` for groups. The function names and argument names are
@@ -36,7 +36,10 @@ export type GroupDetailRow = Nullable<
 >
 
 export type GroupBoardDbRow = Nullable<Omit<Row<'group_board'>, 'role'> & { role: GroupRoleValue }, 'avatar_path' | 'avatar_preset'>
-export type GroupWallDbRow = Nullable<Row<'group_wall'>, 'avatar_path' | 'avatar_preset' | 'photo_path'>
+export type GroupWallDbRow = Nullable<
+  Row<'group_wall'>,
+  'avatar_path' | 'avatar_preset' | 'photo_path' | 'amount' | 'unit' | 'my_vote' | 'approvals_needed'
+>
 export type GroupHistoryDbRow = Nullable<Row<'group_history'>, 'my_complied'>
 export type GroupWeekDetailDbRow = Nullable<Row<'group_week_detail'>, 'avatar_path' | 'avatar_preset'>
 
@@ -50,6 +53,8 @@ type Answers = {
   group_week_detail: GroupWeekDetailDbRow[]
   /** NULL (no exception) for an unknown, malformed, expired, used-up, archived or removed-before code (0024). */
   join_group: string | null
+  /** NULL (no exception) for a missing, private or archived group. */
+  join_public_group: string | null
   group_invite_preview_for: InvitePreviewForRow | null
 }
 type Answer<F extends keyof Fns> = F extends keyof Answers ? Answers[F] : Fns[F]['Returns']
@@ -87,12 +92,11 @@ export type CreateGroupArgs = {
   color: string
   /** Null when the description is empty. */
   description: string | null
-  commitmentName: string
-  commitmentIcon: string
-  targetPerWeek: number
-  requiresPhoto: boolean
+  reto: GroupReto
   habitId: string
 }
+
+export type GroupRetoLink = { reto_id: string; habit_id: string }
 
 export type GroupFieldsArgs = { name: string; icon: string; color: string; description: string | null }
 
@@ -104,10 +108,7 @@ export const createGroup = (c: GroupsClient, a: CreateGroupArgs) =>
     p_icon: a.icon,
     p_color: a.color,
     p_description: a.description,
-    p_commitment_name: a.commitmentName,
-    p_commitment_icon: a.commitmentIcon,
-    p_target_per_week: a.targetPerWeek,
-    p_requires_photo: a.requiresPhoto,
+    p_reto: a.reto as unknown as Json,
     p_habit_id: a.habitId,
   })
 
@@ -135,8 +136,28 @@ export const archiveGroup = (c: GroupsClient, groupId: string) => call(c, 'archi
 export const createGroupInvite = (c: GroupsClient, groupId: string) =>
   call(c, 'create_group_invite', { p_group_id: groupId })
 
-export const joinGroup = (c: GroupsClient, code: string, habitId: string) =>
-  call(c, 'join_group', { p_code: code, p_habit_id: habitId })
+export const joinGroup = (c: GroupsClient, code: string, links: GroupRetoLink[]) =>
+  call(c, 'join_group', { p_code: code, p_links: links as unknown as Json })
+
+export const joinPublicGroup = (c: GroupsClient, groupId: string, links: GroupRetoLink[]) =>
+  call(c, 'join_public_group', { p_group_id: groupId, p_links: links as unknown as Json })
+
+export const setGroupVisibility = (c: GroupsClient, groupId: string, visibility: string) =>
+  call(c, 'set_group_visibility', { p_group_id: groupId, p_visibility: visibility })
+
+export const addGroupReto = (c: GroupsClient, groupId: string, reto: GroupReto) =>
+  call(c, 'add_group_reto', { p_group_id: groupId, p_reto: reto as unknown as Json })
+
+/** Resolves the Monday the change takes effect (a "YYYY-MM-DD" string). */
+export const setGroupReto = (c: GroupsClient, retoId: string, reto: GroupReto) =>
+  call(c, 'set_group_reto', { p_reto_id: retoId, p_reto: reto as unknown as Json })
+
+/** Resolves the Monday the archive takes effect (a "YYYY-MM-DD" string). */
+export const archiveGroupReto = (c: GroupsClient, retoId: string) =>
+  call(c, 'archive_group_reto', { p_reto_id: retoId })
+
+export const linkGroupReto = (c: GroupsClient, retoId: string, habitId: string) =>
+  call(c, 'link_group_reto', { p_reto_id: retoId, p_habit_id: habitId })
 
 export const leaveGroup = (c: GroupsClient, groupId: string) => call(c, 'leave_group', { p_group_id: groupId })
 
@@ -146,6 +167,9 @@ export const removeGroupMember = (c: GroupsClient, groupId: string, userId: stri
 export const setGroupAdmin = (c: GroupsClient, groupId: string, userId: string, admin: boolean) =>
   call(c, 'set_group_admin', { p_group_id: groupId, p_user_id: userId, p_admin: admin })
 
+export const voteGroupPhoto = (c: GroupsClient, groupId: string, checkinId: string, vote: string) =>
+  call(c, 'vote_group_photo', { p_group_id: groupId, p_checkin_id: checkinId, p_vote: vote })
+
 // reads ----------------------------------------------------------------------------------------------------------------
 
 export const myGroups = (c: GroupsClient) => call(c, 'my_groups')
@@ -153,6 +177,12 @@ export const myGroups = (c: GroupsClient) => call(c, 'my_groups')
 /** `group_detail` returns a set with one row (none for a stranger). */
 export const groupDetail = (c: GroupsClient, groupId: string) =>
   call(c, 'group_detail', { p_group_id: groupId })
+
+export const exploreGroups = (c: GroupsClient, query: string | null, limit: number, offset: number) =>
+  call(c, 'explore_groups', { p_query: query, p_limit: limit, p_offset: offset })
+
+export const groupPublicPreview = (c: GroupsClient, groupId: string) =>
+  call(c, 'group_public_preview', { p_group_id: groupId })
 
 export const groupBoard = (c: GroupsClient, groupId: string) =>
   call(c, 'group_board', { p_group_id: groupId })
@@ -197,6 +227,7 @@ export type InvitePreviewForRow = {
   requires_photo: boolean
   member_count: number
   full: boolean
+  retos?: unknown
   member?: boolean
   group_id?: string
 }

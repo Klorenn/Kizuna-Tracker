@@ -57,7 +57,9 @@ final class PayloadCache {
         try {
             JSONArray habits = new JSONArray();
             for (WidgetPayload.Habit h : p.habits) {
-                habits.put(new JSONObject().put("id", h.id).put("name", h.name).put("kind", h.kind));
+                JSONObject row = new JSONObject().put("id", h.id).put("name", h.name).put("kind", h.kind);
+                if (!h.action.isEmpty()) row.put("action", h.action);
+                habits.put(row);
             }
             return new JSONObject()
                     .put("v", WidgetPayload.VERSION)

@@ -1,6 +1,5 @@
-import { TZDate } from "@date-fns/tz";
-import { format } from "date-fns";
 import { shiftMonth } from "@/domain/calendar";
+import { formatInZone } from "@/domain/dates";
 import type { WeightEntry } from "@/domain/body";
 import { CARDIO_KINDS, type CardioEntry, type CardioKind } from "@/domain/cardio";
 import {
@@ -168,7 +167,7 @@ const toMedia = (m: MediaRow): MediaItem => ({
 const MEDIA_COLUMNS = "id,title,kind,total_seasons,total_episodes,runtime_min,status,finished_on";
 const toCardioKind = (raw: string): CardioKind =>
   (CARDIO_KINDS as readonly string[]).includes(raw) ? (raw as CardioKind) : "other";
-const localTimeOfDay = (iso: string, tz: string) => format(new TZDate(new Date(iso), tz), "H:mm");
+const localTimeOfDay = (iso: string, tz: string) => formatInZone(new Date(iso), tz, "H:mm");
 
 // The one-line texts live in the pure `log-text` module (client components use them); kept
 // reachable from here for the server code that already imports them.

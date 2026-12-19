@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { GroupDraft } from '@/lib/groups-contract'
+import type { GroupDraft, GroupRetoHabitChoice } from '@/lib/groups-contract'
 
 type Result = { data?: unknown; error?: { message: string; code?: string } | null }
 const ME = '11111111-1111-4111-8111-111111111111'
@@ -85,15 +85,34 @@ import * as actions from '@/app/(app)/grupos/actions'
 const GENERIC = 'No pudimos completar la acción. Inténtalo de nuevo.'
 const SIGN_IN = 'Inicia sesión para continuar.'
 
+const RETO_A = '77777777-7777-4777-8777-777777777777'
+const RETO_B = '88888888-8888-4888-8888-888888888888'
+const marcaReto = (over: Record<string, unknown> = {}) => ({
+  kind: 'marca' as const,
+  name: 'Ir al gym',
+  icon: 'barbell',
+  targetPerWeek: 3,
+  requiresPhoto: false,
+  approvalsNeeded: 1,
+  ...over,
+})
+const liveReto = (over: Record<string, unknown> = {}) => ({
+  id: RETO_A,
+  sortOrder: 0,
+  next: null,
+  ...marcaReto(),
+  ...over,
+})
 const draft = (over: Partial<GroupDraft> = {}): GroupDraft => ({
   name: 'Gym de los lunes',
   icon: 'barbell',
   color: 'rosa',
   description: '',
-  commitment: { name: 'Ir al gym', icon: 'barbell', targetPerWeek: 3, requiresPhoto: false },
+  reto: marcaReto(),
   habit: { kind: 'create' },
   ...over,
 })
+const linksFor = (habit: GroupDraft['habit'] = { kind: 'create' }): GroupRetoHabitChoice[] => [{ retoId: RETO_A, habit }]
 const summary = (over: Record<string, unknown> = {}) => ({
   id: G,
   name: 'Gym',
@@ -122,6 +141,7 @@ const PREVIEW = {
   commitment: { name: 'Ir al gym', icon: 'barbell', targetPerWeek: 3, requiresPhoto: false },
   memberCount: 3,
   full: false,
+  retos: [liveReto()],
 }
 const found = (over: Record<string, unknown> = {}, memberGroupId: string | null = null) => ({
   kind: 'found',
@@ -163,12 +183,17 @@ const ALL: [string, () => Promise<unknown>][] = [
   ['setCommitment', () => actions.setCommitment(G, { name: 'Gym', icon: 'barbell', targetPerWeek: 3, requiresPhoto: false })],
   ['archive', () => actions.archive(G)],
   ['createInvite', () => actions.createInvite(G)],
-  ['join', () => actions.join(CODE, { kind: 'create' })],
+  ['join', () => actions.join(CODE, linksFor())],
   ['leave', () => actions.leave(G)],
   ['removeMember', () => actions.removeMember(G, OTHER)],
   ['setAdmin', () => actions.setAdmin(G, OTHER, true)],
   ['loadMoreWall', () => actions.loadMoreWall(G, { before: '2026-11-22T10:00:00Z', beforeId: OTHER })],
   ['loadWeek', () => actions.loadWeek(G, '2026-11-16')],
+  ['addReto', () => actions.addReto(G, marcaReto())],
+  ['setReto', () => actions.setReto(G, RETO_A, marcaReto())],
+  ['archiveReto', () => actions.archiveReto(G, RETO_A)],
+  ['linkReto', () => actions.linkReto(G, RETO_A, { kind: 'habit', habitId: OWN_HABIT })],
+  ['votePhoto', () => actions.votePhoto(G, OTHER, 'o')],
 ]
 
 describe.each(ALL)('%s: calls requireUser first', (_name, run) => {
@@ -187,6 +212,11 @@ describe.each(ALL)('%s: calls requireUser first', (_name, run) => {
       join_group: { data: G },
       create_group_invite: { data: CODE },
       set_group_commitment: { data: '2026-11-30' },
+      add_group_reto: { data: RETO_B },
+      set_group_reto: { data: '2026-11-30' },
+      archive_group_reto: { data: '2026-11-30' },
+      link_group_reto: { data: null },
+      group_detail: { data: [] },
       group_wall: { data: [] },
       group_week_detail: { data: [] },
     })
@@ -198,7 +228,7 @@ describe.each(ALL)('%s: calls requireUser first', (_name, run) => {
 describe('the module exports exactly the GroupActions members', () => {
   it('has the eleven actions as functions', () => {
     expect(Object.keys(actions).sort()).toEqual(
-      ['archive', 'create', 'createInvite', 'join', 'leave', 'loadMoreWall', 'loadWeek', 'removeMember', 'setAdmin', 'setCommitment', 'update'].sort(),
+      ['addReto', 'archive', 'archiveReto', 'create', 'createInvite', 'join', 'joinPublic', 'leave', 'linkReto', 'loadMoreExplore', 'loadMoreWall', 'loadWeek', 'removeMember', 'setAdmin', 'setCommitment', 'setReto', 'setVisibility', 'update', 'votePhoto'].sort(),
     )
     for (const f of Object.values(actions)) expect(typeof f).toBe('function')
   })
@@ -228,17 +258,14 @@ describe('create', () => {
       p_icon: 'barbell',
       p_color: 'rosa',
       p_description: null,
-      p_commitment_name: 'Ir al gym',
-      p_commitment_icon: 'barbell',
-      p_target_per_week: 3,
-      p_requires_photo: false,
+      p_reto: expect.objectContaining({ kind: 'marca', name: 'Ir al gym', icon: 'barbell', targetPerWeek: 3, requiresPhoto: false }),
       p_habit_id: NEW_HABIT,
     })
   })
 
   it('the habit copies the commitment: every day, with photo', async () => {
     answers({ create_group: { data: G } })
-    await actions.create(draft({ commitment: { name: 'Correr', icon: 'sneaker-move', targetPerWeek: 7, requiresPhoto: true } }))
+    await actions.create(draft({ reto: marcaReto({ name: 'Correr', icon: 'sneaker-move', targetPerWeek: 7, requiresPhoto: true }) }))
     expect(createHabit).toHaveBeenCalledWith(expect.objectContaining({ name: 'Correr', frequency: { type: 'daily' }, requiresPhoto: true, icon: 'sneaker-move' }))
   })
 
@@ -253,24 +280,26 @@ describe('create', () => {
     await expect(actions.create(draft({ habit: { kind: 'habit', habitId: OWN_HABIT } }))).resolves.toEqual({ ok: true, data: { id: G } })
     expect(createHabit).not.toHaveBeenCalled()
     expect(rpc).toHaveBeenCalledWith('create_group', expect.objectContaining({ p_habit_id: OWN_HABIT }))
-    expect(revalidated()).toEqual(['/', '/grupos', `/grupos/${G}`])
+    expect(revalidated()).toEqual(['/', '/grupos', `/grupos/${G}`, '/grupos/explorar'])
   })
 
   it('with a new habit, createHabit already revalidated Hoy: only the group pages are revalidated here (no double render)', async () => {
     answers({ create_group: { data: G } })
     await actions.create(draft())
-    expect(revalidated()).toEqual(['/grupos', `/grupos/${G}`])
+    expect(revalidated()).toEqual(['/grupos', `/grupos/${G}`, '/grupos/explorar'])
   })
 
   describe('validation happens on the server, before anything is created', () => {
     const bad: [string, GroupDraft, string][] = [
       ['short name', draft({ name: 'ab' }), 'El nombre debe tener entre 3 y 40 letras.'],
       ['long name', draft({ name: 'x'.repeat(41) }), 'El nombre debe tener entre 3 y 40 letras.'],
-      ['empty commitment', draft({ commitment: { name: ' ', icon: 'barbell', targetPerWeek: 3, requiresPhoto: false } }), 'Escribe el compromiso del grupo.'],
-      ['target 0', draft({ commitment: { name: 'x', icon: 'barbell', targetPerWeek: 0, requiresPhoto: false } }), 'Elige entre 1 y 7 veces por semana.'],
-      ['target 8', draft({ commitment: { name: 'x', icon: 'barbell', targetPerWeek: 8, requiresPhoto: false } }), 'Elige entre 1 y 7 veces por semana.'],
+      ['empty reto', draft({ reto: marcaReto({ name: ' ' }) }), 'Escribe el reto del grupo.'],
+      ['long reto', draft({ reto: marcaReto({ name: 'x'.repeat(41) }) }), 'El reto puede tener hasta 40 letras.'],
+      ['target 0', draft({ reto: marcaReto({ name: 'x', targetPerWeek: 0 }) }), 'Elige entre 1 y 7 veces por semana.'],
+      ['target 8', draft({ reto: marcaReto({ name: 'x', targetPerWeek: 8 }) }), 'Elige entre 1 y 7 veces por semana.'],
       ['unknown icon', draft({ icon: 'skull' }), 'Revisa los datos del grupo.'],
       ['unknown colour', draft({ color: 'neon' }), 'Revisa los datos del grupo.'],
+      ['unknown reto icon', draft({ reto: marcaReto({ icon: 'skull' }) }), 'Revisa los datos del grupo.'],
       ['habit id not a uuid', draft({ habit: { kind: 'habit', habitId: 'x' } }), 'Revisa los datos del grupo.'],
     ]
     it.each(bad)('%s', async (_n, d, error) => {
@@ -377,6 +406,25 @@ describe('create', () => {
     const r = await actions.create(draft({ habit: { kind: 'habit', habitId: OWN_HABIT } }))
     expect(r).toEqual({ ok: false, error: GENERIC })
   })
+
+  it('a public create switches visibility after the group exists', async () => {
+    answers({ create_group: { data: G }, set_group_visibility: { data: null } })
+    await expect(actions.create(draft({ visibility: 'public' }))).resolves.toEqual({ ok: true, data: { id: G } })
+    expect(rpc).toHaveBeenCalledWith('set_group_visibility', { p_group_id: G, p_visibility: 'public' })
+  })
+
+  it('a public create still succeeds when set_group_visibility fails after the group exists', async () => {
+    answers({ create_group: { data: G }, set_group_visibility: { data: null, error: { message: 'group_not_found' } } })
+    await expect(actions.create(draft({ visibility: 'public' }))).resolves.toEqual({ ok: true, data: { id: G } })
+    expect(rpc).toHaveBeenCalledWith('set_group_visibility', { p_group_id: G, p_visibility: 'public' })
+    expect(revalidated()).toEqual(['/grupos', `/grupos/${G}`, '/grupos/explorar'])
+  })
+
+  it('a private create does not switch visibility', async () => {
+    answers({ create_group: { data: G } })
+    await actions.create(draft())
+    expect(rpc).not.toHaveBeenCalledWith('set_group_visibility', expect.anything())
+  })
 })
 
 describe('an exception inside create/join is the generic retry copy, after the same re-read and clean-up decision', () => {
@@ -394,7 +442,7 @@ describe('an exception inside create/join is the generic retry copy, after the s
 
   it('the group call throwing with no membership: deletes the habit created here (scoped) and returns the generic copy', async () => {
     answers({ join_group: () => { throw new Error('socket') }, my_groups: { data: [] } })
-    await expect(actions.join(CODE, { kind: 'create' })).resolves.toEqual({ ok: false, error: GENERIC })
+    await expect(actions.join(CODE, linksFor())).resolves.toEqual({ ok: false, error: GENERIC })
     expect(deleteEqs).toEqual([['id', NEW_HABIT], ['user_id', ME]])
   })
 
@@ -424,20 +472,20 @@ describe('an exception inside create/join is the generic retry copy, after the s
 describe('join', () => {
   it('"Crear": habit first, then join_group with the code and that habit', async () => {
     answers({ join_group: { data: G } })
-    await expect(actions.join(CODE, { kind: 'create' })).resolves.toEqual({ ok: true, data: { id: G } })
+    await expect(actions.join(CODE, linksFor())).resolves.toEqual({ ok: true, data: { id: G } })
     expect(log).toEqual(['requireUser', 'lookup', 'createHabit', 'rpc:join_group'])
     // the lookup is counted per person (10 per hour) and the viewer is the session's, never the request's
     expect(lookupInvite).toHaveBeenCalledWith(expect.objectContaining({ code: CODE, viewerId: ME, key: `gjoin:user:${ME}`, limit: 10, windowSeconds: 3600 }))
-    expect(rpc).toHaveBeenCalledWith('join_group', { p_code: CODE, p_habit_id: NEW_HABIT })
+    expect(rpc).toHaveBeenCalledWith('join_group', { p_code: CODE, p_links: [{ reto_id: RETO_A, habit_id: NEW_HABIT }] })
     expect(revalidated()).toEqual(['/grupos', `/grupos/${G}`])
   })
 
   it('the new habit is built from the commitment the invitation shows (read through the preview), never from the client', async () => {
-    lookupInvite.mockResolvedValue(found({ color: 'salvia', commitment: { name: 'Correr', icon: 'sneaker-move', targetPerWeek: 7, requiresPhoto: true } }))
+    lookupInvite.mockResolvedValue(found({ color: 'salvia', retos: [liveReto({ name: 'Correr', icon: 'sneaker-move', targetPerWeek: 7, requiresPhoto: true })] }))
     answers({
       join_group: { data: G },
     })
-    await actions.join(CODE, { kind: 'create' })
+    await actions.join(CODE, linksFor())
     expect(createHabit).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Correr', icon: 'sneaker-move', frequency: { type: 'daily' }, requiresPhoto: true, color: 'salvia' }),
     )
@@ -445,71 +493,71 @@ describe('join', () => {
 
   it.each(['k7qm4pxd', 'K7QM-4PXD', ' k7qm 4pxd '])('a code typed as %j is normalised before the database sees it', async (typed) => {
     answers({ join_group: { data: G } })
-    await actions.join(typed, { kind: 'habit', habitId: OWN_HABIT })
-    expect(rpc).toHaveBeenCalledWith('join_group', { p_code: CODE, p_habit_id: OWN_HABIT })
+    await actions.join(typed, linksFor({ kind: 'habit', habitId: OWN_HABIT }))
+    expect(rpc).toHaveBeenCalledWith('join_group', { p_code: CODE, p_links: [{ reto_id: RETO_A, habit_id: OWN_HABIT }] })
   })
 
   it('a link that no longer works stops before creating a habit', async () => {
     lookupInvite.mockResolvedValue({ kind: 'gone' })
-    await expect(actions.join(CODE, { kind: 'create' })).resolves.toEqual({ ok: false, error: 'Este enlace ya no sirve. Pide uno nuevo.' })
+    await expect(actions.join(CODE, linksFor())).resolves.toEqual({ ok: false, error: 'Este enlace ya no sirve. Pide uno nuevo.' })
     expect(createHabit).not.toHaveBeenCalled()
   })
 
   it('a full group stops before creating a habit', async () => {
     lookupInvite.mockResolvedValue(found({ memberCount: 50, full: true }))
-    await expect(actions.join(CODE, { kind: 'create' })).resolves.toEqual({ ok: false, error: 'Este grupo está completo.' })
+    await expect(actions.join(CODE, linksFor())).resolves.toEqual({ ok: false, error: 'Este grupo está completo.' })
     expect(createHabit).not.toHaveBeenCalled()
   })
 
   it('if the preview cannot be read, it fails without creating a habit', async () => {
     lookupInvite.mockResolvedValue({ kind: 'failed' })
-    await expect(actions.join(CODE, { kind: 'create' })).resolves.toEqual({ ok: false, error: GENERIC })
+    await expect(actions.join(CODE, linksFor())).resolves.toEqual({ ok: false, error: GENERIC })
     expect(createHabit).not.toHaveBeenCalled()
   })
 
   it('over the attempt limit: the limiter copy, and no habit is created', async () => {
     lookupInvite.mockResolvedValue({ kind: 'blocked' })
-    await expect(actions.join(CODE, { kind: 'create' })).resolves.toEqual({ ok: false, error: 'Demasiados intentos. Prueba de nuevo en unos minutos.' })
+    await expect(actions.join(CODE, linksFor())).resolves.toEqual({ ok: false, error: 'Demasiados intentos. Prueba de nuevo en unos minutos.' })
     expect(createHabit).not.toHaveBeenCalled()
     expect(rpc).not.toHaveBeenCalled()
   })
 
   it('the person is already a member (the database says so): that copy, no habit, no join', async () => {
     lookupInvite.mockResolvedValue(found({}, G))
-    await expect(actions.join(CODE, { kind: 'create' })).resolves.toEqual({ ok: false, error: 'Ya eres parte de este grupo.' })
+    await expect(actions.join(CODE, linksFor())).resolves.toEqual({ ok: false, error: 'Ya eres parte de este grupo.' })
     expect(createHabit).not.toHaveBeenCalled()
     expect(rpc).not.toHaveBeenCalled()
   })
 
   it('join_group answers NULL (no exception): the link no longer works', async () => {
     answers({ join_group: { data: null, error: null }, my_groups: { data: [] } })
-    await expect(actions.join(CODE, { kind: 'habit', habitId: OWN_HABIT })).resolves.toEqual({ ok: false, error: 'Este enlace ya no sirve. Pide uno nuevo.' })
+    await expect(actions.join(CODE, linksFor({ kind: 'habit', habitId: OWN_HABIT }))).resolves.toEqual({ ok: false, error: 'Este enlace ya no sirve. Pide uno nuevo.' })
     expect(log).not.toContain('habits.delete')
   })
 
   it('join_group answers NULL after "Crear": the same copy, and the habit this call made is cleaned up', async () => {
     answers({ join_group: { data: null, error: null }, my_groups: { data: [] } })
-    await expect(actions.join(CODE, { kind: 'create' })).resolves.toEqual({ ok: false, error: 'Este enlace ya no sirve. Pide uno nuevo.' })
+    await expect(actions.join(CODE, linksFor())).resolves.toEqual({ ok: false, error: 'Este enlace ya no sirve. Pide uno nuevo.' })
     expect(log).toContain('habits.delete')
   })
 
-  it('with a chosen habit: no preview, no creation, Hoy revalidated once', async () => {
+  it('with a chosen habit: preview for the live retos, no creation, Hoy revalidated once', async () => {
     answers({ join_group: { data: G } })
-    await expect(actions.join(CODE, { kind: 'habit', habitId: OWN_HABIT })).resolves.toEqual({ ok: true, data: { id: G } })
-    expect(log).toEqual(['requireUser', 'rpc:join_group'])
-    expect(rpc).toHaveBeenCalledWith('join_group', { p_code: CODE, p_habit_id: OWN_HABIT })
+    await expect(actions.join(CODE, linksFor({ kind: 'habit', habitId: OWN_HABIT }))).resolves.toEqual({ ok: true, data: { id: G } })
+    expect(log).toEqual(['requireUser', 'lookup', 'rpc:join_group'])
+    expect(rpc).toHaveBeenCalledWith('join_group', { p_code: CODE, p_links: [{ reto_id: RETO_A, habit_id: OWN_HABIT }] })
     expect(revalidated()).toEqual(['/', '/grupos', `/grupos/${G}`])
   })
 
   it.each(['', 'short', "'; drop table groups; --------", 'x'.repeat(300), 5, null])('refuses a code with the wrong shape: %j', async (code) => {
-    await expect(actions.join(code as string, { kind: 'create' })).resolves.toEqual({ ok: false, error: 'Este enlace ya no sirve. Pide uno nuevo.' })
+    await expect(actions.join(code as string, linksFor())).resolves.toEqual({ ok: false, error: 'Este enlace ya no sirve. Pide uno nuevo.' })
     expect(rpc).not.toHaveBeenCalled()
     expect(createHabit).not.toHaveBeenCalled()
   })
 
   it('refuses a malformed habit choice', async () => {
-    await expect(actions.join(CODE, { kind: 'habit', habitId: 'x' })).resolves.toEqual({ ok: false, error: 'Revisa los datos del grupo.' })
-    await expect(actions.join(CODE, undefined as never)).resolves.toEqual({ ok: false, error: 'Revisa los datos del grupo.' })
+    await expect(actions.join(CODE, linksFor({ kind: 'habit', habitId: 'x' }))).resolves.toEqual({ ok: false, error: 'Revisa los datos del grupo.' })
+    await expect(actions.join(CODE, undefined as never)).resolves.toEqual({ ok: false, error: 'Elige uno de tus hábitos.' })
     expect(rpc).not.toHaveBeenCalled()
   })
 
@@ -526,19 +574,19 @@ describe('join', () => {
     ['something_else', GENERIC],
   ])('maps %s', async (code, error) => {
     answers({ join_group: { data: null, error: { message: code } } })
-    await expect(actions.join(CODE, { kind: 'habit', habitId: OWN_HABIT })).resolves.toEqual({ ok: false, error })
+    await expect(actions.join(CODE, linksFor({ kind: 'habit', habitId: OWN_HABIT }))).resolves.toEqual({ ok: false, error })
   })
 
   describe('"Crear" and the join fails', () => {
     it('re-reads; if the membership exists with that habit, success without deleting', async () => {
       answers({ join_group: { data: null, error: { message: 'fetch failed' } }, my_groups: { data: [summary({ my_habit_id: NEW_HABIT })] } })
-      await expect(actions.join(CODE, { kind: 'create' })).resolves.toEqual({ ok: true, data: { id: G } })
+      await expect(actions.join(CODE, linksFor())).resolves.toEqual({ ok: true, data: { id: G } })
       expect(log).not.toContain('habits.delete')
     })
 
     it('otherwise deletes the habit this call created (scoped) and explains the failure', async () => {
       answers({ join_group: { data: null, error: { message: 'already_member' } }, my_groups: { data: [summary({ my_habit_id: OWN_HABIT })] } })
-      await expect(actions.join(CODE, { kind: 'create' })).resolves.toEqual({ ok: false, error: 'Ya eres parte de este grupo.' })
+      await expect(actions.join(CODE, linksFor())).resolves.toEqual({ ok: false, error: 'Ya eres parte de este grupo.' })
       expect(deleteEqs).toEqual([
         ['id', NEW_HABIT],
         ['user_id', ME],
@@ -547,7 +595,7 @@ describe('join', () => {
 
     it('a failed re-read keeps the habit and says so', async () => {
       answers({ join_group: { data: null, error: { message: 'x' } }, my_groups: { data: null, error: { message: 'boom' } } })
-      const r = await actions.join(CODE, { kind: 'create' })
+      const r = await actions.join(CODE, linksFor())
       expect(r.ok).toBe(false)
       expect(!r.ok && r.error).toContain('Creamos «Ir al gym» en tus hábitos')
       expect(log).not.toContain('habits.delete')
@@ -556,7 +604,7 @@ describe('join', () => {
     it('a failed delete says the habit stays', async () => {
       deleteResult = { data: [], error: null }
       answers({ join_group: { data: null, error: { message: 'group_full' } }, my_groups: { data: [] } })
-      const r = await actions.join(CODE, { kind: 'create' })
+      const r = await actions.join(CODE, linksFor())
       expect(!r.ok && r.error).toBe('Este grupo está completo. Creamos «Ir al gym» en tus hábitos; puedes archivarlo.')
     })
   })
@@ -763,6 +811,15 @@ describe('loadMoreWall', () => {
     local_date: '2026-11-21',
     photo_path: null,
     created_at: `2026-11-21T10:0${n}:00Z`,
+    reto_id: RETO_A,
+    kind: 'marca',
+    amount: null,
+    unit: null,
+    o_count: 0,
+    x_count: 0,
+    my_vote: null,
+    approvals_needed: null,
+    photo_counts: true,
   })
 
   it('returns the next page and cursor, asking for one extra row, with the caller session', async () => {
@@ -796,13 +853,35 @@ describe('loadMoreWall', () => {
 describe('loadWeek', () => {
   it('returns the members of the week', async () => {
     answers({
-      group_week_detail: { data: [{ user_id: OTHER, username: 'ana', display_name: 'Ana', avatar_path: null, avatar_preset: 1, done: 3, target: 3, complied: true }] },
+      group_week_detail: {
+        data: [{
+          user_id: OTHER,
+          username: 'ana',
+          display_name: 'Ana',
+          avatar_path: null,
+          avatar_preset: 1,
+          done: 3,
+          target: 3,
+          complied: true,
+          retos: [{ reto_id: RETO_A, kind: 'marca', name: 'Ir al gym', linked: true, done: 3, target: 3, complied: true }],
+        }],
+      },
     })
     const r = await actions.loadWeek(G, '2026-11-16')
     expect(rpc).toHaveBeenCalledWith('group_week_detail', { p_group_id: G, p_week_start: '2026-11-16' })
     expect(r).toEqual({
       ok: true,
-      data: [{ userId: OTHER, username: 'ana', displayName: 'Ana', avatarPath: null, avatarPreset: 1, done: 3, target: 3, complied: true }],
+      data: [{
+        userId: OTHER,
+        username: 'ana',
+        displayName: 'Ana',
+        avatarPath: null,
+        avatarPreset: 1,
+        done: 3,
+        target: 3,
+        complied: true,
+        retos: [{ retoId: RETO_A, kind: 'marca', name: 'Ir al gym', linked: true, done: 3, target: 3, complied: true }],
+      }],
     })
   })
   it('refuses a week that is not a date', async () => {
@@ -816,6 +895,121 @@ describe('loadWeek', () => {
   })
 })
 
+describe('addReto, setReto, archiveReto, linkReto', () => {
+  it('addReto calls add_group_reto and returns the new id', async () => {
+    answers({ add_group_reto: { data: RETO_B } })
+    await expect(actions.addReto(G, marcaReto())).resolves.toEqual({ ok: true, data: { id: RETO_B } })
+    expect(rpc).toHaveBeenCalledWith('add_group_reto', { p_group_id: G, p_reto: marcaReto() })
+  })
+
+  it('setReto returns the Monday and maps reto_kind_locked', async () => {
+    answers({ set_group_reto: { data: '2026-11-30' } })
+    await expect(actions.setReto(G, RETO_A, marcaReto())).resolves.toEqual({ ok: true, data: { effectiveFrom: '2026-11-30' } })
+    answers({ set_group_reto: { data: null, error: { message: 'reto_kind_locked' } } })
+    await expect(actions.setReto(G, RETO_A, marcaReto())).resolves.toEqual({ ok: false, error: 'El tipo de reto no se puede cambiar.' })
+  })
+
+  it('archiveReto maps last_reto', async () => {
+    answers({ archive_group_reto: { data: null, error: { message: 'last_reto' } } })
+    await expect(actions.archiveReto(G, RETO_A)).resolves.toEqual({ ok: false, error: 'El grupo necesita al menos un reto.' })
+  })
+
+  it('addReto maps reto_limit', async () => {
+    answers({ add_group_reto: { data: null, error: { message: 'reto_limit' } } })
+    await expect(actions.addReto(G, marcaReto())).resolves.toEqual({ ok: false, error: 'Un grupo puede tener hasta 5 retos.' })
+  })
+
+  it('linkReto reads the group, links the chosen habit and revalidates Hoy', async () => {
+    answers({
+      group_detail: {
+        data: [
+          {
+            id: G,
+            name: 'Gym',
+            icon: 'barbell',
+            color: 'rosa',
+            description: null,
+            commitment_name: 'Ir al gym',
+            commitment_icon: 'barbell',
+            target_per_week: 3,
+            requires_photo: false,
+            next_commitment_name: null,
+            next_commitment_icon: null,
+            next_target_per_week: null,
+            next_requires_photo: null,
+            next_effective_from: null,
+            my_role: 'member',
+            my_habit_id: OWN_HABIT,
+            streak: 0,
+            member_count: 1,
+            archived_at: null,
+            retos: [{ ...liveReto(), id: RETO_A }],
+            pending_links: [RETO_A],
+            visibility: 'private',
+          },
+        ],
+      },
+      link_group_reto: { data: null },
+    })
+    await expect(actions.linkReto(G, RETO_A, { kind: 'habit', habitId: OWN_HABIT })).resolves.toEqual({ ok: true, data: undefined })
+    expect(rpc).toHaveBeenCalledWith('link_group_reto', { p_reto_id: RETO_A, p_habit_id: OWN_HABIT })
+    expect(revalidated()).toEqual(['/', '/grupos', `/grupos/${G}`])
+  })
+})
+
+describe('votePhoto', () => {
+  it('calls vote_group_photo and revalidates the group and Hoy', async () => {
+    answers({ vote_group_photo: { data: null } })
+    await expect(actions.votePhoto(G, OTHER, 'o')).resolves.toEqual({ ok: true, data: undefined })
+    expect(rpc).toHaveBeenCalledWith('vote_group_photo', { p_group_id: G, p_checkin_id: OTHER, p_vote: 'o' })
+    expect(revalidated()).toEqual(['/', '/grupos', `/grupos/${G}`])
+  })
+
+  it('maps cannot_vote_own and vote_closed', async () => {
+    answers({ vote_group_photo: { data: null, error: { message: 'cannot_vote_own' } } })
+    await expect(actions.votePhoto(G, OTHER, 'x')).resolves.toEqual({ ok: false, error: 'No puedes votar tu propia foto.' })
+    answers({ vote_group_photo: { data: null, error: { message: 'vote_closed' } } })
+    await expect(actions.votePhoto(G, OTHER, 'o')).resolves.toEqual({ ok: false, error: 'La votación de esta foto ya cerró.' })
+  })
+
+  it('refuses a bad id before the RPC', async () => {
+    await expect(actions.votePhoto('x', OTHER, 'o')).resolves.toEqual({ ok: false, error: 'No encontramos ese grupo.' })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+})
+
+describe('setVisibility and joinPublic', () => {
+  const publicPreview = {
+    id: G,
+    name: 'Gym',
+    icon: 'barbell',
+    color: 'rosa',
+    description: null,
+    retos: [liveReto()],
+    member_count: 3,
+    full: false,
+  }
+
+  it('setVisibility calls set_group_visibility and revalidates explore', async () => {
+    answers({ set_group_visibility: { data: null } })
+    await expect(actions.setVisibility(G, 'public')).resolves.toEqual({ ok: true, data: undefined })
+    expect(rpc).toHaveBeenCalledWith('set_group_visibility', { p_group_id: G, p_visibility: 'public' })
+    expect(revalidated()).toEqual(['/grupos', `/grupos/${G}`, `/grupos/${G}/vista`, '/grupos/explorar'])
+  })
+
+  it('joinPublic reads the preview, then join_public_group with one habit per reto', async () => {
+    answers({ group_public_preview: { data: [publicPreview] }, join_public_group: { data: G } })
+    await expect(actions.joinPublic(G, linksFor())).resolves.toEqual({ ok: true, data: { id: G } })
+    expect(rpc).toHaveBeenCalledWith('join_public_group', { p_group_id: G, p_links: [{ reto_id: RETO_A, habit_id: NEW_HABIT }] })
+  })
+
+  it('join_public_group answering null is a failed join', async () => {
+    answers({ group_public_preview: { data: [publicPreview] }, join_public_group: { data: null, error: null }, my_groups: { data: [] } })
+    await expect(actions.joinPublic(G, linksFor())).resolves.toEqual({ ok: false, error: 'No encontramos ese grupo.' })
+    expect(log).toContain('habits.delete')
+  })
+})
+
 // logging --------------------------------------------------------------------------------------------------------------
 
 describe('personal data is never logged', () => {
@@ -823,8 +1017,124 @@ describe('personal data is never logged', () => {
     const spies = (['log', 'error', 'warn', 'info'] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}))
     answers({ create_group: { data: null, error: { message: 'boom ana@example.com' } }, my_groups: { data: [] } })
     await actions.create(draft())
-    await actions.join(CODE, { kind: 'habit', habitId: OWN_HABIT })
+    await actions.join(CODE, linksFor({ kind: 'habit', habitId: OWN_HABIT }))
     for (const s of spies) expect(s).not.toHaveBeenCalled()
     spies.forEach((s) => s.mockRestore())
+  })
+})
+
+const CANTIDAD = {
+  kind: 'cantidad' as const,
+  name: 'Flexiones',
+  icon: 'barbell',
+  quantity: { unit: 'times' as const, label: null, target: 1, step: 1, display: 'base' as const, glassMl: 250 },
+}
+
+describe('Task 6: create with a cantidad reto and join per live reto', () => {
+  it('create with a cantidad reto calls create_group with kind: "cantidad"', async () => {
+    answers({ create_group: { data: G } })
+    await expect(
+      actions.create({
+        name: 'Flexiones diarias',
+        icon: 'barbell',
+        color: 'rosa',
+        description: '',
+        reto: CANTIDAD,
+        habit: { kind: 'create' },
+      }),
+    ).resolves.toEqual({ ok: true, data: { id: G } })
+    expect(createHabit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Flexiones',
+        logType: 'quantity',
+        quantity: CANTIDAD.quantity,
+        frequency: { type: 'daily' },
+        requiresPhoto: false,
+      }),
+    )
+    expect(rpc).toHaveBeenCalledWith(
+      'create_group',
+      expect.objectContaining({
+        p_reto: expect.objectContaining({ kind: 'cantidad', name: 'Flexiones' }),
+        p_habit_id: NEW_HABIT,
+      }),
+    )
+  })
+
+  it('join refuses to submit until every reto has a habit choice', async () => {
+    lookupInvite.mockResolvedValue(
+      found({
+        retos: [
+          liveReto(),
+          { id: RETO_B, kind: 'cantidad', name: 'Flexiones', icon: 'barbell', quantity: CANTIDAD.quantity, sortOrder: 1, next: null },
+        ],
+      }),
+    )
+    await expect(
+      actions.join(CODE, [{ retoId: RETO_A, habit: { kind: 'create' } }]),
+    ).resolves.toEqual({ ok: false, error: 'Elige uno de tus hábitos.' })
+    expect(createHabit).not.toHaveBeenCalled()
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('join with two Crear choices creates two habits and sends two p_links', async () => {
+    const NEW_HABIT_B = '99999999-9999-4999-8999-999999999999'
+    lookupInvite.mockResolvedValue(
+      found({
+        retos: [
+          liveReto(),
+          { id: RETO_B, kind: 'cantidad', name: 'Flexiones', icon: 'barbell', quantity: CANTIDAD.quantity, sortOrder: 1, next: null },
+        ],
+      }),
+    )
+    createHabit
+      .mockResolvedValueOnce({ ok: true, id: NEW_HABIT })
+      .mockResolvedValueOnce({ ok: true, id: NEW_HABIT_B })
+    answers({ join_group: { data: G } })
+    await expect(
+      actions.join(CODE, [
+        { retoId: RETO_A, habit: { kind: 'create' } },
+        { retoId: RETO_B, habit: { kind: 'create' } },
+      ]),
+    ).resolves.toEqual({ ok: true, data: { id: G } })
+    expect(createHabit).toHaveBeenCalledTimes(2)
+    expect(createHabit).toHaveBeenNthCalledWith(1, expect.objectContaining({ name: 'Ir al gym', logType: 'none' }))
+    expect(createHabit).toHaveBeenNthCalledWith(2, expect.objectContaining({ name: 'Flexiones', logType: 'quantity' }))
+    expect(rpc).toHaveBeenCalledWith('join_group', {
+      p_code: CODE,
+      p_links: [
+        { reto_id: RETO_A, habit_id: NEW_HABIT },
+        { reto_id: RETO_B, habit_id: NEW_HABIT_B },
+      ],
+    })
+  })
+
+  it('join with two Crear choices deletes both created habits when the RPC fails', async () => {
+    const NEW_HABIT_B = '99999999-9999-4999-8999-999999999999'
+    lookupInvite.mockResolvedValue(
+      found({
+        retos: [
+          liveReto(),
+          { id: RETO_B, kind: 'cantidad', name: 'Flexiones', icon: 'barbell', quantity: CANTIDAD.quantity, sortOrder: 1, next: null },
+        ],
+      }),
+    )
+    createHabit
+      .mockResolvedValueOnce({ ok: true, id: NEW_HABIT })
+      .mockResolvedValueOnce({ ok: true, id: NEW_HABIT_B })
+    answers({ join_group: { data: null, error: { message: 'group_full' } }, my_groups: { data: [] } })
+    await expect(
+      actions.join(CODE, [
+        { retoId: RETO_A, habit: { kind: 'create' } },
+        { retoId: RETO_B, habit: { kind: 'create' } },
+      ]),
+    ).resolves.toEqual({ ok: false, error: 'Este grupo está completo.' })
+    expect(log.filter((l) => l === 'habits.delete')).toHaveLength(2)
+    expect(deleteEqs).toEqual([
+      ['id', NEW_HABIT],
+      ['user_id', ME],
+      ['id', NEW_HABIT_B],
+      ['user_id', ME],
+    ])
   })
 })

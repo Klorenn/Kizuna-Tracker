@@ -35,6 +35,8 @@ export type AdminCheckin = {
   steps: string[];
   rejected: boolean;
   rejectReason: string | null;
+  /** True when the check-in or a same-day step has a proof photo, even if signing failed. */
+  hasPhoto: boolean;
 };
 
 const dayKey = (habitId: string, date: string) => `${habitId}|${date}`;
@@ -72,6 +74,7 @@ export function mapCheckins(checkins: readonly CheckinRow[], steps: readonly Ste
     steps: (byDay.get(dayKey(c.habit_id, c.local_date)) ?? []).flatMap((p) => (signed[p] ? [signed[p]] : [])),
     rejected: c.rejected_at !== null,
     rejectReason: c.reject_reason,
+    hasPhoto: Boolean(c.photo_path) || (byDay.get(dayKey(c.habit_id, c.local_date)) ?? []).length > 0,
   }));
 }
 

@@ -1,5 +1,5 @@
 import { TZDate } from '@date-fns/tz'
-import { addDays as addDaysFns, format, startOfWeek } from 'date-fns'
+import { addDays as addDaysFns, format, startOfWeek, type Locale } from 'date-fns'
 import type { LocalDate } from './types'
 
 const FMT = 'yyyy-MM-dd'
@@ -7,10 +7,6 @@ const FMT = 'yyyy-MM-dd'
 function parse(d: LocalDate): TZDate {
   const [y, m, day] = d.split('-').map(Number)
   return new TZDate(y, m - 1, day, 'UTC')
-}
-
-export function localDate(instant: Date, tz: string): LocalDate {
-  return format(new TZDate(instant, tz), FMT)
 }
 
 /** Monday of the week containing `d`. */
@@ -52,4 +48,19 @@ export function deviceTimeZone(): string {
   } catch {
     return 'UTC'
   }
+}
+
+/** Instant in a usable zone. A bad zone or an Invalid Date never throws: UTC, or now, instead. */
+export function zonedInstant(instant: Date, tz: string): TZDate {
+  const when = Number.isNaN(instant.getTime()) ? new Date() : instant
+  return new TZDate(when, safeTimeZone(tz))
+}
+
+export function localDate(instant: Date, tz: string): LocalDate {
+  return format(zonedInstant(instant, tz), FMT)
+}
+
+/** date-fns format in the profile zone. Same fallbacks as localDate. */
+export function formatInZone(instant: Date, tz: string, pattern: string, options?: { locale?: Locale }): string {
+  return format(zonedInstant(instant, tz), pattern, options)
 }

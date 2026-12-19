@@ -12,6 +12,7 @@ const week = (weekStart: string, over: Partial<GroupWeek> = {}): GroupWeek => ({
   membersCounted: 12,
   membersComplied: 9,
   myComplied: true,
+  retos: [],
   ...over,
 })
 const wrow = (n: string, done: number, target = 3): GroupWeekRow => ({
@@ -23,6 +24,7 @@ const wrow = (n: string, done: number, target = 3): GroupWeekRow => ({
   done,
   target,
   complied: done >= target,
+  retos: [],
 })
 const loadWeek = vi.fn()
 const list = (weeks: GroupWeek[] | null) =>

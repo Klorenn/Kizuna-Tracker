@@ -6,7 +6,9 @@ import { LoadFailed } from "@/components/LoadFailed";
 import { localDate } from "@/domain/dates";
 import { groupPageNotFound } from "@/domain/group-invite";
 import { initialSection, isJustJoined } from "@/components/groups/detail/fines-wiring";
-import { loadGroupBoard, loadGroupDetail, loadGroupHistory, loadGroupWall } from "@/lib/groups-data";
+import { linkedHabitIds } from "@/domain/group-habits";
+import { loadHabitCandidates } from "@/lib/group-habits-data";
+import { loadGroupBoard, loadGroupDetail, loadGroupHistory, loadGroupWall, loadMyGroups } from "@/lib/groups-data";
 import { loadGroupFineState, loadGroupFund, loadGroupRejected } from "@/lib/groups-fines-data";
 import { signProofUrls } from "@/lib/sign-proofs";
 import { createServerClient } from "@/lib/supabase/server";
@@ -51,6 +53,11 @@ export default async function GrupoPage({
   // a stranger (or an id that is not a group) gets the same 404 whichever read answered first
   if (groupPageNotFound([detail, board, wall, history])) notFound();
 
+  const pending = detail.ok && detail.data.pendingLinks.length > 0 && !detail.data.archived;
+  const [groups, candidates] = pending
+    ? await Promise.all([loadMyGroups(supabase), loadHabitCandidates(viewer.id, supabase)])
+    : [null, null];
+
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-1">
       <OfflineLink href="/grupos" className="-ml-1 flex h-11 w-fit items-center gap-1 pr-2 text-body text-accent">
@@ -73,6 +80,8 @@ export default async function GrupoPage({
           today={localDate(new Date(), viewer.timezone)}
           signedUrls={signedUrls}
           signedAt={signedAt}
+          candidates={pending ? (groups?.ok && candidates?.ok ? candidates.data : null) : undefined}
+          linkedIds={pending && groups?.ok ? [...linkedHabitIds(groups.data)] : []}
         />
       ) : (
         <LoadFailed href={`/grupos/${id}`} />

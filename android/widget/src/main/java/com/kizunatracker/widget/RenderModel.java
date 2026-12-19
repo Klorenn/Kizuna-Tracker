@@ -11,15 +11,22 @@ public final class RenderModel {
     public static final class Row {
         public final String id;
         public final String name;
-        /** Only toggle habits show a checkbox; the rest open Hoy. */
+        /** Only toggle habits check in from the widget; the rest open Hoy. */
         public final boolean showCheckbox;
         public final boolean checked;
+        /** foto / medir / cantidad / abrir, or empty when the row is a toggle. */
+        public final String action;
 
         public Row(String id, String name, boolean showCheckbox, boolean checked) {
+            this(id, name, showCheckbox, checked, "");
+        }
+
+        public Row(String id, String name, boolean showCheckbox, boolean checked, String action) {
             this.id = id;
             this.name = name;
             this.showCheckbox = showCheckbox;
             this.checked = checked;
+            this.action = action == null ? "" : action;
         }
     }
 

@@ -7,7 +7,7 @@ const UID = '11111111-1111-4111-8111-111111111111'
 const HABIT = '22222222-2222-4222-8222-222222222222'
 const TOKEN = generateWidgetToken()
 const AUTH = `Bearer ${TOKEN}`
-const PAYLOAD: WidgetPayload = { v: 1, date: '2026-11-24', timeZone: 'UTC', done: 1, total: 2, pending: 1, habits: [{ id: HABIT, name: 'Agua', kind: 'toggle' }] }
+const PAYLOAD: WidgetPayload = { v: 1, date: '2026-11-24', timeZone: 'UTC', done: 1, total: 2, pending: 1, habits: [{ id: HABIT, name: 'Agua', kind: 'toggle', action: null }] }
 
 function deps(over: Partial<WidgetDeps> = {}): WidgetDeps & { [K in keyof WidgetDeps]: ReturnType<typeof vi.fn> } {
   return {

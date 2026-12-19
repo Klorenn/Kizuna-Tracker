@@ -2,8 +2,6 @@ import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import { OfflineLink } from "@/components/OfflineLink";
 import { redirect } from "next/navigation";
-import { TZDate } from "@date-fns/tz";
-import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { GoalCard } from "@/components/GoalCard";
 import { LoadFailed } from "@/components/LoadFailed";
@@ -12,7 +10,7 @@ import { NewGoalSheet } from "@/components/NewGoalSheet";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SectionHeader } from "@/components/ui/SectionHeader";
-import { localDate, weekStart } from "@/domain/dates";
+import { formatInZone, localDate, weekStart } from "@/domain/dates";
 import { loadGoalsResult } from "@/lib/goals-data";
 import { loadMyMonth, type Rpc } from "@/lib/outings-data";
 import { readRows } from "@/lib/read";
@@ -41,8 +39,7 @@ export default async function MetasPage() {
   const goals = goalsRead.goals;
   const weekly = goals.filter((g) => g.kind === "weekly");
   const total = goals.filter((g) => g.kind === "total");
-  const monday = new TZDate(`${weekStart(today)}T12:00:00`, viewer.timezone);
-  const weekLabel = `Esta semana · ${format(monday, "EEE d MMM", { locale: es })}`;
+  const weekLabel = `Esta semana · ${formatInZone(new Date(`${weekStart(today)}T12:00:00Z`), "UTC", "EEE d MMM", { locale: es })}`;
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-1">

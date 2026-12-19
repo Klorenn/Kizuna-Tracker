@@ -83,6 +83,11 @@ describe('getViewer', () => {
     expect(state.selected[0]).toContain('id,timezone,deleted_at')
   })
 
+  it('falls back to UTC when the stored timezone is not a usable IANA zone', async () => {
+    state.profile = row({ timezone: 'Etc/Unknown' })
+    expect((await getViewer())?.timezone).toBe('UTC')
+  })
+
   it('carries deletedAt when the account was deleted', async () => {
     state.profile = row({ deleted_at: '2026-11-01T00:00:00Z' })
     expect((await getViewer())?.deletedAt).toBe('2026-11-01T00:00:00Z')

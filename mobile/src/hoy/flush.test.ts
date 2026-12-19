@@ -2,7 +2,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { flush } from "./flush";
 import { clearHoy, readOutbox, readSnapshot, writeOutbox, writeSnapshot } from "./store";
-import type { HoySnapshot, Op } from "./types";
+import type { HoySnapshot, Op, PhotoOp } from "./types";
+
+jest.mock("./photo", () => ({
+  sendPhoto: jest.fn(),
+  forgetPhoto: jest.fn(async () => {}),
+}));
 
 jest.mock("react-native-mmkv", () => {
   const mem = new Map<string, string>();
@@ -28,6 +33,9 @@ function item(day: string): Op {
 }
 function add(entryId: string, day = TODAY): Op {
   return { kind: "quantity", entryId, habitId: "h3", amount: 1, day, zone: ZONE, op: "add" };
+}
+function photo(habitId: string, day = TODAY): PhotoOp {
+  return { kind: "photo", habitId, uri: `file:///${habitId}.jpg`, day, zone: ZONE, op: "check" };
 }
 
 function client(rpc: jest.Mock): SupabaseClient<Database> {
@@ -159,5 +167,26 @@ describe("hoy flush", () => {
     const result = await flush(USER, { client: client(rpc), now: NOW });
     expect(result.finished).toBe(false);
     expect(readSnapshot(USER)).toEqual(saved);
+  });
+
+  it("a queued photo is uploaded before the other ops, and a dropped network keeps it", async () => {
+    const upload = jest.fn(async () => ({ ok: false as const, error: "No pudimos enviar la foto. Inténtalo de nuevo.", retry: true }));
+    const rpc = jest.fn();
+    writeOutbox({ userId: USER, ops: [photo("h-photo"), check("h2")] });
+    const result = await flush(USER, { client: client(rpc), now: NOW, sendPhoto: upload });
+    expect(result.finished).toBe(false);
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(rpc).not.toHaveBeenCalled();
+    expect(readOutbox(USER)?.ops.map((op) => op.kind)).toEqual(["photo", "check"]);
+  });
+
+  it("a photo upload that succeeds drops the photo and then sends the check", async () => {
+    const upload = jest.fn(async () => ({ ok: true as const }));
+    const rpc = jest.fn(async () => ({ data: [{ checkin_id: "c", created: true }], error: null }));
+    writeOutbox({ userId: USER, ops: [photo("h-photo"), check("h2")] });
+    await flush(USER, { client: client(rpc), now: NOW, sendPhoto: upload });
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith("create_checkin", { p_habit_id: "h2" });
+    expect(readOutbox(USER)?.ops).toEqual([]);
   });
 });

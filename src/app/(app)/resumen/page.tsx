@@ -22,7 +22,7 @@ import {
   type MonthKey,
 } from "@/domain/calendar";
 import { checkinDateAllowed } from "@/domain/checkin-window";
-import { addDays, localDate } from "@/domain/dates";
+import { addDays, localDate, safeTimeZone } from "@/domain/dates";
 import { toHabitColor } from "@/domain/habit-colors";
 import { LOG_TYPES, type LogType } from "@/domain/logs";
 import { habitStreaks } from "@/domain/streaks";
@@ -228,7 +228,7 @@ export default async function ResumenPage({
     );
   }
 
-  const tz = profile.timezone;
+  const tz = safeTimeZone(profile.timezone);
   const showAll = habits.length > 1 && (h === undefined || h === ALL_HABITS || !habits.some((x) => x.id === h));
   const habit = habits.find((x) => x.id === h) ?? habits[0];
   const selected = showAll ? habits : [habit];

@@ -2,6 +2,7 @@ import "server-only";
 import { limitedInviteLookup, type InviteOutcome } from "@/domain/group-invite";
 import { isUuid } from "@/domain/groups";
 import type { GroupInvitePreview } from "@/lib/groups-contract";
+import { retosOf } from "@/lib/groups-data";
 import * as rpc from "@/lib/groups-rpc";
 import type { GroupsClient, RpcAnswer } from "@/lib/groups-rpc";
 import { ipBucket } from "@/lib/request-ip";
@@ -50,6 +51,7 @@ function mapPreview(data: unknown): InviteFound {
     commitment: { name: str("commitment_name"), icon: str("commitment_icon"), targetPerWeek: num("target_per_week"), requiresPhoto: bool("requires_photo") },
     memberCount: num("member_count"),
     full: bool("full"),
+    retos: retosOf(o.retos),
   };
   let memberGroupId: string | null = null;
   if (o.member === true) {

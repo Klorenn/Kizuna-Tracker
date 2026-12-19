@@ -29,12 +29,13 @@ describe("ringXml", () => {
     const full = ringXml({ pct: 100, track: "#eee", color: "#00f" });
     const half = ringXml({ pct: 50, track: "#eee", color: "#00f" });
     const c = 2 * Math.PI * 16;
-    expect(full).toContain(`stroke-dashoffset="0"`);
+    expect(full).toContain('stroke="#00f"');
+    expect(full).not.toContain("stroke-dasharray");
     expect(half).toContain(`stroke-dashoffset="${c / 2}"`);
     expect(full).toContain('stroke="#eee"');
   });
   it("clamps out of range values", () => {
-    expect(ringXml({ pct: 140, track: "#eee", color: "#00f" })).toContain(`stroke-dashoffset="0"`);
+    expect(ringXml({ pct: 140, track: "#eee", color: "#00f" })).not.toContain("stroke-dasharray");
     expect(ringXml({ pct: -5, track: "#eee", color: "#00f" })).toContain(`stroke-dashoffset="${2 * Math.PI * 16}"`);
   });
 });

@@ -1,4 +1,4 @@
-import { enqueue, overlayToday } from "./outbox";
+import { dropPhoto, enqueue, overlayToday, queuedPhoto } from "./outbox";
 import type { HoySnapshot, Op } from "./types";
 
 const TODAY = "2026-12-18";
@@ -86,5 +86,26 @@ describe("hoy outbox", () => {
   it("an op from yesterday is not painted on today", () => {
     const view = overlayToday(snap(), [check("h1", "check", "2026-12-17")]);
     expect(view.rows.find((row) => row.id === "h1")?.done).toBe(false);
+  });
+
+  it("a second photo for the same habit and day replaces the first, and paints the habit done", () => {
+    const first: Op = { kind: "photo", habitId: "h1", uri: "file:///a.jpg", day: TODAY, zone: ZONE, op: "check" };
+    const second: Op = { kind: "photo", habitId: "h1", uri: "file:///b.jpg", day: TODAY, zone: ZONE, op: "check" };
+    expect(enqueue([first], second)).toEqual([second]);
+    const view = overlayToday(
+      {
+        ...snap(),
+        habits: snap().habits.map((habit) => (habit.id === "h1" ? { ...habit, requires_photo: true } : habit)),
+      },
+      [second],
+    );
+    expect(view.rows.find((row) => row.id === "h1")?.done).toBe(true);
+  });
+
+  it("dropping a queued photo leaves the other ops and returns the JPEG to delete", () => {
+    const photo: Op = { kind: "photo", habitId: "h1", uri: "file:///a.jpg", day: TODAY, zone: ZONE, op: "check" };
+    const checkOp = check("h2", "check");
+    expect(queuedPhoto([photo, checkOp], "h1", undefined, TODAY)?.uri).toBe("file:///a.jpg");
+    expect(dropPhoto([photo, checkOp], "h1", undefined, TODAY)).toEqual({ ops: [checkOp], dropped: photo });
   });
 });

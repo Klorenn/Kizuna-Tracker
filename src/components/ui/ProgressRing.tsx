@@ -17,17 +17,21 @@ export function ProgressRing({ value, label, color }: { value: number; label?: s
     >
       <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden className="-rotate-90">
         <circle cx="18" cy="18" r={r} fill="none" strokeWidth="4" className="stroke-field" />
-        <circle
-          cx="18"
-          cy="18"
-          r={r}
-          fill="none"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - pct / 100)}
-          className={color ? "stroke-(--habit)" : "stroke-accent"}
-        />
+        {pct >= 100 ? (
+          <circle cx="18" cy="18" r={r} fill="none" strokeWidth="4" className={color ? "stroke-(--habit)" : "stroke-accent"} />
+        ) : (
+          <circle
+            cx="18"
+            cy="18"
+            r={r}
+            fill="none"
+            strokeWidth="4"
+            strokeLinecap="round"
+            strokeDasharray={c}
+            strokeDashoffset={c * (1 - pct / 100)}
+            className={color ? "stroke-(--habit)" : "stroke-accent"}
+          />
+        )}
       </svg>
       <span className={`text-[17px] font-semibold tracking-[-0.02em] ${color ? "text-ink" : "text-accent"}`}>{pct}%</span>
     </div>

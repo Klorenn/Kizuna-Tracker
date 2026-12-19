@@ -88,14 +88,38 @@ describe("push registrar", () => {
   });
   it("an Expo token failure (no network, no Firebase) never throws", async () => {
     const m = make({ perm: { granted: true, canAskAgain: true } });
-    m.notifications.getExpoPushTokenAsync.mockRejectedValueOnce(new Error("FIS_AUTH_ERROR"));
+    m.notifications.getExpoPushTokenAsync.mockRejectedValue(new Error("FIS_AUTH_ERROR"));
     await expect(m.reg.sync()).resolves.toBeUndefined();
     expect(m.api.register).not.toHaveBeenCalled();
+  });
+  it("retries a transient Expo token failure and registers when the next try works", async () => {
+    const m = make({ perm: { granted: true, canAskAgain: true } });
+    m.notifications.getExpoPushTokenAsync.mockRejectedValueOnce(new Error("fetch failed"));
+    await m.reg.sync();
+    expect(m.api.register).toHaveBeenCalledWith(TOKEN_A);
+    expect(m.report).not.toHaveBeenCalled();
+  });
+  it("TOO_MANY_REGISTRATIONS reuses the stored token and does not retry the Expo fetch", async () => {
+    const m = make({ perm: { granted: true, canAskAgain: true }, stored: { token: TOKEN_A } });
+    m.notifications.getExpoPushTokenAsync.mockRejectedValue(new Error("TOO_MANY_REGISTRATIONS"));
+    await m.reg.sync();
+    expect(m.notifications.getExpoPushTokenAsync).toHaveBeenCalledTimes(1);
+    expect(m.api.register).toHaveBeenCalledWith(TOKEN_A);
+    expect(m.report).not.toHaveBeenCalled();
+  });
+  it("TOO_MANY_REGISTRATIONS with no stored token is reported once", async () => {
+    const m = make({ perm: { granted: true, canAskAgain: true } });
+    const err = new Error("TOO_MANY_REGISTRATIONS");
+    m.notifications.getExpoPushTokenAsync.mockRejectedValue(err);
+    await m.reg.sync();
+    expect(m.notifications.getExpoPushTokenAsync).toHaveBeenCalledTimes(1);
+    expect(m.api.register).not.toHaveBeenCalled();
+    expect(m.report).toHaveBeenCalledWith("token", err);
   });
   it("an Expo token failure is reported (a missing Firebase config is otherwise invisible)", async () => {
     const m = make({ perm: { granted: true, canAskAgain: true } });
     const err = new Error("Default FirebaseApp is not initialized");
-    m.notifications.getExpoPushTokenAsync.mockRejectedValueOnce(err);
+    m.notifications.getExpoPushTokenAsync.mockRejectedValue(err);
     await m.reg.sync();
     expect(m.report).toHaveBeenCalledWith("token", err);
   });
@@ -104,17 +128,18 @@ describe("push registrar", () => {
     await m.reg.sync();
     expect(m.report).toHaveBeenCalledWith("register", expect.any(Error));
   });
-  it("a foreground sync for the same user and token does not call the server again", async () => {
+  it("a foreground sync for the same user and token does not fetch Expo or call the server again", async () => {
     const m = make({ perm: { granted: true, canAskAgain: true } });
     await m.reg.sync({ userId: "u-a" });
     await m.reg.sync({ userId: "u-a", foreground: true });
+    expect(m.notifications.getExpoPushTokenAsync).toHaveBeenCalledTimes(1);
     expect(m.api.register).toHaveBeenCalledTimes(1);
   });
-  it("a non-foreground (mount/login) sync always registers, even with the same user and token", async () => {
+  it("a later mount/login sync for the same user and token does not post again", async () => {
     const m = make({ perm: { granted: true, canAskAgain: true } });
     await m.reg.sync({ userId: "u-a" });
     await m.reg.sync({ userId: "u-a" });
-    expect(m.api.register).toHaveBeenCalledTimes(2);
+    expect(m.api.register).toHaveBeenCalledTimes(1);
   });
   it("another user signing in without a logout re-registers the device (the row moves to B)", async () => {
     const m = make({ perm: { granted: true, canAskAgain: true } });

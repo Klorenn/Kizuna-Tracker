@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { LoadFailed } from "@/components/LoadFailed";
 import { ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { canCreateGroup, eligibleGroupHabits, linkedHabitIds } from "@/domain/group-habits";
+import { canCreateGroup, linkedHabitIds } from "@/domain/group-habits";
 import { loadHabitCandidates } from "@/lib/group-habits-data";
 import { GROUP_LIMITS } from "@/lib/groups-contract";
 import { loadMyGroups } from "@/lib/groups-data";
@@ -42,8 +42,11 @@ export default async function NuevoGrupoPage() {
           </ButtonLink>
         </Card>
       ) : (
-        // the group's photo rule is chosen in the form, so the photo condition is the database's to check
-        <NewGroup habits={eligibleGroupHabits(candidates.data, linkedHabitIds(groups.data))} />
+        // the first reto is chosen in the form, so eligibility follows marca or cantidad there
+        <NewGroup
+          candidates={candidates.data}
+          linkedIds={[...linkedHabitIds(groups.data)]}
+        />
       )}
     </main>
   );

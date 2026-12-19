@@ -85,7 +85,7 @@ export function HabitChoice({
 }) {
   const ownId = value.kind === "habit" ? value.habitId : "";
   const own = value.kind === "habit";
-  const shown = commitmentName.trim() || "el compromiso";
+  const shown = commitmentName.trim() || "el reto";
   const modes = habits.length > 0 ? 2 : 1;
   const pickMode = (i: number) => onChange(i === 0 ? { kind: "create" } : { kind: "habit", habitId: ownId });
   const pickHabit = (i: number) => onChange({ kind: "habit", habitId: habits[i].id });
@@ -101,7 +101,7 @@ export function HabitChoice({
           onSelect={() => pickMode(0)}
           onKeyDown={onRadioKeys(modes, 0, pickMode)}
           title={`Crear «${shown}»`}
-          note="Se crea un hábito nuevo con el compromiso del grupo."
+          note="Se crea un hábito nuevo con el reto del grupo."
         />
         {habits.length > 0 ? (
           <>

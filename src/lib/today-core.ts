@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { addDays, localDate } from "@/domain/dates";
+import { addDays, localDate, safeTimeZone } from "@/domain/dates";
 import { parseFreezeClaim, type FreezeClaim } from "@/domain/streak-freeze";
 import type { CheckinInput, HabitInput, ItemCheckInput, ItemInput } from "@/domain/today";
 import { loadCheckinDates } from "@/lib/checkin-dates";
@@ -93,13 +93,14 @@ export async function loadTodayCore(
   // everything that needs today's local date
   const dayReads = profileRead.then(async (profile) => {
     if (!profile) return null;
-    const today = localDate(now, profile.timezone);
+    const timeZone = safeTimeZone(profile.timezone);
+    const today = localDate(now, timeZone);
     const [itemChecks, todayCheckins, todayLogs] = await Promise.all([
       supabase.from("checkin_items").select("item_id,local_date,created_at").eq("user_id", userId).eq("local_date", today),
       supabase.from("checkins").select("id,habit_id").eq("user_id", userId).eq("local_date", today),
       loadTodayLogs(supabase, userId, today),
     ]);
-    return { today, timeZone: profile.timezone, itemChecks, todayCheckins, todayLogs };
+    return { today, timeZone, itemChecks, todayCheckins, todayLogs };
   });
 
   const [habits, items, day, raw, books, groupChips, freezes] = await Promise.all([

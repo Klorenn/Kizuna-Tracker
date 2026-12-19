@@ -78,11 +78,19 @@ describe('CheckinChart on a phone', () => {
 
 describe('admin layout keeps the phone chrome from overflowing', () => {
   const src = readFileSync(join(process.cwd(), 'src/app/(admin)/admin/layout.tsx'), 'utf8')
-  it('clips horizontal overflow on the panel root', () => {
-    expect(src).toMatch(/overflow-x-hidden/)
+  it('clips horizontal overflow on the panel root without creating a scroll container', () => {
+    expect(src).toMatch(/overflow-x-clip/)
+    expect(src).not.toMatch(/overflow-x-hidden/)
+  })
+  it('keeps the desktop rail in view while the main column scrolls', () => {
+    expect(src).toMatch(/data-admin-shell/)
+    expect(src).toMatch(/lg:fixed/)
+    expect(src).toMatch(/lg:h-dvh/)
+    expect(src).toMatch(/lg:overflow-hidden/)
+    expect(src).toMatch(/lg:overflow-y-auto/)
   })
   it('wraps the mobile header and the page in one main column', () => {
-    expect(src).toMatch(/flex min-w-0 flex-col/)
+    expect(src).toMatch(/flex min-h-0 min-w-0 flex-col/)
   })
   it('leaves room under the page so the last card clears the phone bar', () => {
     expect(src).toMatch(/pb-\[calc\(5\.5rem\+env\(safe-area-inset-bottom\)\)\]/)

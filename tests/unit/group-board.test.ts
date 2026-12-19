@@ -14,6 +14,8 @@ const row = (n: string, done: number, over: Partial<GroupBoardRow> = {}): GroupB
   counts: true,
   done,
   target: 3,
+  retoId: 'r1',
+  kind: 'marca',
   ...over,
 })
 const render = (rows: GroupBoardRow[] | null, myUserId = 'u-ana') =>
@@ -79,6 +81,79 @@ describe('BoardList', () => {
 
   it('each row is memoized, so one change does not re-render the other 49', () => {
     expect((BoardRow as unknown as { $$typeof: symbol }).$$typeof).toBe(Symbol.for('react.memo'))
+  })
+
+  it('cantidad shows today\'s amount, target and unit, and Cumplió when the day is done', () => {
+    const html = renderToStaticMarkup(
+      createElement(BoardList, {
+        rows: [row('ana', 1, { kind: 'cantidad', target: 1, retoId: 'r-flex' })],
+        myUserId: 'u-ana',
+        color: 'salvia',
+        retryHref: '/grupos/g1',
+        retos: [
+          {
+            id: 'r-flex',
+            kind: 'cantidad',
+            name: 'Flexiones',
+            icon: 'barbell',
+            quantity: { unit: 'custom', label: 'flexiones', target: 1, step: 1, display: 'base', glassMl: 250 },
+            sortOrder: 0,
+            next: null,
+          },
+        ],
+      }),
+    )
+    expect(text(html)).toContain('1 de 1 flexiones')
+    expect(text(html)).toContain('Cumplió')
+  })
+
+  it('cantidad without today\'s target does not say Cumplió', () => {
+    const html = renderToStaticMarkup(
+      createElement(BoardList, {
+        rows: [row('ana', 0, { kind: 'cantidad', target: 1, retoId: 'r-flex' })],
+        myUserId: 'u-ana',
+        color: 'salvia',
+        retryHref: '/grupos/g1',
+        retos: [
+          {
+            id: 'r-flex',
+            kind: 'cantidad',
+            name: 'Flexiones',
+            icon: 'barbell',
+            quantity: { unit: 'custom', label: 'flexiones', target: 1, step: 1, display: 'base', glassMl: 250 },
+            sortOrder: 0,
+            next: null,
+          },
+        ],
+      }),
+    )
+    expect(text(html)).toContain('0 de 1 flexiones')
+    expect(text(html)).not.toContain('Cumplió')
+  })
+
+  it('cantidad still shows today\'s amount and Cumplió before the week counts', () => {
+    const html = renderToStaticMarkup(
+      createElement(BoardList, {
+        rows: [row('ana', 1, { kind: 'cantidad', target: 1, retoId: 'r-flex', counts: false })],
+        myUserId: 'u-ana',
+        color: 'salvia',
+        retryHref: '/grupos/g1',
+        retos: [
+          {
+            id: 'r-flex',
+            kind: 'cantidad',
+            name: 'Flexiones',
+            icon: 'barbell',
+            quantity: { unit: 'custom', label: 'flexiones', target: 1, step: 1, display: 'base', glassMl: 250 },
+            sortOrder: 0,
+            next: null,
+          },
+        ],
+      }),
+    )
+    expect(text(html)).toContain('1 de 1 flexiones')
+    expect(text(html)).toContain('Cumplió')
+    expect(text(html)).not.toContain('Empieza el lunes')
   })
 })
 

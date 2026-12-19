@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { join } from "@/app/(app)/grupos/actions";
 import { InvitePreviewView } from "@/components/groups/join/InvitePreviewView";
 import { watchAlreadyMember } from "@/domain/group-join";
+import type { GroupHabitCandidate } from "@/domain/group-habits";
 import type { GroupInvitePreview } from "@/lib/groups-contract";
 
 /**
@@ -17,6 +18,8 @@ export function JoinGroup({
   signedIn,
   loginHref,
   habits,
+  candidates,
+  linkedIds = [],
   code,
   groupHref = "/grupos",
   alreadyMember: member = false,
@@ -28,6 +31,8 @@ export function JoinGroup({
   signedIn: boolean;
   loginHref: string;
   habits: { id: string; name: string }[];
+  candidates?: GroupHabitCandidate[];
+  linkedIds?: string[];
   code: string;
   groupHref?: string;
   /** The database says the signed-in person is already in the group. */
@@ -42,6 +47,8 @@ export function JoinGroup({
       signedIn={signedIn}
       loginHref={loginHref}
       habits={habits}
+      candidates={candidates}
+      linkedIds={linkedIds}
       alreadyMember={alreadyMember}
       groupHref={groupHref}
       code={code}

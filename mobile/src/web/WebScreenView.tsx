@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType, type Ref, type RefObject } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from "react-native";
 import { WebView } from "react-native-webview";
 import type { AndroidWebViewProps, WebViewErrorEvent, WebViewMessageEvent } from "react-native-webview/lib/WebViewTypes";
 import { useTheme } from "../theme/ThemeProvider";
@@ -89,6 +89,29 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
   // the page the user is on, and a key that remounts the WebView when its renderer died (a dead one never recovers by itself)
   const lastUrl = useRef<string | null>(null);
   const [instance, setInstance] = useState(0);
+  // Android can keep a stale WebView surface after a client navigation: the page is right, the top of Hoy is not painted.
+  const [surface, setSurface] = useState(0);
+  // Hiding the WebView for a frame forces Android to composite the top of Hoy again.
+  const [cover, setCover] = useState(false);
+  const redrawTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const coverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const redraw = () => {
+    setSurface((n) => n + 1);
+    setCover(true);
+    if (coverTimer.current) clearTimeout(coverTimer.current);
+    coverTimer.current = setTimeout(() => {
+      coverTimer.current = null;
+      setCover(false);
+    }, 48);
+    webRef?.current?.injectJavaScript?.(
+      "document.documentElement.style.transform='translateZ(0)';requestAnimationFrame(function(){document.documentElement.style.transform='';window.dispatchEvent(new Event('resize'));});true;",
+    );
+  };
+  const redrawSoon = () => {
+    redraw();
+    for (const timer of redrawTimers.current) clearTimeout(timer);
+    redrawTimers.current = [120, 400, 1000, 2000, 4000].map((ms) => setTimeout(redraw, ms));
+  };
   const handoffUrl = state.kind === "ready" ? state.url : null;
   const offlineBoot = state.kind === "ready" && state.offline === true;
   // handoff needs the native header; a direct / offline load must not send it — extra headers on Android
@@ -109,7 +132,23 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
   useEffect(() => () => {
     clearSoftFail();
     clearPaint();
+    for (const timer of redrawTimers.current) clearTimeout(timer);
+    if (coverTimer.current) clearTimeout(coverTimer.current);
   }, []);
+  const redrawSoonRef = useRef(redrawSoon);
+  redrawSoonRef.current = redrawSoon;
+  useEffect(() => {
+    const app = AppState.addEventListener("change", (next) => {
+      if (next === "active") redrawSoonRef.current();
+    });
+    return () => app.remove();
+  }, []);
+  // Fast Refresh can drop the uncover timer and leave the WebView invisible.
+  useEffect(() => {
+    if (!cover) return;
+    const failsafe = setTimeout(() => setCover(false), 200);
+    return () => clearTimeout(failsafe);
+  }, [cover]);
   // offline cold start: open the saved document directly, so the WebView never requests the network and never shows its error page
   const doc = useMemo(() => {
     if (fallback) return fallback;
@@ -131,14 +170,15 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
 
   if (state.kind === "ready") {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: surface % 2 === 0 ? 0 : 1 }}>
       <AppWebView
         key={instance}
         ref={webRef}
         source={source!}
         androidLayerType="hardware"
         cacheEnabled
-        cacheMode={isHandoff ? "LOAD_DEFAULT" : "LOAD_CACHE_ELSE_NETWORK"}
+        // Online direct loads must not reuse yesterday's Hoy: after a native offline check-in the cached page is stale.
+        cacheMode={offlineBoot ? "LOAD_CACHE_ELSE_NETWORK" : "LOAD_DEFAULT"}
         overScrollMode="never"
         nestedScrollEnabled
         textZoom={100}
@@ -181,6 +221,7 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
           else if (isWebSignedOut(nav.url, origin)) onSignedOut();
           else onNavigate?.(nav.url);
           onCanGoBack?.(Boolean((nav as { canGoBack?: boolean }).canGoBack));
+          redrawSoon();
         }}
         onLoadStart={() => {
           httpFailed.current = false;
@@ -238,9 +279,10 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
             navOk.current = true;
             setLoadFailed(false);
             webRef?.current?.injectJavaScript?.(SHELL_CAPTURE_JS);
+            redrawSoon();
           }, PAINT_CONFIRM_MS);
         }}
-        style={{ flex: 1, backgroundColor: colors.bg }}
+        style={{ flex: 1, backgroundColor: colors.bg, opacity: cover ? 0 : surface % 2 === 0 ? 1 : 0.99, marginTop: surface % 2 === 0 ? 0 : 1 }}
       />
       {loadFailed ? (
         <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: colors.bg }]}>

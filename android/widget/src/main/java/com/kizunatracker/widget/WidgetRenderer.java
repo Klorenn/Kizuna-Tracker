@@ -9,21 +9,29 @@ import android.widget.RemoteViews;
 
 /** RenderModel -> RemoteViews. All the decisions were made by WidgetStateReducer; this only paints. */
 final class WidgetRenderer {
+    enum Face { LIST, PROGRESS, NEXT, BAR }
+
     private static final int FLAGS = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
     private static final int[] ROW = {R.id.kz_row0, R.id.kz_row1, R.id.kz_row2, R.id.kz_row3};
     private static final int[] CHECK = {R.id.kz_check0, R.id.kz_check1, R.id.kz_check2, R.id.kz_check3};
     private static final int[] NAME = {R.id.kz_name0, R.id.kz_name1, R.id.kz_name2, R.id.kz_name3};
-
-    /** Launchers report heights in dp; below this only two rows fit without clipping. */
-    private static final int COMPACT_BELOW_DP = 180;
+    private static final int[] ACTION = {R.id.kz_action0, R.id.kz_action1, R.id.kz_action2, R.id.kz_action3};
 
     private WidgetRenderer() {}
 
-    static int rowsFor(int minHeightDp) {
-        return minHeightDp > 0 && minHeightDp < COMPACT_BELOW_DP ? 2 : 4;
+    /** How many habit rows fit. Launchers report the current size in dp. */
+    static int rowsFor(int heightDp) {
+        if (heightDp <= 0) return 4;
+        if (heightDp < 140) return 2;
+        if (heightDp < 175) return 3;
+        return 4;
     }
 
     static RemoteViews build(Context ctx, RenderModel m, int maxRows) {
+        return build(ctx, m, maxRows, Face.LIST);
+    }
+
+    static RemoteViews build(Context ctx, RenderModel m, int maxRows, Face face) {
         switch (m.kind) {
             case UNCONNECTED: return message(ctx, R.layout.kz_widget_unconnected, setupIntent(ctx));
             case LOADING: return simple(ctx, R.layout.kz_widget_loading, openIntent(ctx, "/", 1));
@@ -33,7 +41,14 @@ final class WidgetRenderer {
                 v.setOnClickPendingIntent(R.id.kz_root, refreshIntent(ctx));
                 return v;
             }
-            default: return list(ctx, m, maxRows);
+            case ALL_DONE:
+            case EMPTY:
+                return done(ctx, m);
+            default:
+                if (face == Face.PROGRESS) return progress(ctx, m);
+                if (face == Face.NEXT) return next(ctx, m);
+                if (face == Face.BAR) return bar(ctx, m);
+                return list(ctx, m, maxRows);
         }
     }
 
@@ -50,7 +65,8 @@ final class WidgetRenderer {
     private static RemoteViews list(Context ctx, RenderModel m, int maxRows) {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.kz_widget);
         v.setOnClickPendingIntent(R.id.kz_header, headerIntent(ctx));
-        v.setTextViewText(R.id.kz_count, m.total > 0 ? m.done + "/" + m.total : "");
+        paintCount(ctx, v, m.done, m.total);
+        paintProgress(v, m.done, m.total);
 
         String status = m.error != null ? m.error : (m.stale ? ctx.getString(R.string.kz_widget_stale) : null);
         v.setViewVisibility(R.id.kz_status, status == null ? View.GONE : View.VISIBLE);
@@ -64,21 +80,106 @@ final class WidgetRenderer {
             RenderModel.Row r = m.rows.get(i);
             v.setViewVisibility(ROW[i], View.VISIBLE);
             v.setTextViewText(NAME[i], r.name);
-            v.setViewVisibility(CHECK[i], r.showCheckbox ? View.VISIBLE : View.GONE);
             v.setImageViewResource(CHECK[i], r.checked ? R.drawable.kz_check_done : R.drawable.kz_check_empty);
+            String label = actionLabel(ctx, r);
+            v.setViewVisibility(ACTION[i], label == null ? View.GONE : View.VISIBLE);
+            if (label != null) v.setTextViewText(ACTION[i], label);
             v.setOnClickPendingIntent(ROW[i], r.showCheckbox && !r.checked ? toggleIntent(ctx, r.id) : openIntent(ctx, "/", 10 + i));
         }
 
-        String footer = null;
-        if (m.kind == RenderModel.Kind.ALL_DONE) footer = ctx.getString(R.string.kz_widget_all_done);
-        else if (m.kind == RenderModel.Kind.EMPTY) footer = ctx.getString(R.string.kz_widget_empty);
-        else if (m.moreCount > 0) footer = ctx.getString(R.string.kz_widget_more, m.moreCount);
+        String footer = m.moreCount > 0 ? ctx.getString(R.string.kz_widget_more, m.moreCount) : null;
         v.setViewVisibility(R.id.kz_footer, footer == null ? View.GONE : View.VISIBLE);
         if (footer != null) {
             v.setTextViewText(R.id.kz_footer, footer);
             v.setOnClickPendingIntent(R.id.kz_footer, openIntent(ctx, "/", 20));
         }
         return v;
+    }
+
+    private static RemoteViews progress(Context ctx, RenderModel m) {
+        RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.kz_widget_progress);
+        v.setOnClickPendingIntent(R.id.kz_root, openIntent(ctx, "/", 30));
+        v.setTextViewText(R.id.kz_progress_done, String.valueOf(m.done));
+        v.setTextViewText(R.id.kz_progress_total, ctx.getString(R.string.kz_widget_progress_total, m.total));
+        paintProgress(v, m.done, m.total);
+        String status = m.error != null ? m.error : (m.stale ? ctx.getString(R.string.kz_widget_stale) : null);
+        v.setViewVisibility(R.id.kz_status, status == null ? View.GONE : View.VISIBLE);
+        if (status != null) v.setTextViewText(R.id.kz_status, status);
+        return v;
+    }
+
+    private static RemoteViews next(Context ctx, RenderModel m) {
+        RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.kz_widget_next);
+        if (m.rows.isEmpty()) {
+            v.setTextViewText(R.id.kz_next_name, ctx.getString(R.string.kz_widget_loading));
+            v.setOnClickPendingIntent(R.id.kz_root, openIntent(ctx, "/", 40));
+            return v;
+        }
+        RenderModel.Row r = m.rows.get(0);
+        v.setTextViewText(R.id.kz_next_name, r.name);
+        v.setImageViewResource(R.id.kz_next_check, r.checked ? R.drawable.kz_check_done : R.drawable.kz_check_empty);
+        String label = actionLabel(ctx, r);
+        v.setViewVisibility(R.id.kz_next_action, label == null ? View.GONE : View.VISIBLE);
+        if (label != null) v.setTextViewText(R.id.kz_next_action, label);
+        String more = m.moreCount > 0 ? ctx.getString(R.string.kz_widget_more, m.moreCount) : ctx.getString(R.string.kz_widget_count, m.done, m.total);
+        v.setTextViewText(R.id.kz_next_more, more);
+        PendingIntent tap = r.showCheckbox && !r.checked ? toggleIntent(ctx, r.id) : openIntent(ctx, "/", 41);
+        v.setOnClickPendingIntent(R.id.kz_root, tap);
+        v.setOnClickPendingIntent(R.id.kz_next_more, openIntent(ctx, "/", 42));
+        return v;
+    }
+
+    private static RemoteViews bar(Context ctx, RenderModel m) {
+        RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.kz_widget_bar);
+        v.setTextViewText(R.id.kz_bar_count, ctx.getString(R.string.kz_widget_count, m.done, m.total));
+        paintProgress(v, m.done, m.total);
+        if (m.rows.isEmpty()) {
+            v.setOnClickPendingIntent(R.id.kz_root, openIntent(ctx, "/", 50));
+            return v;
+        }
+        RenderModel.Row r = m.rows.get(0);
+        v.setTextViewText(R.id.kz_bar_name, r.name);
+        v.setImageViewResource(R.id.kz_bar_check, r.checked ? R.drawable.kz_check_done : R.drawable.kz_check_empty);
+        String label = actionLabel(ctx, r);
+        v.setViewVisibility(R.id.kz_bar_action, label == null ? View.GONE : View.VISIBLE);
+        if (label != null) v.setTextViewText(R.id.kz_bar_action, label);
+        PendingIntent tap = r.showCheckbox && !r.checked ? toggleIntent(ctx, r.id) : openIntent(ctx, "/", 51);
+        v.setOnClickPendingIntent(R.id.kz_root, openIntent(ctx, "/", 50));
+        v.setOnClickPendingIntent(R.id.kz_bar_row, tap);
+        return v;
+    }
+
+    private static RemoteViews done(Context ctx, RenderModel m) {
+        RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.kz_widget_done);
+        v.setOnClickPendingIntent(R.id.kz_root, openIntent(ctx, "/", 1));
+        paintCount(ctx, v, m.done, m.total);
+        boolean empty = m.kind == RenderModel.Kind.EMPTY;
+        v.setViewVisibility(R.id.kz_done_mark, empty ? View.GONE : View.VISIBLE);
+        v.setTextViewText(R.id.kz_done_text, ctx.getString(empty ? R.string.kz_widget_empty : R.string.kz_widget_all_done));
+        v.setTextViewText(R.id.kz_done_hint, ctx.getString(empty ? R.string.kz_widget_empty_hint : R.string.kz_widget_all_done_hint));
+        return v;
+    }
+
+    private static void paintCount(Context ctx, RemoteViews v, int done, int total) {
+        v.setTextViewText(R.id.kz_count, total > 0 ? ctx.getString(R.string.kz_widget_count, done, total) : "");
+        v.setViewVisibility(R.id.kz_count, total > 0 ? View.VISIBLE : View.GONE);
+    }
+
+    private static void paintProgress(RemoteViews v, int done, int total) {
+        if (total <= 0) {
+            v.setViewVisibility(R.id.kz_progress, View.GONE);
+            return;
+        }
+        v.setViewVisibility(R.id.kz_progress, View.VISIBLE);
+        v.setProgressBar(R.id.kz_progress, total, Math.max(0, Math.min(done, total)), false);
+    }
+
+    private static String actionLabel(Context ctx, RenderModel.Row r) {
+        if (r.showCheckbox || r.action.isEmpty()) return null;
+        if ("foto".equals(r.action)) return ctx.getString(R.string.kz_widget_action_photo);
+        if ("medir".equals(r.action)) return ctx.getString(R.string.kz_widget_action_measure);
+        if ("cantidad".equals(r.action)) return ctx.getString(R.string.kz_widget_action_quantity);
+        return ctx.getString(R.string.kz_widget_action_open);
     }
 
     private static PendingIntent headerIntent(Context ctx) {

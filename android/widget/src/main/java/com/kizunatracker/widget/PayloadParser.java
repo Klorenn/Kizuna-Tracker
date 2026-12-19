@@ -79,7 +79,8 @@ public final class PayloadParser {
         List<WidgetPayload.Habit> habits = new ArrayList<>();
         for (int i = 0; i < arr.length(); i++) {
             JSONObject h = arr.getJSONObject(i);
-            habits.add(new WidgetPayload.Habit(h.getString("id"), h.getString("name"), h.optString("kind", WidgetPayload.Habit.OPEN)));
+            String action = h.isNull("action") ? null : h.optString("action", null);
+            habits.add(new WidgetPayload.Habit(h.getString("id"), h.getString("name"), h.optString("kind", WidgetPayload.Habit.OPEN), action));
         }
         return new WidgetPayload(date, tz, done, total, pending, habits);
     }

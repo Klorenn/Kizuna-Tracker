@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, Linking } from "react-native";
 import type { WebView } from "react-native-webview";
 import { useLogout } from "../auth/use-logout";
+import { pokeHoySync } from "../hoy/poke";
 import { env } from "../lib/env";
 import { supabase } from "../lib/supabase";
 import { backScript, createBackCoordinator } from "./back-coordinator";
@@ -85,6 +86,11 @@ export function WebScreen({ path }: { path: string }) {
       onNavigate={(url) => {
         rememberLastShellUrl(url, origin);
         onPage();
+        try {
+          if (new URL(url).pathname === "/") pokeHoySync();
+        } catch {
+          // a bad URL is already refused by the WebView policy
+        }
       }}
       onCanGoBack={setCanGoBack}
       onBackReply={backBridge.reply}

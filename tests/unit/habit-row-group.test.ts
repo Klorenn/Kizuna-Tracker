@@ -30,4 +30,8 @@ describe('habitRowPropsEqual: the group chip', () => {
   test('no chip on either side stays equal', () => {
     expect(habitRowPropsEqual(base(), base())).toBe(true)
   })
+  test('a second linked habit can carry the same group chip', () => {
+    const chip = { name: 'Corremos', color: 'teal' }
+    expect(habitRowPropsEqual({ ...base(), group: chip }, { ...base(), group: { ...chip } })).toBe(true)
+  })
 })

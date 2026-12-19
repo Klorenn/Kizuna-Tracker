@@ -516,6 +516,16 @@ html[data-surface="cristal"] [data-glass="bar"] {
   mask-position: var(--cat-still-pos, center);
 }
 
+/* Desktop admin: the shell is the viewport. Lock the document so a long page cannot
+   scroll the window and take the left rail with it. Phones keep normal page scroll. */
+@media (min-width: 1024px) {
+  html:has([data-admin-shell]),
+  body:has([data-admin-shell]) {
+    height: 100%;
+    overflow: hidden;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .auth-step {
     animation: none;

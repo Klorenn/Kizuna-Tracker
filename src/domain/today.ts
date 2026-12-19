@@ -1,6 +1,4 @@
-import { TZDate } from '@date-fns/tz'
-import { format } from 'date-fns'
-import { addDays, weekStart } from './dates'
+import { addDays, formatInZone, weekStart } from './dates'
 import { toHabitColor, type HabitColor } from './habit-colors'
 import { LOG_TYPES, logSubtitle, type LogType, type TodayLog } from './logs'
 import { QUANTITY_UNITS, type QuantityConfig, type QuantityUnit } from './quantity'
@@ -113,7 +111,7 @@ export function buildToday(input: {
           label: i.label,
           requiresPhoto: i.requires_photo,
           checked: at !== undefined,
-          time: at ? format(new TZDate(new Date(at), timeZone), 'H:mm') : null,
+          time: at ? formatInZone(new Date(at), timeZone, 'H:mm') : null,
         }
       })
     return {

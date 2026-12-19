@@ -5,6 +5,13 @@
  */
 export type GroupChip = { name: string; color: string };
 
+function habitIdsOf(o: Record<string, unknown>): string[] {
+  if (Array.isArray(o.my_habit_ids)) {
+    return o.my_habit_ids.filter((id): id is string => typeof id === "string");
+  }
+  return typeof o.my_habit_id === "string" ? [o.my_habit_id] : [];
+}
+
 export function chipsFromMyGroupsRows(rows: unknown): Map<string, GroupChip> {
   const chips = new Map<string, GroupChip>();
   if (!Array.isArray(rows)) return chips;
@@ -12,8 +19,10 @@ export function chipsFromMyGroupsRows(rows: unknown): Map<string, GroupChip> {
     if (typeof r !== "object" || r === null) continue;
     const o = r as Record<string, unknown>;
     if (o.archived === true) continue;
-    if (typeof o.my_habit_id !== "string" || typeof o.name !== "string" || typeof o.color !== "string") continue;
-    chips.set(o.my_habit_id, { name: o.name, color: o.color });
+    if (typeof o.name !== "string" || typeof o.color !== "string") continue;
+    for (const habitId of habitIdsOf(o)) {
+      chips.set(habitId, { name: o.name, color: o.color });
+    }
   }
   return chips;
 }

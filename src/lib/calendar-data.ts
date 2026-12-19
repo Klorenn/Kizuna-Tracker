@@ -1,5 +1,5 @@
 import { monthBounds, type MonthKey } from "@/domain/calendar";
-import { addDays, localDate } from "@/domain/dates";
+import { addDays, localDate, safeTimeZone } from "@/domain/dates";
 import type { LocalDate } from "@/domain/types";
 import type { Schedule } from "@/domain/weekdays";
 import { buildDaySummaries, type HabitDay } from "@/lib/calendar-days";
@@ -51,7 +51,8 @@ export async function loadMonthDays(
     schedules?: Map<string, Schedule>;
   },
 ): Promise<Record<LocalDate, HabitDay[]>> {
-  const { userId, habits, month, today, timezone, includeLogs = false, frozen, schedules } = opts;
+  const { userId, habits, month, today, includeLogs = false, frozen, schedules } = opts;
+  const timezone = safeTimeZone(opts.timezone);
   if (habits.length === 0) return {};
   const ids = habits.map((h) => h.id);
   const { first, last } = monthBounds(month);

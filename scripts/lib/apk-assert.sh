@@ -27,6 +27,9 @@ apk_assert_widget() {
   merged_xml="$("$aapt2" dump xmltree --file AndroidManifest.xml "$apk")" || die "aapt2 could not read the APK manifest"
   for pat in \
     'name\(0x01010003\)="com\.kizunatracker\.widget\.KizunaWidgetProvider"' \
+    'name\(0x01010003\)="com\.kizunatracker\.widget\.KizunaProgressWidgetProvider"' \
+    'name\(0x01010003\)="com\.kizunatracker\.widget\.KizunaNextWidgetProvider"' \
+    'name\(0x01010003\)="com\.kizunatracker\.widget\.KizunaBarWidgetProvider"' \
     '"android\.appwidget\.action\.APPWIDGET_UPDATE"' \
     '"android\.appwidget\.provider"' \
     'name\(0x01010003\)="com\.kizunatracker\.widget\.WidgetSetupActivity"' \

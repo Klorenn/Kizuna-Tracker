@@ -7,6 +7,7 @@ import {
   EditGroupForm,
   InviteView,
   MemberMenuBody,
+  RetoForm,
   prepareCommitment,
   prepareEdit,
   stepTarget,
@@ -230,5 +231,23 @@ describe('MemberMenuBody', () => {
     const fn = vi.fn()
     body({ onToggleAdmin: fn, onAskRemove: fn, onConfirmRemove: fn })
     expect(fn).not.toHaveBeenCalled()
+  })
+})
+
+describe('RetoForm', () => {
+  const initial = { kind: 'marca' as const, name: 'Leer', icon: 'book', targetPerWeek: 3, requiresPhoto: false, approvalsNeeded: 1 }
+  const form = (p: Partial<Parameters<typeof RetoForm>[0]> = {}) =>
+    renderToStaticMarkup(createElement(RetoForm, { initial, pending: false, error: null, submitLabel: 'Añadir reto', onSubmit: noop, ...p }))
+
+  it('when a fine is active, says the fine now asks for every reto and can be left from next Monday', () => {
+    const t = text(form({ fineActive: true }))
+    expect(t).toContain('La multa ahora pide todos los retos. Puedes dejar la multa desde el próximo lunes.')
+  })
+
+  it('changing a reto says it applies from next Monday and keeps the kind locked', () => {
+    const h = form({ lockKind: true, fromMonday: true, submitLabel: 'Cambiar reto' })
+    expect(text(h)).toContain('Se aplica desde el próximo lunes.')
+    expect(text(h)).not.toContain('Tipo de reto')
+    expect(text(h)).toContain('Cambiar reto')
   })
 })

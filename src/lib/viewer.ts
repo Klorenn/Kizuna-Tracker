@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { safeTimeZone } from "@/domain/dates";
 import { createServerClient } from "@/lib/supabase/server";
 
 export type SessionUser = { id: string; email: string | null };
@@ -46,7 +47,7 @@ export async function loadViewerProfile(supabase: Client, id: string): Promise<V
   if (!data) return null;
   return {
     id: data.id,
-    timezone: data.timezone,
+    timezone: safeTimeZone(data.timezone),
     deletedAt: data.deleted_at,
     username: data.username,
     firstName: data.first_name,

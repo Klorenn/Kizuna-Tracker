@@ -1,12 +1,14 @@
 import { CalendarCheck, Sword, UsersThree } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
+import { adminDeleteCheckin } from "@/app/(admin)/admin/usuarios/actions";
+import { ConfirmSubmit } from "@/components/admin/ConfirmSubmit";
 import { Alert, Badge, Empty, Panel, UserAvatar } from "@/components/admin/ui";
 import { formatCLP } from "@/domain/ledger";
 import type { AdminChallenge, AdminCheckin, AdminMembership, HabitTotal } from "@/lib/admin/activity";
 import { formatUtc } from "@/lib/admin/format";
 import { formatDay, type AdminAvatar } from "@/lib/admin/view";
 
-/** Read-only activity cards for /admin/usuarios/[id]. Data is read and mapped by the page; this only renders. */
+/** Activity cards for /admin/usuarios/[id]. Data is read and mapped by the page; this only renders. */
 
 function Thumb({ src, label }: { src: string; label: string }) {
   return (
@@ -25,6 +27,7 @@ export function CheckinsPanel({
   page,
   hasMore,
   pageHref,
+  userId,
 }: {
   failed: boolean;
   photosFailed: boolean;
@@ -33,6 +36,7 @@ export function CheckinsPanel({
   page: number;
   hasMore: boolean;
   pageHref: (page: number) => string;
+  userId: string;
 }) {
   const withCheckins = (totals ?? []).filter((t) => t.count > 0);
   return (
@@ -57,12 +61,28 @@ export function CheckinsPanel({
                     {c.rejectReason ? ` · ${c.rejectReason}` : ""}
                   </p>
                 </div>
-                {c.photo || c.steps.length > 0 ? (
-                  <div className="flex flex-wrap justify-end gap-1.5">
-                    {c.photo ? <Thumb src={c.photo} label={`Foto de ${c.habitName}, ${formatDay(c.date)}`} /> : null}
-                    {c.steps.map((s, i) => (
-                      <Thumb key={s} src={s} label={`Paso ${i + 1} de ${c.habitName}, ${formatDay(c.date)}`} />
-                    ))}
+                {c.photo || c.steps.length > 0 || c.hasPhoto ? (
+                  <div className="flex min-w-0 flex-col items-end gap-2">
+                    {c.photo || c.steps.length > 0 ? (
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        {c.photo ? <Thumb src={c.photo} label={`Foto de ${c.habitName}, ${formatDay(c.date)}`} /> : null}
+                        {c.steps.map((s, i) => (
+                          <Thumb key={s} src={s} label={`Paso ${i + 1} de ${c.habitName}, ${formatDay(c.date)}`} />
+                        ))}
+                      </div>
+                    ) : null}
+                    {c.hasPhoto ? (
+                      <form action={adminDeleteCheckin} className="w-full max-w-xs">
+                        <input type="hidden" name="userId" value={userId} />
+                        <input type="hidden" name="checkinId" value={c.id} />
+                        <ConfirmSubmit
+                          trigger="Eliminar foto"
+                          question={`¿Eliminar la foto de «${c.habitName}» del ${formatDay(c.date)}?`}
+                          detail="El hábito queda pendiente y hay que hacerlo de nuevo."
+                          confirmLabel="Sí, eliminar"
+                        />
+                      </form>
+                    ) : null}
                   </div>
                 ) : null}
               </li>

@@ -1,6 +1,4 @@
-import { TZDate } from "@date-fns/tz";
 import { Bell, CaretLeft, Receipt, Trophy, Users, Warning } from "@phosphor-icons/react/dist/ssr";
-import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import type { Metadata } from "next";
 import { OfflineLink } from "@/components/OfflineLink";
@@ -10,7 +8,7 @@ import { ClearNotificationsButton, DeleteNotificationButton } from "@/components
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 
-import { addDays, localDate } from "@/domain/dates";
+import { addDays, formatInZone, localDate } from "@/domain/dates";
 import { notificationView } from "@/lib/notification-copy";
 import { createServerClient } from "@/lib/supabase/server";
 import { getViewer, viewerMissingDestination } from "@/lib/viewer";
@@ -32,6 +30,7 @@ const ICONS = {
   weekly_summary: Bell,
   group_week_closed: Users,
   group_member_joined: Users,
+  group_reto_added: Users,
 } as const;
 
 type Row = { id: string; type: string; payload: unknown; read_at: string | null; created_at: string };
@@ -64,10 +63,8 @@ export default async function NotificacionesPage() {
   ].filter((g) => g.items.length > 0);
   const hasUnread = rows.some((r) => !r.read_at);
 
-  const when = (iso: string, group: string) => {
-    const d = new TZDate(new Date(iso), tz);
-    return format(d, group === "Hoy" ? "HH:mm" : group === "Esta semana" ? "EEE" : "d MMM", { locale: es });
-  };
+  const when = (iso: string, group: string) =>
+    formatInZone(new Date(iso), tz, group === "Hoy" ? "HH:mm" : group === "Esta semana" ? "EEE" : "d MMM", { locale: es });
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-5 pb-6 pt-4">

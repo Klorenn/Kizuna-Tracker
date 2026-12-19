@@ -31,8 +31,9 @@ export type SyncOptions = { userId?: string; foreground?: boolean };
 
 export function createPushRegistrar({ notifications, api, store, projectId, report: rawReport = () => undefined }: PushRegistrarDeps) {
   /**
-   * `user|token` the server accepted in this run. Only a foreground sync for the same user and token is skipped: a mount/login
-   * sync always posts, so a device whose session moved to another account (expiry, sign-out elsewhere) is rebound.
+   * `user|token` the server accepted in this run. A later sync for the same pair is skipped: posting again burns the
+   * per-user rate limit, and fetching the Expo token on every foreground is what FCM answers with TOO_MANY_REGISTRATIONS.
+   * Another account on this device changes the user half of the key, so that sync still posts.
    */
   let registered: string | null = null;
   /** The user of the last sync: a token rotation registers for them. */
@@ -61,16 +62,41 @@ export function createPushRegistrar({ notifications, api, store, projectId, repo
     return p.granted ? "granted" : p.canAskAgain ? "ask" : "blocked";
   }
 
+  const tokenErrorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+  /** FCM refuses another device registration for a while; retrying makes it worse. */
+  const tooManyRegistrations = (e: unknown) => /TOO_MANY_REGISTRATIONS/i.test(tokenErrorText(e));
+
+  async function expoToken(): Promise<string> {
+    let last: unknown;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const { data } = await notifications.getExpoPushTokenAsync({ projectId });
+        return data;
+      } catch (e) {
+        last = e;
+        if (tooManyRegistrations(e)) break;
+        if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+      }
+    }
+    throw last;
+  }
+
   async function registerCurrent(foreground = false): Promise<void> {
+    if (foreground && registered?.startsWith(`${currentUser}|`)) return;
     let data: string;
     try {
-      ({ data } = await notifications.getExpoPushTokenAsync({ projectId }));
+      data = await expoToken();
     } catch (e) {
-      report("token", e); // no token right now (no network, or no Firebase config in the build): the next sync retries
-      return;
+      const stored = store.get(TOKEN_KEY);
+      if (stored && tooManyRegistrations(e)) {
+        data = stored; // keep the last token we already registered
+      } else {
+        report("token", e); // no token right now (no network, or no Firebase config in the build): the next sync retries
+        return;
+      }
     }
     const key = `${currentUser}|${data}`;
-    if (foreground && key === registered) return;
+    if (key === registered) return;
     try {
       if (await api.register(data)) {
         registered = key;

@@ -54,6 +54,10 @@ describe('ACTION_LABEL delete_habit', () => {
   it('labels habit deletion', () => expect(ACTION_LABEL.delete_habit).toBe('Eliminó un hábito'))
 })
 
+describe('ACTION_LABEL delete_checkin', () => {
+  it('labels photo deletion', () => expect(ACTION_LABEL.delete_checkin).toBe('Eliminó una foto'))
+})
+
 describe('ACTION_LABEL update_settings', () => {
   it('labels a settings change', () => expect(ACTION_LABEL.update_settings).toBe('Cambió los ajustes'))
 })

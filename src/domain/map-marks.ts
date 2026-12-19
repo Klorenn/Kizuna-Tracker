@@ -28,7 +28,7 @@ export function mapMarks(input: {
 
 export function frameTarget(pins: readonly { lat: number; lng: number }[]) {
   if (pins.length === 0) return { kind: "empty" as const }
-  if (pins.length === 1) return { kind: "place" as const, lng: pins[0].lng, lat: pins[0].lat, zoom: 10 }
+  if (pins.length === 1) return { kind: "place" as const, lng: pins[0].lng, lat: pins[0].lat, zoom: 13 }
   return { kind: "places" as const, zoomCap: 10 }
 }
 

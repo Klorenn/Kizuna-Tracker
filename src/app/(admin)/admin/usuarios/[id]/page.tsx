@@ -299,6 +299,7 @@ export default async function UsuarioPage({
             page={page}
             hasMore={hasMoreCheckins}
             pageHref={(n) => `/admin/usuarios/${id}${n > 1 ? `?checkins=${n}` : ""}#checkins`}
+            userId={id}
           />
 
           <ChallengesPanel failed={challengesFailed} items={challengeItems} people={people} capped={challengeRows.length >= ACTIVITY_CAP} />

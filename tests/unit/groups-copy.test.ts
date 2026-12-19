@@ -21,6 +21,14 @@ const EXPECTED: Record<string, string> = {
   too_many_attempts: 'Demasiados intentos. Prueba de nuevo en unos minutos.',
   not_authenticated: GROUP_SIGN_IN_COPY,
   commitment_change_pending: 'Ya hay un cambio de compromiso para la próxima semana. Espera a que empiece para hacer otro.',
+  reto_limit: 'Un grupo puede tener hasta 5 retos.',
+  last_reto: 'El grupo necesita al menos un reto.',
+  reto_kind_locked: 'El tipo de reto no se puede cambiar.',
+  cannot_vote_own: 'No puedes votar tu propia foto.',
+  vote_closed: 'La votación de esta foto ya cerró.',
+  invalid_vote: 'Ese voto no es válido.',
+  checkin_not_found: 'No encontramos ese registro.',
+  no_photo_rule: 'Este grupo no pide foto.',
 }
 
 import { fineErrorCopy } from '@/lib/groups-copy'

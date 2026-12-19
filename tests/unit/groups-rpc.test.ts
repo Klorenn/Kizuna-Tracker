@@ -20,10 +20,7 @@ describe('groups-rpc: one function per RPC, exact names and arguments', () => {
           icon: 'barbell',
           color: 'indigo',
           description: null,
-          commitmentName: 'Ir',
-          commitmentIcon: 'barbell',
-          targetPerWeek: 3,
-          requiresPhoto: true,
+          reto: { kind: 'marca', name: 'Ir', icon: 'barbell', targetPerWeek: 3, requiresPhoto: true },
           habitId: H,
         }),
       'create_group',
@@ -32,10 +29,7 @@ describe('groups-rpc: one function per RPC, exact names and arguments', () => {
         p_icon: 'barbell',
         p_color: 'indigo',
         p_description: null,
-        p_commitment_name: 'Ir',
-        p_commitment_icon: 'barbell',
-        p_target_per_week: 3,
-        p_requires_photo: true,
+        p_reto: { kind: 'marca', name: 'Ir', icon: 'barbell', targetPerWeek: 3, requiresPhoto: true },
         p_habit_id: H,
       },
     ],
@@ -50,10 +44,29 @@ describe('groups-rpc: one function per RPC, exact names and arguments', () => {
     ['createGroupInvite', (c) => rpcs.createGroupInvite(c, G), 'create_group_invite', { p_group_id: G }],
     ['groupInvitePreviewFor', (c) => rpcs.groupInvitePreviewFor(c, 'K7QM4PXD', U), 'group_invite_preview_for', { p_code: 'K7QM4PXD', p_viewer: U }],
     ['groupInvitePreviewFor signed out', (c) => rpcs.groupInvitePreviewFor(c, 'K7QM4PXD', null), 'group_invite_preview_for', { p_code: 'K7QM4PXD', p_viewer: null }],
-    ['joinGroup', (c) => rpcs.joinGroup(c, 'abc', H), 'join_group', { p_code: 'abc', p_habit_id: H }],
+    ['joinGroup', (c) => rpcs.joinGroup(c, 'abc', [{ reto_id: G, habit_id: H }]), 'join_group', { p_code: 'abc', p_links: [{ reto_id: G, habit_id: H }] }],
+    ['joinPublicGroup', (c) => rpcs.joinPublicGroup(c, G, [{ reto_id: G, habit_id: H }]), 'join_public_group', { p_group_id: G, p_links: [{ reto_id: G, habit_id: H }] }],
+    ['setGroupVisibility', (c) => rpcs.setGroupVisibility(c, G, 'public'), 'set_group_visibility', { p_group_id: G, p_visibility: 'public' }],
+    ['exploreGroups', (c) => rpcs.exploreGroups(c, 'gym', 21, 0), 'explore_groups', { p_query: 'gym', p_limit: 21, p_offset: 0 }],
+    ['groupPublicPreview', (c) => rpcs.groupPublicPreview(c, G), 'group_public_preview', { p_group_id: G }],
+    [
+      'addGroupReto',
+      (c) => rpcs.addGroupReto(c, G, { kind: 'cantidad', name: 'Flexiones', icon: 'target', quantity: { unit: 'times', label: null, target: 1, step: 1, display: 'base', glassMl: 250 } }),
+      'add_group_reto',
+      { p_group_id: G, p_reto: { kind: 'cantidad', name: 'Flexiones', icon: 'target', quantity: { unit: 'times', label: null, target: 1, step: 1, display: 'base', glassMl: 250 } } },
+    ],
+    [
+      'setGroupReto',
+      (c) => rpcs.setGroupReto(c, G, { kind: 'marca', name: 'Ir', icon: 'barbell', targetPerWeek: 4, requiresPhoto: false }),
+      'set_group_reto',
+      { p_reto_id: G, p_reto: { kind: 'marca', name: 'Ir', icon: 'barbell', targetPerWeek: 4, requiresPhoto: false } },
+    ],
+    ['archiveGroupReto', (c) => rpcs.archiveGroupReto(c, G), 'archive_group_reto', { p_reto_id: G }],
+    ['linkGroupReto', (c) => rpcs.linkGroupReto(c, G, H), 'link_group_reto', { p_reto_id: G, p_habit_id: H }],
     ['leaveGroup', (c) => rpcs.leaveGroup(c, G), 'leave_group', { p_group_id: G }],
     ['removeGroupMember', (c) => rpcs.removeGroupMember(c, G, U), 'remove_group_member', { p_group_id: G, p_user_id: U }],
     ['setGroupAdmin', (c) => rpcs.setGroupAdmin(c, G, U, true), 'set_group_admin', { p_group_id: G, p_user_id: U, p_admin: true }],
+    ['voteGroupPhoto', (c) => rpcs.voteGroupPhoto(c, G, H, 'o'), 'vote_group_photo', { p_group_id: G, p_checkin_id: H, p_vote: 'o' }],
     ['myGroups', (c) => rpcs.myGroups(c), 'my_groups', undefined],
     ['groupDetail', (c) => rpcs.groupDetail(c, G), 'group_detail', { p_group_id: G }],
     ['groupBoard', (c) => rpcs.groupBoard(c, G), 'group_board', { p_group_id: G }],
@@ -84,7 +97,7 @@ describe('groups-rpc: one function per RPC, exact names and arguments', () => {
 
   it('returns data and error untouched', async () => {
     const err = { message: 'group_full', code: 'P0001' }
-    expect(await rpcs.joinGroup(client({ data: null, error: err }), 'abc', H)).toEqual({ data: null, error: err })
+    expect(await rpcs.joinGroup(client({ data: null, error: err }), 'abc', [{ reto_id: G, habit_id: H }])).toEqual({ data: null, error: err })
     expect(await rpcs.leaveGroup(client({ data: null, error: null }), G)).toEqual({ data: null, error: null })
   })
 })

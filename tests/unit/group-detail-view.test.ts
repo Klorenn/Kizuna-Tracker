@@ -22,6 +22,9 @@ const detail = (over: Partial<GroupDetail> = {}): GroupDetail => ({
   streak: 3,
   memberCount: 3,
   archived: false,
+  retos: [],
+  pendingLinks: [],
+  visibility: 'private',
   ...over,
 })
 const brow = (n: string, done: number, over: Partial<GroupBoardRow> = {}): GroupBoardRow => ({
@@ -35,10 +38,12 @@ const brow = (n: string, done: number, over: Partial<GroupBoardRow> = {}): Group
   counts: true,
   done,
   target: 3,
+  retoId: 'r1',
+  kind: 'marca',
   ...over,
 })
 const board = [brow('ana', 3, { role: 'admin' }), brow('beto', 1), brow('lu', 0, { counts: false })]
-const week: GroupWeek = { weekStart: '2026-11-09', targetPerWeek: 3, requiresPhoto: false, membersCounted: 3, membersComplied: 2, myComplied: true }
+const week: GroupWeek = { weekStart: '2026-11-09', targetPerWeek: 3, requiresPhoto: false, membersCounted: 3, membersComplied: 2, myComplied: true, retos: [] }
 const wallItem: GroupWallItem = {
   userId: 'u-ana',
   username: 'ana',
@@ -49,6 +54,15 @@ const wallItem: GroupWallItem = {
   localDate: '2026-11-23',
   photoPath: null,
   createdAt: '2026-11-23T10:00:00Z',
+  retoId: 'r1',
+  kind: 'marca',
+  amount: null,
+  unit: null,
+  oCount: 0,
+  xCount: 0,
+  myVote: null,
+  approvalsNeeded: null,
+  photoCounts: true,
 }
 const actions = {
   update: vi.fn(),
@@ -60,6 +74,12 @@ const actions = {
   setAdmin: vi.fn(),
   loadMoreWall: vi.fn(),
   loadWeek: vi.fn(),
+  addReto: vi.fn(),
+  setReto: vi.fn(),
+  archiveReto: vi.fn(),
+  linkReto: vi.fn(),
+  setVisibility: vi.fn(),
+  votePhoto: vi.fn(),
 }
 type Props = Parameters<typeof GroupDetailView>[0]
 const render = (over: Partial<Props> = {}) =>
@@ -127,6 +147,50 @@ describe('GroupDetailView header', () => {
 
   it('a failed board read drops the "Cumplen" line instead of inventing numbers', () => {
     expect(text(render({ board: null }))).not.toContain('esta semana')
+  })
+
+  it('the header lists the retos', () => {
+    const t = text(
+      render({
+        detail: detail({
+          retos: [
+            { id: 'r1', kind: 'marca', name: 'Gimnasio', icon: 'barbell', targetPerWeek: 3, requiresPhoto: false, sortOrder: 0, next: null },
+            { id: 'r2', kind: 'cantidad', name: 'Flexiones', icon: 'barbell', quantity: { unit: 'custom', label: 'flexiones', target: 1, step: 1, display: 'base', glassMl: 250 }, sortOrder: 1, next: null },
+          ],
+        }),
+      }),
+    )
+    expect(t).toContain('Gimnasio · 3 por semana')
+    expect(t).toContain('Flexiones · 1 flexiones por día')
+  })
+
+  it('a member with pendingLinks gets the habit prompt and the join consent line', () => {
+    const t = text(
+      render({
+        detail: detail({
+          retos: [{ id: 'r2', kind: 'cantidad', name: 'Flexiones', icon: 'barbell', quantity: { unit: 'times', label: null, target: 1, step: 1, display: 'base', glassMl: 250 }, sortOrder: 1, next: null }],
+          pendingLinks: ['r2'],
+        }),
+        candidates: [],
+      }),
+    )
+    expect(t).toContain('Elige un hábito para cada reto nuevo.')
+    expect(t).toContain('Los miembros verán tus registros de estos hábitos, y las fotos de los que pidan foto.')
+    expect(t).toContain('Crear «Flexiones»')
+  })
+
+  it('a failed habit-candidates read is an error, never an empty prompt', () => {
+    const t = text(
+      render({
+        detail: detail({
+          retos: [{ id: 'r2', kind: 'cantidad', name: 'Flexiones', icon: 'barbell', quantity: { unit: 'times', label: null, target: 1, step: 1, display: 'base', glassMl: 250 }, sortOrder: 1, next: null }],
+          pendingLinks: ['r2'],
+        }),
+        candidates: null,
+      }),
+    )
+    expect(t).toContain('No pudimos cargar esto')
+    expect(t).not.toContain('Elige un hábito para cada reto nuevo.')
   })
 })
 

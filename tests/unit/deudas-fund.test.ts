@@ -56,9 +56,9 @@ describe('legal pages: fund paragraphs', () => {
   const privacy = text(renderToStaticMarkup(PrivacyContent()))
   const terms = text(renderToStaticMarkup(TermsContent()))
 
-  it('privacy: admins can reject a photo and see the reason', () => {
-    expect(privacy).toContain('Quienes administran un grupo pueden rechazar una foto')
-    expect(privacy).toContain('el motivo lo ven esas personas y quien subió la foto')
+  it('privacy: members vote O or X on photos of marca retos that ask for a photo', () => {
+    expect(privacy).toContain('En un reto de marca que pide foto, los demás miembros votan O o X sobre esas fotos')
+    expect(privacy).not.toContain('Quienes administran un grupo pueden rechazar una foto')
   })
 
   it('terms: the fine is an agreement between members; Kizuna only records', () => {

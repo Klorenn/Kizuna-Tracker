@@ -11,6 +11,7 @@ import {
   validateCommitment,
   validateEdit,
   weekRange,
+  linkPendingRetos,
 } from '@/components/groups/detail/group-logic'
 
 const person = (n: string) => ({ userId: `u-${n}`, username: n, displayName: n.toUpperCase(), avatarPath: null, avatarPreset: null })
@@ -21,6 +22,8 @@ const row = (n: string, done: number, target = 3, counts = true, role: 'admin' |
   counts,
   done,
   target,
+  retoId: 'r1',
+  kind: 'marca',
 })
 const item = (id: string, date = '2026-11-20'): GroupWallItem => ({
   ...person('ana'),
@@ -28,6 +31,15 @@ const item = (id: string, date = '2026-11-20'): GroupWallItem => ({
   localDate: date,
   photoPath: null,
   createdAt: `${date}T10:00:00Z`,
+  retoId: 'r1',
+  kind: 'marca',
+  amount: null,
+  unit: null,
+  oCount: 0,
+  xCount: 0,
+  myVote: null,
+  approvalsNeeded: null,
+  photoCounts: true,
 })
 
 describe('board logic', () => {
@@ -127,5 +139,23 @@ describe('validation and labels', () => {
     expect(weekRange('2026-12-28')).toBe('28 dic al 3 ene')
     expect(iconKeyOf('barbell')).toBe('barbell')
     expect(iconKeyOf('not-an-icon')).toBe('users')
+  })
+})
+
+describe('linkPendingRetos', () => {
+  it('after a partial success, a retry skips the reto that already linked', async () => {
+    const linkReto = vi.fn()
+      .mockResolvedValueOnce({ ok: true, data: undefined })
+      .mockResolvedValueOnce({ ok: false, error: 'Ese hábito no sirve para este grupo.' })
+      .mockResolvedValueOnce({ ok: true, data: undefined })
+    const links = [
+      { retoId: 'r1', habit: { kind: 'create' as const } },
+      { retoId: 'r2', habit: { kind: 'create' as const } },
+    ]
+    const first = await linkPendingRetos('g1', links, new Set(), linkReto)
+    expect(first).toEqual({ ok: false, error: 'Ese hábito no sirve para este grupo.', linked: ['r1'] })
+    const second = await linkPendingRetos('g1', links, new Set(['r1']), linkReto)
+    expect(second).toEqual({ ok: true, linked: ['r1', 'r2'] })
+    expect(linkReto.mock.calls.map((c) => c[1])).toEqual(['r1', 'r2', 'r2'])
   })
 })

@@ -14,7 +14,7 @@ export function PushBridge({ registrar = pushRegistrar, linksApi }: Props) {
   usePushLinks(linksApi);
   const userId = useSession().session?.user.id ?? "";
   useEffect(() => {
-    // mount, login or another account on this device: always posts, so the row is bound to this user
+    // mount, login or another account on this device: register so the row is bound to this user
     void registrar.sync({ userId });
     // back from the system settings with the permission granted: register without waiting for a cold start
     const sub = AppState.addEventListener("change", (s) => s === "active" && void registrar.sync({ userId, foreground: true }));

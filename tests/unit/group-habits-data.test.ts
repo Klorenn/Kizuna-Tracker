@@ -14,7 +14,7 @@ describe('loadHabitCandidates', () => {
     expect(args(q, 'eq')).toContainEqual(['user_id', 'me'])
     expect(args(q, 'is')).toContainEqual(['archived_at', null])
     expect(args(q, 'neq')).toContainEqual(['visibility', 'private'])
-    expect(args(q, 'select')[0][0]).toBe('id,name,visibility,requires_photo,log_type,archived_at')
+    expect(args(q, 'select')[0][0]).toBe('id,name,visibility,requires_photo,log_type,archived_at,quantity_unit,quantity_target')
   })
   it('a failed read is an error, never an empty list', async () => {
     const f = fakeSupabase(() => ({ data: null, error: { message: 'boom' } }))

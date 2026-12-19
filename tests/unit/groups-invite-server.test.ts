@@ -20,6 +20,19 @@ const PREVIEW = {
   requires_photo: true,
   member_count: 12,
   full: false,
+  retos: [
+    {
+      id: '99999999-9999-4999-8999-999999999999',
+      kind: 'marca',
+      name: 'Ir al gym',
+      icon: 'barbell',
+      targetPerWeek: 3,
+      requiresPhoto: true,
+      approvalsNeeded: 1,
+      sortOrder: 0,
+      next: null,
+    },
+  ],
 }
 
 type Answer = { data: unknown; error?: { message: string } | null }
@@ -80,6 +93,20 @@ describe('lookupInvite', () => {
           commitment: { name: 'Ir al gym', icon: 'barbell', targetPerWeek: 3, requiresPhoto: true },
           memberCount: 12,
           full: false,
+          retos: [
+            {
+              id: '99999999-9999-4999-8999-999999999999',
+              kind: 'marca',
+              name: 'Ir al gym',
+              icon: 'barbell',
+              targetPerWeek: 3,
+              requiresPhoto: true,
+              approvalsNeeded: 1,
+              sortOrder: 0,
+              next: null,
+              archivesFrom: null,
+            },
+          ],
         },
         memberGroupId: null,
       },

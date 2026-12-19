@@ -29,10 +29,11 @@ const SECTIONS: LegalSection[] = [
     {
       title: "Grupos",
       body: [
-        "Los miembros de un grupo al que te unes ven tu nombre, tu @usuario y tu avatar, y los registros y las fotos del único hábito que vinculas a ese grupo. No ven tus otros hábitos ni ningún otro dato tuyo. Pueden ser personas que no son tus amigos.",
+        "Los miembros de un grupo al que te unes ven tu nombre, tu @usuario y tu avatar. De cada reto que compartes ven los registros de cada hábito que vinculas a ese grupo: en un reto de marca, las marcas de ese hábito y las fotos solo si el reto pide foto; en un reto de cantidad, los totales diarios de ese hábito. No ven tus otros hábitos ni ningún otro dato tuyo. Pueden ser personas que no son tus amigos.",
         "Lo ven desde el día en que te unes: lo anterior a ese día sigue siendo privado, aunque vincules un hábito que ya tenías. Al salir del grupo, o si te sacan, los demás dejan de ver tus registros y fotos de inmediato. Tu nombre y tu resultado en las semanas que ya se cerraron quedan en el historial del grupo.",
-        "Quienes administran un grupo pueden rechazar una foto de un miembro: el motivo lo ven esas personas y quien subió la foto.",
-        "Los grupos son solo por invitación: solo se entra con un enlace de invitación y no aparecen en ninguna lista ni en la búsqueda.",
+        "En un reto de marca que pide foto, los demás miembros votan O o X sobre esas fotos.",
+        "Un grupo público aparece en Explorar grupos. Quien no se unió ve el nombre, los retos y cuántos miembros hay, además del ícono, el color, la descripción y si el grupo está lleno. No ve nombres de miembros, el tablero ni las fotos. Las fotos nunca son públicas.",
+        "Un grupo privado sigue solo por invitación: solo se entra con un enlace de invitación y no aparece en ninguna lista ni en la búsqueda.",
       ],
     },
     {
@@ -99,5 +100,5 @@ const SECTIONS: LegalSection[] = [
 
 /** Legal text without page chrome: shared by /legal/privacidad and the in-app sheet. */
 export function PrivacyContent() {
-  return <LegalBody updated="8 de diciembre de 2026" sections={SECTIONS} />;
+  return <LegalBody updated="19 de diciembre de 2026" sections={SECTIONS} />;
 }

@@ -15,15 +15,29 @@ public final class WidgetPayload {
         public final String id;
         public final String name;
         public final String kind;
+        /** foto / medir / cantidad / abrir. Empty for a plain toggle. */
+        public final String action;
 
         public Habit(String id, String name, String kind) {
+            this(id, name, kind, null);
+        }
+
+        public Habit(String id, String name, String kind, String action) {
             this.id = id;
             this.name = name;
             this.kind = TOGGLE.equals(kind) ? TOGGLE : OPEN; // unknown kinds degrade to "open in app"
+            this.action = isToggle() ? "" : normalizeAction(action);
         }
 
         public boolean isToggle() {
             return TOGGLE.equals(kind);
+        }
+
+        private static String normalizeAction(String action) {
+            if ("foto".equals(action) || "medir".equals(action) || "cantidad".equals(action) || "abrir".equals(action)) {
+                return action;
+            }
+            return "abrir";
         }
     }
 

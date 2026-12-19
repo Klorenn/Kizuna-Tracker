@@ -59,8 +59,8 @@ describe('supabaseWidgetDeps.loadToday', () => {
       total: 3,
       pending: 2,
       habits: [
-        { id: 'a', name: 'Agua', kind: 'toggle' },
-        { id: 'b', name: 'Foto', kind: 'open' },
+        { id: 'a', name: 'Agua', kind: 'toggle', action: null },
+        { id: 'b', name: 'Foto', kind: 'open', action: 'foto' },
       ],
     })
     expect(calls.map((c) => c.table).sort()).toEqual(['checkins', 'habit_items', 'habits'])

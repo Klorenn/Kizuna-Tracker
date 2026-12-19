@@ -37,13 +37,27 @@ const NIGHT_TEXT: Record<string, string> = {
 
 type StyleJson = { layers?: { id: string; paint?: Record<string, unknown> }[] };
 
+/** MapLibre paint wants a plain rgb/hex, not `color-mix(...)` or `color(srgb ...)`. */
+function usedColor(value: string, fallback: string): string {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1;
+  canvas.height = 1;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return fallback;
+  ctx.fillStyle = fallback;
+  ctx.fillStyle = value;
+  ctx.fillRect(0, 0, 1, 1);
+  const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
 function themeSnapshot(): { dark: boolean; accent: string } {
   const root = document.documentElement;
   const mode = root.dataset.theme;
   const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   const dark = mode === "dark" || ((mode === "system" || !mode) && systemDark);
-  const accent = getComputedStyle(root).getPropertyValue("--color-accent").trim() || "#5a5ac2";
-  return { dark, accent };
+  const raw = getComputedStyle(root).getPropertyValue("--color-accent").trim() || "#5a5ac2";
+  return { dark, accent: usedColor(raw, "#5a5ac2") };
 }
 
 let nightSource: Promise<StyleJson> | null = null;
@@ -73,6 +87,7 @@ function mapStyle(dark: boolean): Promise<string | StyleSpecification> {
 }
 
 function paintZones(map: Map, zones: CityZone[], accent: string) {
+  if (zones.length === 0 && !map.getSource("zones")) return;
   const data = boundaryFeatureCollection(zones);
   const fill: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 6, 0, 8.5, 0.55];
   const line: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 6, 0, 8.5, 1];
@@ -103,33 +118,35 @@ function paintZones(map: Map, zones: CityZone[], accent: string) {
 function paintPins(map: Map, pins: Pin[], accent: string) {
   const data = mapPinCollection(pins.map((pin) => ({ ...pin, address: pin.address ?? null })));
   const color: ExpressionSpecification = ["case", ["==", ["get", "visited"], true], accent, PLANNED_DOT];
-  const radius: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 2, 3, 6, 4.5, 11, 7];
+  const radius: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 2, 4, 6, 6, 11, 9, 13, 11];
   const existing = map.getSource("places");
-  if (existing) {
-    (existing as GeoJSONSource).setData(data);
+  if (existing) (existing as GeoJSONSource).setData(data);
+  else map.addSource("places", { type: "geojson", data });
+  if (!map.getLayer("places-dot")) {
+    map.addLayer({
+      id: "places-dot",
+      type: "circle",
+      source: "places",
+      paint: {
+        "circle-radius": radius,
+        "circle-color": color,
+        "circle-stroke-width": 1.5,
+        "circle-stroke-color": "#f7f4ef",
+      },
+    });
+  } else {
     map.setPaintProperty("places-dot", "circle-color", color);
     map.setPaintProperty("places-dot", "circle-radius", radius);
     map.setPaintProperty("places-dot", "circle-stroke-width", 1.5);
-    return;
   }
-  map.addSource("places", { type: "geojson", data });
-  map.addLayer({
-    id: "places-dot",
-    type: "circle",
-    source: "places",
-    paint: {
-      "circle-radius": radius,
-      "circle-color": color,
-      "circle-stroke-width": 1.5,
-      "circle-stroke-color": "#f7f4ef",
-    },
-  });
-  map.addLayer({
-    id: "places-hit",
-    type: "circle",
-    source: "places",
-    paint: { "circle-radius": 16, "circle-color": "#000000", "circle-opacity": 0 },
-  });
+  if (!map.getLayer("places-hit")) {
+    map.addLayer({
+      id: "places-hit",
+      type: "circle",
+      source: "places",
+      paint: { "circle-radius": 16, "circle-color": "#000000", "circle-opacity": 0 },
+    });
+  }
 }
 
 function framePins(map: Map, pins: Pin[]) {
@@ -187,7 +204,11 @@ export function OutingMap({ pins, zones, onPick }: { pins: Pin[]; zones: CityZon
         const drawMarks = () => {
           if (!map) return;
           const accent = themeSnapshot().accent;
-          paintZones(map, zones, accent);
+          try {
+            paintZones(map, zones, accent);
+          } catch {
+            // A zone layer must never hide the visit pin.
+          }
           paintPins(map, pins, accent);
         };
         const listen = () => {
@@ -228,7 +249,7 @@ export function OutingMap({ pins, zones, onPick }: { pins: Pin[]; zones: CityZon
           listen();
           map.once("idle", () => {
             if (!map) return;
-            if (!map.getSource("places")) {
+            if (!map.getLayer("places-dot")) {
               try {
                 drawMarks();
               } catch {

@@ -135,33 +135,11 @@ export default async function AmigosPage({
     .filter((r) => r.username)
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
 
-  // "Amigos" tab (the default): activity first; requests and your people secondary below.
+  // Incoming requests sit first: a notification opens Amigos and the accept/reject row has to be on screen.
   const amigosTab = (
     <>
-      <section aria-label="Actividad" className="flex flex-col gap-2">
-        <SectionHeader label="Actividad" />
-        <ActivityFeed
-          initial={feed ?? EMPTY_FEED}
-          initialError={feed ? null : "No pudimos cargar la actividad."}
-          today={today}
-          empty={
-            friends.length === 0
-              ? {
-                  title: "Aún no tienes amigos",
-                  body: "Invita a alguien con un link o búscalo por su usuario.",
-                  action: <ShareProfileButton kind="invite" label="Invitar" />,
-                }
-              : {
-                  title: "Todavía no hay actividad",
-                  body: "Cuando tus amigos registren un hábito, lo verás aquí.",
-                  action: <ShareProfileButton kind="invite" label="Invitar" />,
-                }
-          }
-        />
-      </section>
-
       {incoming.length > 0 || sent.length > 0 ? (
-        <section aria-label="Solicitudes" className="flex flex-col gap-2">
+        <section id="solicitudes" aria-label="Solicitudes" className="flex flex-col gap-2">
           <SectionHeader
             label="Solicitudes"
             action={incoming.length === 0 ? undefined : incoming.length === 1 ? "1 nueva" : `${incoming.length} nuevas`}
@@ -212,6 +190,28 @@ export default async function AmigosPage({
           ) : null}
         </section>
       ) : null}
+
+      <section aria-label="Actividad" className="flex flex-col gap-2">
+        <SectionHeader label="Actividad" />
+        <ActivityFeed
+          initial={feed ?? EMPTY_FEED}
+          initialError={feed ? null : "No pudimos cargar la actividad."}
+          today={today}
+          empty={
+            friends.length === 0
+              ? {
+                  title: "Aún no tienes amigos",
+                  body: "Invita a alguien con un link o búscalo por su usuario.",
+                  action: <ShareProfileButton kind="invite" label="Invitar" />,
+                }
+              : {
+                  title: "Todavía no hay actividad",
+                  body: "Cuando tus amigos registren un hábito, lo verás aquí.",
+                  action: <ShareProfileButton kind="invite" label="Invitar" />,
+                }
+          }
+        />
+      </section>
 
       {friendRows.length > 0 ? (
         <section aria-label="Tus amigos" className="flex flex-col gap-2">

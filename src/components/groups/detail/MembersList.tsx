@@ -14,7 +14,7 @@
  * Every action has a pending state and a single-flight guard; server errors (`last_admin`,
  * `admin_limit`, `invite_limit`...) show inside the sheet where the action was taken.
  */
-import { Archive, DotsThree, PencilSimple, ShieldCheck, SignOut, Target, UserPlus } from "@phosphor-icons/react";
+import { Archive, DotsThree, PencilSimple, Plus, ShieldCheck, SignOut, Target, UserPlus } from "@phosphor-icons/react";
 import { memo, useCallback, useState } from "react";
 import { LoadFailed } from "@/components/LoadFailed";
 import { Button } from "@/components/ui/Button";
@@ -24,6 +24,7 @@ import { ListRow, ListSection } from "@/components/ui/ListRow";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { Sheet } from "@/components/ui/Sheet";
 import { toHabitColor } from "@/domain/habit-colors";
+import { assertOnline } from "@/lib/offline-copy";
 import type {
   GroupActions,
   GroupBoardRow,
@@ -31,7 +32,10 @@ import type {
   GroupDate,
   GroupDetail,
   GroupResult,
+  GroupReto,
+  GroupRetoEntry,
   GroupRole,
+  GroupVisibility,
 } from "@/lib/groups-contract";
 import {
   CommitmentForm,
@@ -40,10 +44,27 @@ import {
   InviteView,
   AdminsBody,
   MemberMenuBody,
+  RetoForm,
+  RetoPickBody,
+  VisibilitySwitch,
   type InviteState,
 } from "./AdminSheets";
-import { copyLink, createRunner, type CopyOutcome, type GroupEditFields } from "./group-logic";
+import { copyLink, createRunner, uniqueMembers, type CopyOutcome, type GroupEditFields } from "./group-logic";
 import { PersonLink } from "./parts";
+
+const EMPTY_MARCA: GroupReto = { kind: "marca", name: "", icon: "target", targetPerWeek: 3, requiresPhoto: false, approvalsNeeded: 1 };
+
+function retoOf(entry: GroupRetoEntry): GroupReto {
+  if (entry.kind === "cantidad") return { kind: "cantidad", name: entry.name, icon: entry.icon, quantity: entry.quantity };
+  return {
+    kind: "marca",
+    name: entry.name,
+    icon: entry.icon,
+    targetPerWeek: entry.targetPerWeek,
+    requiresPhoto: entry.requiresPhoto,
+    approvalsNeeded: entry.approvalsNeeded,
+  };
+}
 
 type Runner = ReturnType<typeof createRunner>;
 /** `null`: another action was already running and this call was ignored. */
@@ -148,6 +169,11 @@ type Open =
   | { kind: "invite" }
   | { kind: "edit" }
   | { kind: "commitment" }
+  | { kind: "add-reto" }
+  | { kind: "pick-change" }
+  | { kind: "change-reto"; retoId: string }
+  | { kind: "pick-archive" }
+  | { kind: "archive-reto"; retoId: string }
   | { kind: "archive" }
   | { kind: "admins" }
   | { kind: "leave" }
@@ -155,6 +181,8 @@ type Open =
 
 type Detail = Pick<GroupDetail, "id" | "name" | "icon" | "color" | "commitment" | "role" | "archived"> & {
   description?: string | null;
+  retos?: GroupRetoEntry[];
+  visibility?: GroupVisibility;
 };
 
 export function MembersList({
@@ -169,13 +197,14 @@ export function MembersList({
   onArchived,
   onMemberRemoved,
   onRoleChanged,
+  fineActive = false,
 }: {
   detail: Detail;
   members: GroupBoardRow[] | null;
   myUserId: string;
   actions: Pick<
     GroupActions,
-    "update" | "setCommitment" | "archive" | "createInvite" | "leave" | "removeMember" | "setAdmin"
+    "update" | "setCommitment" | "archive" | "createInvite" | "leave" | "removeMember" | "setAdmin" | "addReto" | "setReto" | "archiveReto" | "setVisibility"
   >;
   retryHref: string;
   onLeft: () => void;
@@ -184,6 +213,7 @@ export function MembersList({
   onArchived: () => void;
   onMemberRemoved: (userId: string) => void;
   onRoleChanged: (userId: string, role: GroupRole) => void;
+  fineActive?: boolean;
 }) {
   const [open, setOpen] = useState<Open>(null);
   const [runner] = useState(createRunner);
@@ -192,9 +222,14 @@ export function MembersList({
   const [invite, setInvite] = useState<InviteState | null>(null);
   const [copy, setCopy] = useState<CopyOutcome | "idle">("idle");
   const [copied, setCopied] = useState<"link" | "code">("link");
+  const [visibility, setVisibility] = useState<GroupVisibility>(detail.visibility === "public" ? "public" : "private");
+  const [visibilityError, setVisibilityError] = useState<string | null>(null);
 
   const editable = !detail.archived;
   const admin = editable && detail.role === "admin";
+  const retos = detail.retos ?? [];
+  const staying = retos.filter((r) => !r.archivesFrom);
+  const people = members ? uniqueMembers(members) : null;
 
   const show = (next: Open) => {
     setError(null);
@@ -213,6 +248,7 @@ export function MembersList({
   /** Runs one request with its pending state; a failed result becomes the sheet's error. */
   async function track(run: () => Promise<Done>) {
     if (runner.busy()) return;
+    if (!assertOnline(setError)) return;
     setPending(true);
     setError(null);
     const r = await run();
@@ -222,6 +258,7 @@ export function MembersList({
 
   async function createLink() {
     if (runner.busy() || inviteDecision(invite) === "reuse") return;
+    if (!assertOnline((msg) => setInvite({ status: "error", error: msg }))) return;
     const current = invite;
     setInvite({ status: "pending" });
     const next = await openInvite(runner, actions.createInvite, detail.id, current);
@@ -238,7 +275,8 @@ export function MembersList({
     setCopy(await copyLink(text, typeof navigator === "undefined" ? undefined : navigator.clipboard));
   }
 
-  const target = open?.kind === "member" ? (members?.find((m) => m.userId === open.userId) ?? null) : null;
+  const target = open?.kind === "member" ? (people?.find((m) => m.userId === open.userId) ?? null) : null;
+  const picked = open && (open.kind === "change-reto" || open.kind === "archive-reto") ? (retos.find((r) => r.id === open.retoId) ?? null) : null;
 
   let title = "";
   let body: React.ReactNode = null;
@@ -283,9 +321,72 @@ export function MembersList({
         }
       />
     );
+  } else if (open?.kind === "add-reto") {
+    title = "Añadir reto";
+    body = (
+      <RetoForm
+        initial={EMPTY_MARCA}
+        pending={pending}
+        error={error}
+        fineActive={fineActive}
+        submitLabel="Añadir reto"
+        onSubmit={(reto) =>
+          void track(async () => {
+            const r = await runner.run(() => actions.addReto(detail.id, reto));
+            if (r?.ok) setOpen(null);
+            return r;
+          })
+        }
+      />
+    );
+  } else if (open?.kind === "pick-change") {
+    title = "Cambiar reto";
+    body = <RetoPickBody retos={retos} onPick={(retoId) => show({ kind: "change-reto", retoId })} />;
+  } else if (open?.kind === "change-reto" && picked) {
+    title = "Cambiar reto";
+    body = (
+      <RetoForm
+        initial={retoOf(picked)}
+        pending={pending}
+        error={error}
+        lockKind
+        fromMonday
+        fineActive={fineActive}
+        submitLabel="Cambiar reto"
+        onSubmit={(reto) =>
+          void track(async () => {
+            const r = await runner.run(() => actions.setReto(detail.id, picked.id, reto));
+            if (r?.ok) setOpen(null);
+            return r;
+          })
+        }
+      />
+    );
+  } else if (open?.kind === "pick-archive") {
+    title = "Archivar reto";
+    body = <RetoPickBody retos={staying} onPick={(retoId) => show({ kind: "archive-reto", retoId })} />;
+  } else if (open?.kind === "archive-reto" && picked) {
+    title = "Archivar reto";
+    body = (
+      <ConfirmBody
+        message={`¿Archivar ${picked.name}? Se aplica desde el próximo lunes.`}
+        confirmLabel="Archivar reto"
+        pendingLabel="Archivando…"
+        pending={pending}
+        error={error}
+        onCancel={close}
+        onConfirm={() =>
+          void track(async () => {
+            const r = await runner.run(() => actions.archiveReto(detail.id, picked.id));
+            if (r?.ok) setOpen(null);
+            return r;
+          })
+        }
+      />
+    );
   } else if (open?.kind === "admins") {
     title = "Administradores";
-    const others = members?.filter((m) => m.userId !== myUserId) ?? null;
+    const others = people?.filter((m) => m.userId !== myUserId) ?? null;
     body = (
       <AdminsBody
         members={others}
@@ -383,10 +484,10 @@ export function MembersList({
             Invitar
           </Button>
         ) : null}
-        {members ? (
+        {people ? (
           <Card>
             <ul className="divide-y divide-line">
-              {members.map((m) => (
+              {people.map((m) => (
                 <MemberRow key={m.userId} member={m} you={m.userId === myUserId} canManage={admin} onMenu={onMenu} />
               ))}
             </ul>
@@ -398,8 +499,43 @@ export function MembersList({
 
       {admin ? (
         <ListSection id="group-admin" label="Administración">
+          <div className="px-4 py-3">
+            <VisibilitySwitch
+              visibility={visibility}
+              pending={pending}
+              error={visibilityError}
+              onChange={(next) => {
+                setVisibilityError(null);
+                if (!assertOnline(setVisibilityError)) return;
+                void track(async () => {
+                  const r = await runner.run(() => actions.setVisibility(detail.id, next));
+                  if (r?.ok) setVisibility(next);
+                  else if (r && !r.ok) setVisibilityError(r.error);
+                  return r;
+                });
+              }}
+            />
+          </div>
           <ListRow icon={<PencilSimple size={20} weight="light" />} label="Editar grupo" onClick={() => show({ kind: "edit" })} chevron />
-          <ListRow icon={<Target size={20} weight="light" />} label="Cambiar compromiso" onClick={() => show({ kind: "commitment" })} chevron />
+          <ListRow icon={<Plus size={20} weight="light" />} label="Añadir reto" onClick={() => show({ kind: "add-reto" })} chevron />
+          {retos.length > 0 ? (
+            <ListRow
+              icon={<Target size={20} weight="light" />}
+              label="Cambiar reto"
+              onClick={() => show(retos.length === 1 ? { kind: "change-reto", retoId: retos[0].id } : { kind: "pick-change" })}
+              chevron
+            />
+          ) : (
+            <ListRow icon={<Target size={20} weight="light" />} label="Cambiar compromiso" onClick={() => show({ kind: "commitment" })} chevron />
+          )}
+          {staying.length > 1 ? (
+            <ListRow
+              icon={<Archive size={20} weight="light" />}
+              label="Archivar reto"
+              onClick={() => show({ kind: "pick-archive" })}
+              chevron
+            />
+          ) : null}
           <ListRow icon={<ShieldCheck size={20} weight="light" />} label="Administradores" onClick={() => show({ kind: "admins" })} chevron />
           <ListRow icon={<Archive size={20} weight="light" />} label="Archivar grupo" tone="danger" onClick={() => show({ kind: "archive" })} />
         </ListSection>

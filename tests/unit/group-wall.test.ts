@@ -19,11 +19,33 @@ const item = (id: string, over: Partial<GroupWallItem> = {}): GroupWallItem => (
   localDate: '2026-11-23',
   photoPath: null,
   createdAt: '2026-11-23T10:41:00Z',
+  retoId: 'r1',
+  kind: 'marca',
+  amount: null,
+  unit: null,
+  oCount: 0,
+  xCount: 0,
+  myVote: null,
+  approvalsNeeded: null,
+  photoCounts: true,
   ...over,
 })
 const loadMoreWall = vi.fn()
+const votePhoto = vi.fn()
+const NOW = Date.parse('2026-11-23T12:00:00Z')
 const render = (wall: GroupWallPage | null, today = '2026-11-23') =>
-  renderToStaticMarkup(createElement(WallFeed, { groupId: 'g1', wall, today, actions: { loadMoreWall }, retryHref: '/grupos/g1', color: 'oliva' }))
+  renderToStaticMarkup(
+    createElement(WallFeed, {
+      groupId: 'g1',
+      wall,
+      today,
+      actions: { loadMoreWall, votePhoto },
+      retryHref: '/grupos/g1',
+      color: 'oliva',
+      myUserId: 'u-beto',
+      now: NOW,
+    }),
+  )
 
 describe('WallFeed', () => {
   it('failed read: a retry line, not an empty wall', () => {
@@ -89,6 +111,77 @@ describe('WallFeed', () => {
   it('long names truncate in one line', () => {
     const h = render({ items: [item('1', { displayName: 'N'.repeat(80) })], next: null })
     expect(h).toContain('truncate')
+  })
+
+  it('a photo that does not count yet asks for the missing approval', () => {
+    const photo = item('1', { photoPath: 'g/a.jpg', oCount: 0, approvalsNeeded: 1, photoCounts: false })
+    const h = render({ items: [photo], next: null })
+    expect(text(h)).toContain('Faltan 1 aprobación')
+    expect(text(h)).toContain('O 0')
+    expect(text(h)).toContain('X 0')
+    expect(h).toContain('O, aprobar foto de Ana')
+    expect(h).toContain('X, no aprobar foto de Ana')
+    expect(text(h)).not.toContain('Rechazar foto')
+  })
+
+  it('uses the plural when more than one approval is missing', () => {
+    const photo = item('1', { photoPath: 'g/a.jpg', oCount: 0, approvalsNeeded: 2, photoCounts: false })
+    expect(text(render({ items: [photo], next: null }))).toContain('Faltan 2 aprobaciones')
+  })
+
+  it('hides Faltan once the photo counts', () => {
+    const photo = item('1', { photoPath: 'g/a.jpg', oCount: 1, approvalsNeeded: 1, photoCounts: true })
+    const t = text(render({ items: [photo], next: null }))
+    expect(t).not.toContain('Faltan')
+    expect(t).toContain('O 1')
+  })
+
+  it('the owner sees the counts and no vote buttons', () => {
+    const photo = item('1', { photoPath: 'g/a.jpg', oCount: 0, approvalsNeeded: 1, photoCounts: false })
+    const h = renderToStaticMarkup(
+      createElement(WallFeed, {
+        groupId: 'g1',
+        wall: { items: [photo], next: null },
+        today: '2026-11-23',
+        actions: { loadMoreWall, votePhoto },
+        retryHref: '/grupos/g1',
+        color: 'oliva',
+        myUserId: 'u-ana',
+        now: NOW,
+      }),
+    )
+    expect(text(h)).toContain('Faltan 1 aprobación')
+    expect(text(h)).toContain('O 0')
+    expect(h).not.toContain('O, aprobar foto de Ana')
+    expect(h).not.toContain('X, no aprobar foto de Ana')
+  })
+
+  it('cantidad: name, date, amount and unit, no photo', () => {
+    const h = renderToStaticMarkup(
+      createElement(WallFeed, {
+        groupId: 'g1',
+        wall: { items: [item('q1', { kind: 'cantidad', amount: 1, unit: 'custom', retoId: 'r-flex', photoPath: null })], next: null },
+        today: '2026-11-23',
+        actions: { loadMoreWall },
+        retryHref: '/grupos/g1',
+        color: 'oliva',
+        retos: [
+          {
+            id: 'r-flex',
+            kind: 'cantidad',
+            name: 'Flexiones',
+            icon: 'barbell',
+            quantity: { unit: 'custom', label: 'flexiones', target: 1, step: 1, display: 'base', glassMl: 250 },
+            sortOrder: 0,
+            next: null,
+          },
+        ],
+      }),
+    )
+    expect(text(h)).toContain('1 flexiones')
+    expect(text(h)).not.toContain('Registró')
+    expect(text(h)).not.toContain('Subió su foto')
+    expect(h).not.toContain('<img src=')
   })
 })
 

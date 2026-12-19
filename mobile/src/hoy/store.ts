@@ -8,6 +8,9 @@ import type { HoyOutbox, HoySnapshot } from "./types";
 
 const SNAPSHOT = "snapshot";
 const OUTBOX = "outbox";
+const PENDING_PHOTO = "pending-photo";
+
+export type PendingPhoto = { userId: string; habitId: string; itemId?: string; day: string; zone: string };
 
 type Store = { getString(key: string): string | undefined; set(key: string, value: string): void; remove(key: string): unknown };
 let store: Store | null | undefined;
@@ -97,6 +100,39 @@ export function writeOutbox(outbox: HoyOutbox): void {
   emit();
 }
 
+function isPendingPhoto(value: unknown, userId: string): value is PendingPhoto {
+  return (
+    plain(value) &&
+    value.userId === userId &&
+    typeof value.habitId === "string" &&
+    typeof value.day === "string" &&
+    typeof value.zone === "string" &&
+    (value.itemId === undefined || typeof value.itemId === "string")
+  );
+}
+
+export function readPendingPhoto(userId: string): PendingPhoto | null {
+  return readJson(PENDING_PHOTO, userId, isPendingPhoto);
+}
+
+export function writePendingPhoto(pending: PendingPhoto): void {
+  const d = disk();
+  if (!d) return;
+  try {
+    d.set(PENDING_PHOTO, JSON.stringify(pending));
+  } catch {
+    return;
+  }
+}
+
+export function clearPendingPhoto(): void {
+  try {
+    disk()?.remove(PENDING_PHOTO);
+  } catch {
+    return;
+  }
+}
+
 /** Logout: nothing of Hoy stays on the phone. */
 export function clearHoy(): void {
   generation += 1;
@@ -104,6 +140,7 @@ export function clearHoy(): void {
     const d = disk();
     d?.remove(SNAPSHOT);
     d?.remove(OUTBOX);
+    d?.remove(PENDING_PHOTO);
   } catch {
     // logout still finishes
   }

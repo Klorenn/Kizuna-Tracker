@@ -17,12 +17,27 @@ const mine = (over: Record<string, unknown>) => ({
   target_per_week: 3,
   requires_photo: false,
   my_habit_id: 'h1',
+  my_habit_ids: ['h1'],
   my_done: 0,
   my_counts: true,
   complied_count: 0,
   counted_count: 3,
   streak: 0,
   archived: false,
+  retos: [
+    {
+      id: '99999999-9999-4999-8999-999999999999',
+      kind: 'marca',
+      name: 'Correr',
+      icon: 'target',
+      targetPerWeek: 3,
+      requiresPhoto: false,
+      approvalsNeeded: 1,
+      sortOrder: 0,
+      next: null,
+    },
+  ],
+  al_dia_count: 0,
   ...over,
 })
 
@@ -80,6 +95,16 @@ describe('loadTodayData: group chips', () => {
   test('archived groups give no chip', async () => {
     const { data } = await load(() => ({ data: [mine({ archived: true })] }))
     expect(data.ok && data.groupChips.size).toBe(0)
+  })
+
+  test('every linked habit of a live group gets the Hoy chip', async () => {
+    const { data } = await load(() => ({ data: [mine({ my_habit_id: 'h1', my_habit_ids: ['h1', 'h2'] })] }))
+    expect(data.ok && data.groupChips).toEqual(
+      new Map([
+        ['h1', { name: 'Corremos', color: 'teal' }],
+        ['h2', { name: 'Corremos', color: 'teal' }],
+      ]),
+    )
   })
 
   test('a failed Hoy read is still not-ok even when the groups read works', async () => {

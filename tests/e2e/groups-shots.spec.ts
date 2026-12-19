@@ -52,7 +52,7 @@ test("groups screenshots at 375 px, light and dark", async ({ browser }) => {
 
   await pa.goto("/grupos/nuevo");
   await pa.getByLabel("Nombre del grupo").fill("Gimnasio del barrio");
-  await pa.getByRole("textbox", { name: "Compromiso" }).fill("Entrenar");
+  await pa.getByRole("textbox", { name: "Reto" }).fill("Entrenar");
   await pa.getByRole("switch", { name: "Pedir foto como prueba" }).click();
   await shoot(pa, "02-crear-grupo");
   await pa.getByRole("button", { name: "Crear grupo" }).click();

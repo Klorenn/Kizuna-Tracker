@@ -3,5 +3,10 @@
     <color name="kz_widget_surface">#161618</color>
     <color name="kz_widget_ink">#EDEDED</color>
     <color name="kz_widget_muted">#9A9AA0</color>
-    <color name="kz_widget_accent">#5A5AC2</color>
+    <color name="kz_widget_accent">#8C8CF0</color>
+    <color name="kz_widget_track">#32323C</color>
+    <color name="kz_widget_pill">#222238</color>
+    <color name="kz_widget_stroke">#2A2A2E</color>
+    <color name="kz_widget_outline">#77777E</color>
+    <color name="kz_widget_on_accent">#0F0F10</color>
 </resources>

@@ -1,17 +1,25 @@
 import { isLocalDate, isUuid } from '@/domain/groups'
+import { QUANTITY_UNITS, type QuantityConfig, type QuantityUnit } from '@/domain/quantity'
 import type {
   GroupBoardRow,
   GroupCommitment,
   GroupDetail,
   GroupLoaded,
   GroupPerson,
+  GroupPublicPreview,
+  GroupRetoEntry,
+  GroupRetoKind,
+  GroupRetoNext,
   GroupRole,
   GroupSummary,
+  GroupVisibility,
   GroupWallCursor,
   GroupWallItem,
   GroupWallPage,
   GroupWeek,
+  GroupWeekReto,
   GroupWeekRow,
+  GroupWeekRowReto,
 } from '@/lib/groups-contract'
 import { GROUP_LOAD_COPY, GROUP_SIGN_IN_COPY, groupErrorCode, isNotFoundCode } from '@/lib/groups-copy'
 import * as rpc from '@/lib/groups-rpc'
@@ -39,7 +47,11 @@ const COPY = {
   history: 'No pudimos cargar las semanas anteriores. Inténtalo de nuevo.',
   week: 'No pudimos cargar esa semana. Inténtalo de nuevo.',
   invite: 'No pudimos cargar la invitación. Inténtalo de nuevo.',
+  explore: 'No pudimos cargar los grupos. Inténtalo de nuevo.',
+  preview: 'No pudimos cargar el grupo. Inténtalo de nuevo.',
 } as const
+
+export const EXPLORE_PAGE_SIZE = 20
 
 export const notFound = (): { ok: false; error: string; notFound: true } => ({ ok: false, error: NOT_FOUND_COPY, notFound: true })
 
@@ -76,6 +88,21 @@ function numOrNull(o: Row, k: string): number | null {
   if (typeof v !== 'number' || !Number.isFinite(v)) throw new Malformed(k)
   return v
 }
+/** PostgREST may hand a `numeric` column over as a string. */
+function numeric(o: Row, k: string): number {
+  const v = o[k]
+  if (typeof v === 'number' && Number.isFinite(v)) return v
+  if (typeof v === 'string' && v.trim() !== '') {
+    const n = Number(v)
+    if (Number.isFinite(n)) return n
+  }
+  throw new Malformed(k)
+}
+function numericOrNull(o: Row, k: string): number | null {
+  const v = o[k]
+  if (v === null || v === undefined) return null
+  return numeric(o, k)
+}
 export function bool(o: Row, k: string): boolean {
   const v = o[k]
   if (typeof v !== 'boolean') throw new Malformed(k)
@@ -87,9 +114,20 @@ export function boolOrNull(o: Row, k: string): boolean | null {
   if (typeof v !== 'boolean') throw new Malformed(k)
   return v
 }
+function voteOrNull(o: Row, k: string): 'o' | 'x' | null {
+  const v = o[k]
+  if (v === null || v === undefined) return null
+  if (v !== 'o' && v !== 'x') throw new Malformed(k)
+  return v
+}
 function role(o: Row, k: string): GroupRole {
   const v = o[k]
   if (v !== 'admin' && v !== 'member') throw new Malformed(k)
+  return v
+}
+function visibility(o: Row, k: string): GroupVisibility {
+  const v = o[k]
+  if (v !== 'private' && v !== 'public') throw new Malformed(k)
   return v
 }
 export function list(v: unknown): Row[] {
@@ -113,6 +151,133 @@ export function personOf(o: Row): GroupPerson {
     displayName: str(o, 'display_name'),
     avatarPath: strOrNull(o, 'avatar_path'),
     avatarPreset: numOrNull(o, 'avatar_preset'),
+  }
+}
+
+function retoKind(o: Row, k = 'kind'): GroupRetoKind {
+  const v = o[k]
+  if (v !== 'marca' && v !== 'cantidad') throw new Malformed(k)
+  return v
+}
+
+function quantityOf(v: unknown): QuantityConfig {
+  const o = row(v)
+  const unit = str(o, 'unit')
+  if (!QUANTITY_UNITS.includes(unit as QuantityUnit)) throw new Malformed('unit')
+  const display = str(o, 'display')
+  if (display !== 'base' && display !== 'glasses') throw new Malformed('display')
+  return {
+    unit: unit as QuantityUnit,
+    label: strOrNull(o, 'label'),
+    target: numeric(o, 'target'),
+    step: numeric(o, 'step'),
+    display,
+    glassMl: numeric(o, 'glassMl'),
+  }
+}
+
+function nextOf(v: unknown, kind: GroupRetoKind): GroupRetoNext | null {
+  if (v === null || v === undefined) return null
+  const o = row(v)
+  const effectiveFrom = str(o, 'effectiveFrom')
+  if (kind === 'marca') {
+    const approvals = numOrNull(o, 'approvalsNeeded')
+    return {
+      kind: 'marca',
+      name: str(o, 'name'),
+      icon: str(o, 'icon'),
+      targetPerWeek: num(o, 'targetPerWeek'),
+      requiresPhoto: bool(o, 'requiresPhoto'),
+      ...(approvals === null ? {} : { approvalsNeeded: approvals }),
+      effectiveFrom,
+    }
+  }
+  return {
+    kind: 'cantidad',
+    name: str(o, 'name'),
+    icon: str(o, 'icon'),
+    quantity: quantityOf(o.quantity),
+    effectiveFrom,
+  }
+}
+
+function liveRetoOf(v: unknown): GroupRetoEntry {
+  const o = row(v)
+  const kind = retoKind(o)
+  const id = str(o, 'id')
+  const name = str(o, 'name')
+  const icon = str(o, 'icon')
+  const sortOrder = num(o, 'sortOrder')
+  if (kind === 'marca') {
+    return {
+      id,
+      kind,
+      name,
+      icon,
+      targetPerWeek: num(o, 'targetPerWeek'),
+      requiresPhoto: bool(o, 'requiresPhoto'),
+      approvalsNeeded: num(o, 'approvalsNeeded'),
+      sortOrder,
+      next: nextOf(o.next, kind),
+      archivesFrom: strOrNull(o, 'archivesFrom'),
+    }
+  }
+  return {
+    id,
+    kind,
+    name,
+    icon,
+    quantity: quantityOf(o.quantity),
+    sortOrder,
+    next: nextOf(o.next, kind),
+    archivesFrom: strOrNull(o, 'archivesFrom'),
+  }
+}
+
+export function retosOf(v: unknown): GroupRetoEntry[] {
+  return list(v).map(liveRetoOf)
+}
+
+function idList(v: unknown, key: string): string[] {
+  if (!Array.isArray(v)) throw new Malformed(key)
+  return v.map((id) => {
+    if (typeof id !== 'string') throw new Malformed(key)
+    return id
+  })
+}
+
+function habitIdsOf(o: Row): string[] {
+  if (o.my_habit_ids === undefined || o.my_habit_ids === null) {
+    const one = strOrNull(o, 'my_habit_id')
+    return one === null ? [] : [one]
+  }
+  return idList(o.my_habit_ids, 'my_habit_ids')
+}
+
+function weekRetoOf(v: unknown): GroupWeekReto {
+  const o = row(v)
+  return {
+    retoId: strOrNull(o, 'reto_id'),
+    kind: retoKind(o),
+    name: str(o, 'name'),
+    icon: strOrNull(o, 'icon'),
+    targetPerWeek: numOrNull(o, 'target_per_week'),
+    requiresPhoto: boolOrNull(o, 'requires_photo'),
+    quantityUnit: strOrNull(o, 'quantity_unit'),
+    quantityTarget: numericOrNull(o, 'quantity_target'),
+  }
+}
+
+function weekRowRetoOf(v: unknown): GroupWeekRowReto {
+  const o = row(v)
+  return {
+    retoId: str(o, 'reto_id'),
+    kind: retoKind(o),
+    name: str(o, 'name'),
+    linked: bool(o, 'linked'),
+    done: num(o, 'done'),
+    target: num(o, 'target'),
+    complied: bool(o, 'complied'),
   }
 }
 
@@ -155,12 +320,15 @@ export function loadMyGroups(client?: GroupsClient): Promise<GroupLoaded<GroupSu
         memberCount: num(o, 'member_count'),
         commitment: commitmentOf(o),
         myHabitId: strOrNull(o, 'my_habit_id'),
+        myHabitIds: habitIdsOf(o),
         myDone: num(o, 'my_done'),
         myCounts: bool(o, 'my_counts'),
         compliedCount: num(o, 'complied_count'),
         countedCount: num(o, 'counted_count'),
         streak: num(o, 'streak'),
         archived: bool(o, 'archived'),
+        retos: retosOf(o.retos),
+        alDiaCount: num(o, 'al_dia_count'),
       }),
     ),
   )
@@ -197,11 +365,54 @@ export function loadGroupDetail(groupId: string, client?: GroupsClient): Promise
       streak: num(o, 'streak'),
       memberCount: num(o, 'member_count'),
       archived: strOrNull(o, 'archived_at') !== null,
+      retos: retosOf(o.retos),
+      pendingLinks: idList(o.pending_links, 'pending_links'),
+      visibility: visibility(o, 'visibility'),
     }
   })
 }
 
-/** The week's board (`group_board`): `GroupBoardRow[]`, one per active member, in the order the database returns (the view sorts). */
+function publicPreviewOf(o: Row): GroupPublicPreview {
+  return {
+    id: str(o, 'id'),
+    name: str(o, 'name'),
+    icon: str(o, 'icon'),
+    color: str(o, 'color'),
+    description: strOrNull(o, 'description'),
+    retos: retosOf(o.retos),
+    memberCount: num(o, 'member_count'),
+    full: bool(o, 'full'),
+  }
+}
+
+/** Public groups for the signed-in explore list. A failed call is an error, never an empty list. */
+export function loadExploreGroups(
+  query: string | null = null,
+  offset: number = 0,
+  limit: number = EXPLORE_PAGE_SIZE,
+  client?: GroupsClient,
+): Promise<GroupLoaded<{ groups: GroupPublicPreview[]; hasMore: boolean }>> {
+  const size = Math.min(50, Math.max(1, Math.trunc(Number.isFinite(limit) ? limit : EXPLORE_PAGE_SIZE)))
+  const from = Math.min(1000, Math.max(0, Math.trunc(Number.isFinite(offset) ? offset : 0)))
+  const q = typeof query === 'string' && query.trim() !== '' ? query.trim() : null
+  const ask = Math.min(50, size + 1)
+  return run(client, COPY.explore, (c) => rpc.exploreGroups(c, q, ask, from), (data) => {
+    const rows = list(data).map(publicPreviewOf)
+    return { groups: rows.slice(0, size), hasMore: rows.length > size }
+  })
+}
+
+/** Signed-in preview of a public group. Private, archived or missing is not-found. */
+export function loadPublicPreview(groupId: string, client?: GroupsClient): Promise<GroupLoaded<GroupPublicPreview>> {
+  if (!isUuid(groupId)) return Promise.resolve(notFound())
+  return run(client, COPY.preview, (c) => rpc.groupPublicPreview(c, groupId), (data) => {
+    const rows = list(data)
+    if (rows.length === 0) throw new Missing()
+    return publicPreviewOf(row(rows[0]))
+  })
+}
+
+/** The week's board (`group_board`): `GroupBoardRow[]`, one per linked member per live reto, in the order the database returns. */
 export function loadGroupBoard(groupId: string, client?: GroupsClient): Promise<GroupLoaded<GroupBoardRow[]>> {
   if (!isUuid(groupId)) return Promise.resolve(notFound())
   return run(client, COPY.board, (c) => rpc.groupBoard(c, groupId), (data) =>
@@ -211,8 +422,10 @@ export function loadGroupBoard(groupId: string, client?: GroupsClient): Promise<
         role: role(o, 'role'),
         joinedOn: str(o, 'joined_on'),
         counts: bool(o, 'counts'),
-        done: num(o, 'done'),
-        target: num(o, 'target'),
+        done: numeric(o, 'done'),
+        target: numeric(o, 'target'),
+        retoId: str(o, 'reto_id'),
+        kind: retoKind(o),
       }),
     ),
   )
@@ -239,6 +452,15 @@ export function loadGroupWall(
         localDate: str(o, 'local_date'),
         photoPath: strOrNull(o, 'photo_path'),
         createdAt: str(o, 'created_at'),
+        retoId: str(o, 'reto_id'),
+        kind: retoKind(o),
+        amount: numericOrNull(o, 'amount'),
+        unit: strOrNull(o, 'unit'),
+        oCount: num(o, 'o_count'),
+        xCount: num(o, 'x_count'),
+        myVote: voteOrNull(o, 'my_vote'),
+        approvalsNeeded: numOrNull(o, 'approvals_needed'),
+        photoCounts: bool(o, 'photo_counts'),
       }),
     )
     const last = items[items.length - 1]
@@ -262,6 +484,7 @@ export function loadGroupHistory(
         membersCounted: num(o, 'members_counted'),
         membersComplied: num(o, 'members_complied'),
         myComplied: boolOrNull(o, 'my_complied'),
+        retos: list(o.retos).map(weekRetoOf),
       }),
     ),
   )
@@ -277,7 +500,13 @@ export function loadGroupWeek(
   if (!isLocalDate(weekStart)) return Promise.resolve({ ok: false, error: COPY.week })
   return run(client, COPY.week, (c) => rpc.groupWeekDetail(c, groupId, weekStart), (data) =>
     list(data).map(
-      (o): GroupWeekRow => ({ ...personOf(o), done: num(o, 'done'), target: num(o, 'target'), complied: bool(o, 'complied') }),
+      (o): GroupWeekRow => ({
+        ...personOf(o),
+        done: num(o, 'done'),
+        target: num(o, 'target'),
+        complied: bool(o, 'complied'),
+        retos: list(o.retos).map(weekRowRetoOf),
+      }),
     ),
   )
 }

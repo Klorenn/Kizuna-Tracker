@@ -1,7 +1,5 @@
-import { TZDate } from '@date-fns/tz'
-import { format } from 'date-fns'
 import { dayLabel, monthBounds, monthGrid, type MonthKey } from '@/domain/calendar'
-import { addDays } from '@/domain/dates'
+import { addDays, formatInZone } from '@/domain/dates'
 import { progressLabel } from '@/domain/quantity'
 import type { LocalDate } from '@/domain/types'
 import { isDueOn, type Schedule } from '@/domain/weekdays'
@@ -63,7 +61,7 @@ export type HabitDay = {
 
 const RECORD: ReadonlySet<DayStatus> = new Set(['done', 'rejected', 'partial'])
 
-const localTime = (iso: string, tz: string) => format(new TZDate(new Date(iso), tz), 'HH:mm')
+const localTime = (iso: string, tz: string) => formatInZone(new Date(iso), tz, 'HH:mm')
 
 const toReason = (r: string | null): RejectReason =>
   (REJECT_REASONS as readonly string[]).includes(r ?? '') ? (r as RejectReason) : 'other'

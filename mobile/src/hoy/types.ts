@@ -40,6 +40,16 @@ export type QuantityOp = {
   zone: string;
   op: "add" | "remove";
 };
-export type Op = CheckOp | ItemOp | QuantityOp;
+/** A proof photo waiting on this phone. `uri` is a local JPEG; `itemId` is set when the step asks for the photo. */
+export type PhotoOp = {
+  kind: "photo";
+  habitId: string;
+  itemId?: string;
+  uri: string;
+  day: string;
+  zone: string;
+  op: "check";
+};
+export type Op = CheckOp | ItemOp | QuantityOp | PhotoOp;
 
 export type HoyOutbox = { userId: string; ops: Op[] };

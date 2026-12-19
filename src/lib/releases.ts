@@ -38,6 +38,38 @@ export const CHANGE_TYPE_LABEL: Readonly<Record<ChangeType, string>> = {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.0.15',
+    date: '2026-12-19',
+    kind: 'version',
+    title: 'Grupos públicos y Explorar grupos',
+    changes: [
+      { type: 'new', text: 'Un grupo puede ser público y aparecer en Explorar grupos. Quien no se unió ve el nombre, los retos y cuántos miembros hay.' },
+      { type: 'new', text: 'Puedes unirte a un grupo público sin enlace de invitación, si hay lugar.' },
+      { type: 'improved', text: 'Quienes administran el grupo pueden pasarlo de privado a público, o al revés. Un grupo privado sigue solo por invitación y no aparece en ninguna lista.' },
+      { type: 'improved', text: 'La privacidad y los términos ahora dicen qué ve quien no se unió a un grupo público. Las fotos nunca son públicas.' },
+    ],
+    internal: [
+      'Paso 2 de grupos: visibility, explore_groups, group_public_preview y join_public_group.',
+      'La vista pública vive en /grupos/[id]/vista. /grupos/[id] sigue 404 para quien no es miembro.',
+    ],
+  },
+  {
+    version: '0.0.14',
+    date: '2026-12-19',
+    kind: 'version',
+    title: 'Varios retos en un grupo y metas diarias',
+    changes: [
+      { type: 'new', text: 'Un grupo puede tener varios retos: marcas de la semana o una meta diaria de cantidad, como 1 flexión por día.' },
+      { type: 'new', text: 'Al unirte eliges un hábito para cada reto. El tablero muestra cada reto, y en cantidad ves el total de hoy.' },
+      { type: 'improved', text: 'Quienes administran el grupo pueden añadir, cambiar o archivar un reto. El cambio aplica desde el lunes.' },
+      { type: 'improved', text: 'La privacidad y los términos ahora dicen qué ven los miembros de cada hábito vinculado, incluidos los totales de cantidad.' },
+    ],
+    internal: [
+      'Paso 1 de grupos con varios retos. Los grupos siguen solo por invitación hasta el paso público.',
+      'El copy legal nombra el voto O o X en fotos de retos de marca que piden foto. El voto en el muro queda para las tareas de foto.',
+    ],
+  },
+  {
     version: '0.0.13',
     date: '2026-12-18',
     kind: 'mini',

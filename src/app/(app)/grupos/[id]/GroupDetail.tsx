@@ -2,14 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
-import { archive, createInvite, leave, loadMoreWall, loadWeek, removeMember, setAdmin, setCommitment, update } from "@/app/(app)/grupos/actions";
+import { addReto, archive, archiveReto, createInvite, leave, linkReto, loadMoreWall, loadWeek, removeMember, setAdmin, setCommitment, setReto, setVisibility, update, votePhoto } from "@/app/(app)/grupos/actions";
 import { acceptActive, end, propose, rejectPhoto, setDebtPaid, stepOut, undoRejectPhoto, vote } from "@/app/(app)/grupos/fines-actions";
 import type { GroupSection } from "@/components/groups/detail/fines-wiring";
 import { GroupDetailView } from "@/components/groups/detail/GroupDetailView";
+import type { GroupHabitCandidate } from "@/domain/group-habits";
 import type { GroupBoardRow, GroupDetail as Detail, GroupWallPage, GroupWeek } from "@/lib/groups-contract";
 import type { GroupFineState, GroupFund, GroupRejectedItem } from "@/lib/groups-fines-contract";
 
-const ACTIONS = { update, setCommitment, archive, createInvite, leave, removeMember, setAdmin, loadMoreWall, loadWeek };
+const ACTIONS = { update, setCommitment, archive, createInvite, leave, removeMember, setAdmin, loadMoreWall, loadWeek, addReto, setReto, archiveReto, linkReto, setVisibility, votePhoto };
 const FINE_ACTIONS = { propose, vote, acceptActive, stepOut, end, setDebtPaid, rejectPhoto, undoRejectPhoto };
 
 /**
@@ -35,6 +36,8 @@ export function GroupDetail(props: {
   signedUrls?: Record<string, string>;
   /** Date.now() when the server signed them. */
   signedAt?: number;
+  candidates?: GroupHabitCandidate[] | null;
+  linkedIds?: string[];
 }) {
   const router = useRouter();
   const { fineState, fund, rejected, now, ...rest } = props;
@@ -42,5 +45,14 @@ export function GroupDetail(props: {
     () => ({ state: fineState, fund, rejected, now, actions: FINE_ACTIONS, onChanged: () => router.refresh() }),
     [fineState, fund, rejected, now, router],
   );
-  return <GroupDetailView {...rest} actions={ACTIONS} fines={fines} onLeft={() => router.replace("/grupos")} />;
+  return (
+    <GroupDetailView
+      {...rest}
+      actions={ACTIONS}
+      now={now}
+      fines={fines}
+      onLeft={() => router.replace("/grupos")}
+      onLinked={() => router.refresh()}
+    />
+  );
 }

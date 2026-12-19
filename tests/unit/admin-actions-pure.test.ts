@@ -72,6 +72,12 @@ describe('habit deletion codes', () => {
   })
 })
 
+describe('check-in deletion codes', () => {
+  it('says the habit is pending again', () => {
+    expect(adminMessage('checkin_deleted')).toBe('Foto eliminada. El hábito queda pendiente.')
+  })
+})
+
 describe('grant helpers', () => {
   it('describes the gift for the audit log', () => {
     expect(grantDetail(3, 'beta')).toBe('3 meses: beta')

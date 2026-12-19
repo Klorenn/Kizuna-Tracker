@@ -38,10 +38,15 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
 
   return (
     // a paper veil over the chosen background: tables and figures stay readable over a photo or a print.
-    // overflow-x-hidden: the phone tab bar must not drag the whole panel sideways.
+    // overflow-x-clip: the phone tab bar must not drag the panel sideways. clip, unlike hidden, does not
+    // turn this root into a scroll container (that used to unpin the desktop rail on long pages).
+    // lg: the shell is the viewport and only the main column scrolls, so the rail stays put.
     // one main column (header + page) so the desktop grid is always aside | content, never four loose cells.
-    <div className="min-h-dvh overflow-x-hidden bg-[color-mix(in_srgb,var(--color-paper)_82%,transparent)] lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-gradient-to-b from-accent-soft to-surface to-45% px-3 pb-4 pt-5 lg:flex">
+    <div
+      data-admin-shell=""
+      className="min-h-dvh overflow-x-clip bg-[color-mix(in_srgb,var(--color-paper)_82%,transparent)] lg:fixed lg:inset-0 lg:grid lg:h-dvh lg:grid-cols-[16rem_minmax(0,1fr)] lg:overflow-hidden"
+    >
+      <aside className="hidden h-dvh flex-col border-r border-line bg-gradient-to-b from-accent-soft to-surface to-45% px-3 pb-4 pt-5 lg:flex">
         <Brand className="px-3" badge />
         <div className="mt-6 flex-1 overflow-y-auto">
           <AdminNavActive variant="sidebar" attention={attention} />
@@ -59,7 +64,7 @@ export default async function AdminLayout({ children }: Readonly<{ children: Rea
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-col lg:overflow-y-auto">
         <header className="sticky top-0 z-20 border-b border-line bg-paper px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] lg:hidden">
           <div className="flex min-w-0 items-center justify-between gap-3">
             <Brand badge />

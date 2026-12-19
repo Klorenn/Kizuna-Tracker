@@ -7,6 +7,7 @@ export type AdminCode =
   | "suspended"
   | "unsuspended"
   | "habit_deleted"
+  | "checkin_deleted"
   | "habit_in_use"
   | "forever_active"
   | "invalid"
@@ -26,13 +27,14 @@ export const ADMIN_MESSAGES: Record<AdminCode, string> = {
   suspended: "Cuenta suspendida.",
   unsuspended: "Cuenta reactivada.",
   habit_deleted: "Hábito eliminado.",
+  checkin_deleted: "Foto eliminada. El hábito queda pendiente.",
   habit_in_use: "Ese hábito está en un reto o grupo activo: no se puede eliminar.",
   forever_active: "Ya tiene Plus para siempre. Revoca ese regalo antes de regalar otro.",
   invalid: "Revisa los datos del formulario.",
   self: "No puedes suspender tu propia cuenta.",
   target_admin: "No puedes suspender a otro admin.",
   deleted: "Esa cuenta está eliminada.",
-  not_found: "No encontramos ese usuario, regalo o hábito.",
+  not_found: "No encontramos ese usuario, regalo, hábito o check-in.",
   failed: "No se pudo completar la acción. Inténtalo de nuevo.",
   audit_failed: "La acción se hizo, pero no se pudo registrar.",
   sessions_failed: "Cuenta suspendida, pero no se pudieron cerrar sus sesiones. Se cerrarán solas en menos de una hora.",

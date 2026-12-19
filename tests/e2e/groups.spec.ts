@@ -52,7 +52,7 @@ async function session(browser: Browser, u: U): Promise<{ ctx: BrowserContext; p
 async function createGroup(page: Page, name: string, commitment: string, opts: { photo?: boolean } = {}) {
   await page.goto("/grupos/nuevo");
   await page.getByLabel("Nombre del grupo").fill(name);
-  await page.getByRole("textbox", { name: "Compromiso" }).fill(commitment);
+  await page.getByRole("textbox", { name: "Reto" }).fill(commitment);
   if (opts.photo) await page.getByRole("switch", { name: "Pedir foto como prueba" }).click();
   await expect(page.getByRole("radio", { name: new RegExp(`Crear «${commitment}»`) })).toBeChecked();
   await page.getByRole("button", { name: "Crear grupo" }).click();
@@ -129,7 +129,7 @@ test("a group from creation to leaving: link, preview, join, photo on the wall, 
   await expect(po.getByRole("heading", { name: `Te invitaron a ${name}` })).toBeVisible();
   await expect(po.getByText(commitment)).toBeVisible();
   await expect(po.getByText("1 miembro")).toBeVisible();
-  await expect(po.getByText("Los miembros verán tus registros y fotos de este hábito.")).toBeVisible();
+  await expect(po.getByText("Los miembros verán tus registros de estos hábitos, y las fotos de los que pidan foto.")).toBeVisible();
   await expect(po.getByText(a.name)).toHaveCount(0);
   await expect(po.getByText(`@${a.handle}`)).toHaveCount(0);
   await po.getByRole("link", { name: "Inicia sesión para unirte" }).click();
@@ -289,7 +289,7 @@ test("an archived group is read-only", async ({ browser }) => {
   await A.page.getByRole("button", { name: "Archivar grupo" }).click();
   await A.page.getByRole("dialog", { name: "Archivar grupo" }).getByRole("button", { name: "Archivar grupo" }).click();
   await expect(A.page.getByText("Este grupo está archivado.")).toBeVisible();
-  for (const control of ["Invitar", "Editar grupo", "Cambiar compromiso", "Archivar grupo", "Salir del grupo"]) {
+  for (const control of ["Invitar", "Editar grupo", "Añadir reto", "Cambiar reto", "Archivar grupo", "Salir del grupo"]) {
     await expect(A.page.getByRole("button", { name: control, exact: true })).toHaveCount(0);
   }
 

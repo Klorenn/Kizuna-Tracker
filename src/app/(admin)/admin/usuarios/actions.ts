@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { canSuspend, grantDetail, grantErrorCode, parseHidden, parseGrant, parseId, parseSuspend, type AdminCode } from '@/lib/admin/actions'
 import { requireAdmin } from '@/lib/admin/require-admin'
-import { adminDeleteHabitCode, proofPaths, removeProofs } from '@/lib/habit-delete'
+import { adminDeleteCheckinCode, adminDeleteHabitCode, proofPaths, removeProofs } from '@/lib/habit-delete'
 import { createAdminClient } from '@/lib/supabase/admin'
 
 type Admin = ReturnType<typeof createAdminClient>
@@ -173,4 +173,31 @@ export async function adminDeleteHabit(fd: FormData): Promise<never> {
   const name = (row?.name ?? 'Hábito').slice(0, 200)
   if (!(await audit(admin, adminId, userId, 'delete_habit', name))) done(userId, 'audit_failed', false)
   done(userId, 'habit_deleted', true)
+}
+
+/**
+ * Deletes one check-in so that day's habit is pending again. The form must confirm; the check-in
+ * must belong to the user on the page. Proof photos are removed afterwards; a storage failure is
+ * logged and does not undo or fail the delete.
+ */
+export async function adminDeleteCheckin(fd: FormData): Promise<never> {
+  const { userId: adminId } = await requireAdmin()
+  const userId = parseId(fd, 'userId')
+  if (!userId) bad()
+  const checkinId = parseId(fd, 'checkinId')
+  if (!checkinId || fd.get('confirm') !== 'on') done(userId, 'invalid', false)
+
+  const admin = createAdminClient()
+  const { data: checkin, error } = await admin.from('checkins').select('id').eq('id', checkinId).eq('user_id', userId).maybeSingle()
+  if (error) done(userId, 'failed', false)
+  if (!checkin) done(userId, 'not_found', false)
+
+  const { data, error: rpcError } = await admin.rpc('admin_delete_checkin', { p_id: checkinId })
+  if (rpcError) done(userId, adminDeleteCheckinCode(rpcError.message), false)
+  const row = data?.[0]
+  const paths = proofPaths(row?.photo_paths)
+  if (paths.length > 0) await removeProofs(admin, paths)
+  const detail = `${row?.habit_name ?? 'Hábito'} · ${row?.local_date ?? ''}`.slice(0, 200)
+  if (!(await audit(admin, adminId, userId, 'delete_checkin', detail))) done(userId, 'audit_failed', false)
+  done(userId, 'checkin_deleted', true)
 }

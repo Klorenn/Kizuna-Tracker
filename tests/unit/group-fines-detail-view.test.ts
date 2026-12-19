@@ -16,16 +16,18 @@ const NOW = Date.parse('2026-11-23T12:00:00Z')
 const detail = (over: Partial<GroupDetail> = {}): GroupDetail => ({
   id: 'g1', name: 'Gym', icon: 'barbell', color: 'salvia', description: null,
   commitment: { name: 'Gimnasio', icon: 'barbell', targetPerWeek: 3, requiresPhoto: true },
-  pendingCommitment: null, role: 'admin', myHabitId: 'h1', streak: 0, memberCount: 2, archived: false, ...over,
+  pendingCommitment: null, role: 'admin', myHabitId: 'h1', streak: 0, memberCount: 2, archived: false, retos: [], pendingLinks: [], visibility: 'private', ...over,
 })
 const row = (n: string, role: 'admin' | 'member'): GroupBoardRow => ({
   userId: `u-${n}`, username: n, displayName: n.toUpperCase(), avatarPath: null, avatarPreset: null,
-  role, joinedOn: '2026-11-02', counts: true, done: 1, target: 3,
+  role, joinedOn: '2026-11-02', counts: true, done: 1, target: 3, retoId: 'r1', kind: 'marca',
 })
 const board = [row('ana', 'admin'), row('beto', 'member')]
 const wallItem: GroupWallItem = {
   userId: 'u-beto', username: 'beto', displayName: 'BETO', avatarPath: null, avatarPreset: null,
   checkinId: 'c1', localDate: '2026-11-23', photoPath: 'u2/x.jpg', createdAt: '2026-11-23T10:00:00Z',
+  retoId: 'r1', kind: 'marca', amount: null, unit: null,
+  oCount: 0, xCount: 0, myVote: null, approvalsNeeded: 1, photoCounts: false,
 }
 const noFine: GroupFineState = { active: null, proposal: null, singleAdmin: false }
 const emptyFund: GroupFund = { totals: { registered: 0, paid: 0, pending: 0 }, people: [], debts: [] }
@@ -40,7 +42,7 @@ const rejected: GroupRejectedItem = {
 const noop = vi.fn()
 const fineActions = { propose: noop, vote: noop, acceptActive: noop, stepOut: noop, end: noop, setDebtPaid: noop, rejectPhoto: noop, undoRejectPhoto: noop }
 const actions = {
-  update: noop, setCommitment: noop, archive: noop, createInvite: noop, leave: noop, removeMember: noop, setAdmin: noop, loadMoreWall: noop, loadWeek: noop,
+  update: noop, setCommitment: noop, archive: noop, createInvite: noop, leave: noop, removeMember: noop, setAdmin: noop, loadMoreWall: noop, loadWeek: noop, addReto: noop, setReto: noop, archiveReto: noop, linkReto: noop, setVisibility: noop, votePhoto: noop,
 }
 type Props = Parameters<typeof GroupDetailView>[0]
 type Fines = NonNullable<Props['fines']>
@@ -74,6 +76,60 @@ describe('GroupDetailView: the Fondo section', () => {
     const t = text(render({ detail: detail({ role: 'member' }), myUserId: 'u-beto' }, { state: active }))
     expect(t).toContain('Multa activa')
     expect(t).toContain(RULE)
+  })
+  it('a bound member sees the fine sentence on the group after a reto is added', () => {
+    const bound = {
+      ...active,
+      active: { ...active.active!, iAmBound: true, myBoundFrom: '2026-11-16' },
+    }
+    const t = text(
+      render(
+        {
+          detail: detail({
+            role: 'member',
+            retos: [
+              { id: 'r1', kind: 'marca', name: 'Gimnasio', icon: 'barbell', targetPerWeek: 3, requiresPhoto: true, sortOrder: 0, next: null },
+              { id: 'r2', kind: 'marca', name: 'Leer', icon: 'book', targetPerWeek: 3, requiresPhoto: false, sortOrder: 1, next: null },
+            ],
+            pendingLinks: ['r2'],
+          }),
+          myUserId: 'u-beto',
+          candidates: [],
+        },
+        { state: bound },
+      ),
+    )
+    expect(t).toContain('La multa ahora pide todos los retos. Puedes dejar la multa desde el próximo lunes.')
+  })
+  it('a bound member sees the fine sentence when a reto is made harder', () => {
+    const bound = {
+      ...active,
+      active: { ...active.active!, iAmBound: true, myBoundFrom: '2026-11-16' },
+    }
+    const t = text(
+      render(
+        {
+          detail: detail({
+            role: 'member',
+            retos: [
+              {
+                id: 'r1',
+                kind: 'marca',
+                name: 'Gimnasio',
+                icon: 'barbell',
+                targetPerWeek: 3,
+                requiresPhoto: true,
+                sortOrder: 0,
+                next: { kind: 'marca', name: 'Gimnasio', icon: 'barbell', targetPerWeek: 5, requiresPhoto: true, effectiveFrom: '2026-11-30' },
+              },
+            ],
+          }),
+          myUserId: 'u-beto',
+        },
+        { state: bound },
+      ),
+    )
+    expect(t).toContain('La multa ahora pide todos los retos. Puedes dejar la multa desde el próximo lunes.')
   })
   it('a member who opened ?seccion=fondo without a Fondo tab stays on the board', () => {
     const h = render({ detail: detail({ role: 'member' }), myUserId: 'u-beto', initialSection: 'fund' })
@@ -119,8 +175,9 @@ describe('GroupDetailView: the question after joining', () => {
 })
 
 describe('GroupDetailView: the wall with rejection', () => {
-  it("an admin gets the reject button on another member's recent photo", () => {
-    expect(text(render())).toContain('Rechazar foto')
+  it("an admin no longer gets Rechazar foto on another member's recent photo", () => {
+    expect(text(render())).not.toContain('Rechazar foto')
+    expect(text(render())).toContain('Faltan 1 aprobación')
   })
   it('not on a group without the photo rule, not on an archived group, not for a member', () => {
     expect(render({ detail: detail({ commitment: { name: 'G', icon: 'barbell', targetPerWeek: 3, requiresPhoto: false } }) })).not.toContain('Rechazar foto')
@@ -146,7 +203,7 @@ describe('GroupDetailView: the wall with rejection', () => {
 })
 
 describe('InvitePreviewView with a fine', () => {
-  const preview = { name: 'Gym', icon: 'barbell', color: 'salvia', commitment: { name: 'Gimnasio', icon: 'barbell', targetPerWeek: 3, requiresPhoto: false }, memberCount: 2, full: false }
+  const preview = { name: 'Gym', icon: 'barbell', color: 'salvia', commitment: { name: 'Gimnasio', icon: 'barbell', targetPerWeek: 3, requiresPhoto: false }, memberCount: 2, full: false, retos: [{ id: 'r1', kind: 'marca' as const, name: 'Gimnasio', icon: 'barbell', targetPerWeek: 3, requiresPhoto: false, sortOrder: 0, next: null }] }
   const base = { preview, signedIn: true, loginHref: '/login', habits: [], code: 'K7QM4PXD', actions: { join: noop }, onJoined: () => {} }
   it('shows amount, purpose, the optional line and the rule line', () => {
     const t = text(renderToStaticMarkup(createElement(InvitePreviewView, { ...base, fine: { amount: 2500, purpose: 'Asado de fin de mes' } })))

@@ -24,10 +24,20 @@ const mockNetListeners: Array<(state: { isConnected: boolean | null }) => void> 
 jest.mock("expo-router", () => ({ useRouter: () => ({ replace: mockReplace }) }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => "11111111-1111-4111-8111-111111111111" }));
 jest.mock("../lib/supabase", () => ({ supabase: jest.fn() }));
+const mockTakeProofPhoto = jest.fn();
+jest.mock("./photo", () => ({
+  takeProofPhoto: (...args: unknown[]) => mockTakeProofPhoto(...args),
+  recoverProofPhoto: jest.fn(async () => null),
+  forgetPhoto: jest.fn(async () => {}),
+}));
 jest.mock("../auth/session", () => ({
   useSession: () => ({ session: { user: { id: "user-1" } }, state: { status: "signedIn" } }),
 }));
 jest.mock("@react-native-community/netinfo", () => ({
+  __esModule: true,
+  default: {
+    fetch: async () => ({ isConnected: mockConnected }),
+  },
   addEventListener: (cb: (state: { isConnected: boolean | null }) => void) => {
     mockNetListeners.push(cb);
     return () => {
@@ -90,6 +100,7 @@ describe("HoyScreen", () => {
     mockConnected = false;
     mockNetListeners.length = 0;
     mockReplace.mockClear();
+    mockTakeProofPhoto.mockReset();
     (supabase as jest.Mock).mockClear();
     clearHoy();
   });
@@ -104,31 +115,59 @@ describe("HoyScreen", () => {
     writeSnapshot(snap([habit({ id: "h1", name: "Caminar" })]));
     await renderHoy();
     expect(screen.getByText("Caminar")).toBeTruthy();
+    expect(screen.getByText("Tus hábitos de hoy")).toBeTruthy();
+    expect(screen.getByText("0 de 1 hechos")).toBeTruthy();
     expect(supabase).not.toHaveBeenCalled();
   });
 
   it("a tap on a simple habit queues a check without a network, and it is still there after a remount", async () => {
     writeSnapshot(snap([habit({ id: "h1", name: "Caminar" })]));
     const view = await renderHoy();
-    await fireEvent.press(screen.getByText("Caminar"));
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Caminar" }));
     expect(readOutbox(USER)?.ops).toEqual([expect.objectContaining({ kind: "check", habitId: "h1", op: "check" })]);
     expect(supabase).not.toHaveBeenCalled();
-    expect(screen.getByText("Hecho")).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Caminar" }).props.accessibilityState).toEqual({ checked: true });
     await act(async () => {
       view.unmount();
     });
     await renderHoy();
-    expect(screen.getByText("Hecho")).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Caminar" }).props.accessibilityState).toEqual({ checked: true });
     expect(readOutbox(USER)?.ops).toHaveLength(1);
   });
 
-  it("a tap on a photo habit does not queue and says it needs internet", async () => {
+  it("a tap on a photo habit stores the JPEG and queues it without a network", async () => {
+    mockTakeProofPhoto.mockResolvedValue({ uri: "file:///hoy-photos/gym.jpg" });
     writeSnapshot(snap([habit({ id: "h-photo", name: "Con foto", requires_photo: true })]));
     await renderHoy();
     await fireEvent.press(screen.getByText("Con foto"));
-    expect(readOutbox(USER)?.ops ?? []).toEqual([]);
-    expect(screen.getByText("Esto necesita internet.")).toBeTruthy();
+    expect(mockTakeProofPhoto).toHaveBeenCalled();
+    expect(readOutbox(USER)?.ops).toEqual([
+      expect.objectContaining({ kind: "photo", habitId: "h-photo", uri: "file:///hoy-photos/gym.jpg", op: "check" }),
+    ]);
+    expect(supabase).not.toHaveBeenCalled();
+    expect(screen.getByText("Con foto")).toBeTruthy();
+    expect(screen.getByText("Guardada · se envía sola")).toBeTruthy();
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it("a queued photo can be undone, and the habit is open again", async () => {
+    mockTakeProofPhoto.mockResolvedValue({ uri: "file:///hoy-photos/gym.jpg" });
+    writeSnapshot(snap([habit({ id: "h-photo", name: "Con foto", requires_photo: true })]));
+    await renderHoy();
+    await fireEvent.press(screen.getByText("Con foto"));
+    expect(readOutbox(USER)?.ops).toHaveLength(1);
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Con foto" }));
+    expect(readOutbox(USER)?.ops).toEqual([]);
+    expect(screen.queryByText("Guardada · se envía sola")).toBeNull();
+    expect(screen.getByText("Foto")).toBeTruthy();
+  });
+
+  it("a snapshot from another day is shown as stale and a tap does not queue", async () => {
+    writeSnapshot({ ...snap([habit({ id: "h1", name: "Caminar" })]), today: "2026-12-01" });
+    await renderHoy();
+    expect(screen.getByText("Estos datos son de otro día")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Caminar" }));
+    expect(readOutbox(USER)?.ops ?? []).toEqual([]);
   });
 
   it("plus on a quantity habit raises the total and leaves an add with its entryId", async () => {
@@ -158,7 +197,7 @@ describe("HoyScreen", () => {
   it("without a connection, Amigos stays native and does not open the web", async () => {
     await renderHoy();
     await fireEvent.press(screen.getByText("Amigos"));
-    expect(screen.getByText("Sin señal puedes marcar hábitos, sumar cantidad y marcar pasos en Hoy.")).toBeTruthy();
+    expect(screen.getByText("Sin señal puedes marcar hábitos, sumar cantidad, marcar pasos y tomar fotos en Hoy.")).toBeTruthy();
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
@@ -169,6 +208,6 @@ describe("HoyScreen", () => {
     await fireEvent.press(screen.getByText("Amigos"));
     expect(mockReplace).toHaveBeenCalled();
     expect(decodeURIComponent(String(mockReplace.mock.calls[0][0]))).toContain("/amigos");
-    expect(screen.queryByText("Sin señal puedes marcar hábitos, sumar cantidad y marcar pasos en Hoy.")).toBeNull();
+    expect(screen.queryByText("Sin señal puedes marcar hábitos, sumar cantidad, marcar pasos y tomar fotos en Hoy.")).toBeNull();
   });
 });

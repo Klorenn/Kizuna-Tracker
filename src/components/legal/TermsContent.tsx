@@ -34,9 +34,9 @@ const SECTIONS: LegalSection[] = [
     {
       title: "Grupos",
       body: [
-        "Un grupo reúne hasta 50 personas con un compromiso semanal en común. No hace falta que sean tus amigos, y solo se entra con un enlace de invitación.",
-        "Al unirte eliges el hábito que vinculas al grupo: los demás miembros verán tus registros y fotos de ese hábito desde el día en que te unes, además de tu nombre, tu @usuario y tu avatar. Súbelas solo si estás de acuerdo con eso y respeta a las demás personas del grupo.",
-        "Puedes salir cuando quieras; tu hábito sigue siendo tuyo. Quienes administran el grupo pueden sacar a un miembro.",
+        "Un grupo reúne hasta 50 personas con uno o más retos en común, de marca o de cantidad. No hace falta que sean tus amigos. Un grupo público aparece en Explorar grupos: quien no se unió ve solo el nombre, los retos y cuántos miembros hay, además del ícono, el color, la descripción y si el grupo está lleno. No ve nombres de miembros, el tablero ni las fotos. Las fotos nunca son públicas. Un grupo privado no aparece en ninguna lista: solo se entra con un enlace de invitación.",
+        "Al unirte eliges un hábito para cada reto del grupo: los demás miembros verán tus registros de esos hábitos desde el día en que te unes, los totales diarios de los hábitos de cantidad, y las fotos solo de los retos de marca que piden foto, además de tu nombre, tu @usuario y tu avatar. En un reto de marca que pide foto, los demás miembros votan O o X sobre esas fotos. Súbelas solo si estás de acuerdo con eso y respeta a las demás personas del grupo.",
+        "Puedes salir cuando quieras; tus hábitos siguen siendo tuyos. Quienes administran el grupo pueden sacar a un miembro.",
         "La multa de un grupo es un acuerdo entre sus miembros. Kizuna solo registra lo que cada persona debe al fondo del grupo y quién lo marcó como pagado: no cobra, no guarda, no transfiere ni garantiza dinero y no es parte de ese acuerdo.",
       ],
     },
@@ -71,5 +71,5 @@ const SECTIONS: LegalSection[] = [
 
 /** Legal text without page chrome: shared by /legal/terminos and the in-app sheet. */
 export function TermsContent() {
-  return <LegalBody updated="8 de diciembre de 2026" sections={SECTIONS} />;
+  return <LegalBody updated="19 de diciembre de 2026" sections={SECTIONS} />;
 }

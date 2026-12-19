@@ -25,7 +25,14 @@ public class PayloadParserTest {
         assertEquals("a", p.habits.get(0).id);
         assertEquals("Meditar", p.habits.get(0).name);
         assertTrue(p.habits.get(0).isToggle());
+        assertEquals("", p.habits.get(0).action);
         assertFalse(p.habits.get(1).isToggle());
+        assertEquals("abrir", p.habits.get(1).action);
+    }
+
+    @Test public void readsTheOptionalActionLabel() throws Exception {
+        WidgetPayload p = PayloadParser.parse(OK.replace("\"kind\":\"open\"", "\"kind\":\"open\",\"action\":\"foto\""));
+        assertEquals("foto", p.habits.get(1).action);
     }
 
     @Test public void unknownKindDegradesToOpen() throws Exception {

@@ -14,6 +14,10 @@ import "./globals.css";
  */
 export default function GlobalError({ error }: { error: Error & { digest?: string } }) {
   useEffect(() => {
+    if (/Server Action .+ was not found|Failed to find Server Action/i.test(error.message)) {
+      window.location.reload();
+      return;
+    }
     reportClientError({ kind: error.digest ? "server" : "react", message: error.message, stack: error.stack, digest: error.digest });
   }, [error]);
   return (

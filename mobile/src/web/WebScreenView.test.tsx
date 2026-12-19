@@ -32,10 +32,14 @@ describe("WebScreenView", () => {
     expect(props().injectedJavaScript).toBeUndefined();
     expect(props().injectedJavaScriptBeforeContentLoaded).toBeUndefined();
   });
-  it("a direct or offline Hoy load has no native header and prefers cache (so the SW copy can open without network)", async () => {
+  it("a direct Hoy load has no native header and asks the network, so a check-in sent after offline is not hidden by cache", async () => {
     await render(<WebScreenView {...base} state={{ kind: "ready", url: `${O}/` }} />);
     expect(props().source).toEqual({ uri: `${O}/` });
     expect(props().source.headers).toBeUndefined();
+    expect(props().cacheMode).toBe("LOAD_DEFAULT");
+  });
+  it("an offline boot prefers cache so the saved Hoy can open without network", async () => {
+    await render(<WebScreenView {...base} state={{ kind: "ready", url: `${O}/`, offline: true }} readShell={() => "<html></html>"} />);
     expect(props().cacheMode).toBe("LOAD_CACHE_ELSE_NETWORK");
   });
   it("only the web origin may load; other sites open in the browser and the WebView stays", async () => {
@@ -107,7 +111,7 @@ describe("WebScreenView", () => {
   });
   it("direct offline shell loads keep LOAD_CACHE_ELSE_NETWORK so hard nav can hit HTTP/SW cache without the native header", async () => {
     jest.useFakeTimers();
-    await render(<WebScreenView {...base} state={{ kind: "ready", url: `${O}/amigos` }} />);
+    await render(<WebScreenView {...base} state={{ kind: "ready", url: `${O}/amigos`, offline: true }} />);
     expect(props().cacheMode).toBe("LOAD_CACHE_ELSE_NETWORK");
     expect(props().source.headers).toBeUndefined();
     await act(async () => props().onLoad({ nativeEvent: {} }));

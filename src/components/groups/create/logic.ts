@@ -1,9 +1,10 @@
-import { GROUP_LIMITS, type GroupActions, type GroupDraft } from "@/lib/groups-contract";
+import { RETO_LONG_COPY, RETO_REQUIRED_COPY, validateReto } from "@/domain/groups";
+import { GROUP_LIMITS, type GroupActions, type GroupDraft, type GroupHabitChoice, type GroupReto } from "@/lib/groups-contract";
 
 export const GROUP_FORM_ERRORS = {
   name: `El nombre debe tener entre ${GROUP_LIMITS.nameMin} y ${GROUP_LIMITS.nameMax} letras.`,
-  commitment: "Escribe el compromiso del grupo.",
-  commitmentLong: `El compromiso puede tener hasta ${GROUP_LIMITS.commitmentMax} letras.`,
+  commitment: RETO_REQUIRED_COPY,
+  commitmentLong: RETO_LONG_COPY,
   target: `Elige entre ${GROUP_LIMITS.targetMin} y ${GROUP_LIMITS.targetMax} veces por semana.`,
   descriptionLong: `La descripción puede tener hasta ${GROUP_LIMITS.descriptionMax} letras.`,
   habit: "Elige uno de tus hábitos.",
@@ -15,15 +16,30 @@ export type GroupDraftErrors = {
   description?: string;
   commitment?: string;
   target?: string;
+  quantity?: string;
   habit?: string;
 };
 
+/** Keep a chosen habit only while it still matches the current reto. */
+export function habitChoiceIfEligible(
+  habit: GroupHabitChoice,
+  eligible: readonly { id: string }[],
+): GroupHabitChoice {
+  if (habit.kind !== "habit" || !habit.habitId) return habit;
+  return eligible.some((h) => h.id === habit.habitId) ? habit : { kind: "create" };
+}
+
 export function normalizeDraft(d: GroupDraft): GroupDraft {
+  const reto: GroupReto =
+    d.reto.kind === "marca"
+      ? { ...d.reto, name: d.reto.name.trim() }
+      : { ...d.reto, name: d.reto.name.trim() };
   return {
     ...d,
     name: d.name.trim(),
     description: d.description.trim(),
-    commitment: { ...d.commitment, name: d.commitment.name.trim() },
+    reto,
+    visibility: d.visibility === "public" ? "public" : "private",
   };
 }
 
@@ -32,10 +48,15 @@ export function validateGroupDraft(draft: GroupDraft): GroupDraftErrors {
   const errors: GroupDraftErrors = {};
   if (d.name.length < GROUP_LIMITS.nameMin || d.name.length > GROUP_LIMITS.nameMax) errors.name = GROUP_FORM_ERRORS.name;
   if (d.description.length > GROUP_LIMITS.descriptionMax) errors.description = GROUP_FORM_ERRORS.descriptionLong;
-  if (d.commitment.name.length === 0) errors.commitment = GROUP_FORM_ERRORS.commitment;
-  else if (d.commitment.name.length > GROUP_LIMITS.commitmentMax) errors.commitment = GROUP_FORM_ERRORS.commitmentLong;
-  const t = d.commitment.targetPerWeek;
-  if (!Number.isInteger(t) || t < GROUP_LIMITS.targetMin || t > GROUP_LIMITS.targetMax) errors.target = GROUP_FORM_ERRORS.target;
+  if (d.reto.name.length === 0) errors.commitment = GROUP_FORM_ERRORS.commitment;
+  else if (d.reto.name.length > GROUP_LIMITS.commitmentMax) errors.commitment = GROUP_FORM_ERRORS.commitmentLong;
+  if (d.reto.kind === "marca") {
+    const t = d.reto.targetPerWeek;
+    if (!Number.isInteger(t) || t < GROUP_LIMITS.targetMin || t > GROUP_LIMITS.targetMax) errors.target = GROUP_FORM_ERRORS.target;
+  } else {
+    const checked = validateReto(d.reto);
+    if (!checked.ok) errors.quantity = checked.error;
+  }
   if (d.habit.kind === "habit" && !d.habit.habitId) errors.habit = GROUP_FORM_ERRORS.habit;
   return errors;
 }

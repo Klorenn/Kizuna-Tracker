@@ -12,7 +12,7 @@
  *    "removeMember" | "setAdmin" | "loadMoreWall" | "loadWeek">`
  *  - `onLeft: () => void` (called after the caller left the group: the page navigates away)
  *  - `fines?: GroupFines` (optional addition: the optional fine. With it the view gains "Fondo" after Miembros (admins
- *    always; a member when there is a fine, a proposal or a debt), "Rechazar foto" on the wall and "Fotos rechazadas";
+ *    always; a member when there is a fine, a proposal or a debt) and "Fotos rechazadas";
  *    `null` in `state`/`fund`/`rejected` = that read failed. `now` is the page's clock)
  *  - `initialSection?: GroupSection` (optional addition: the section open first, from `?seccion=`)
  *  - `today?: string` (optional addition: the viewer's local date "YYYY-MM-DD" for "Hoy"/"Ayer" on the
@@ -31,8 +31,11 @@ import { HabitIcon } from "@/components/habit-icon";
 import { Segmented } from "@/components/ui/Segmented";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { toHabitColor } from "@/domain/habit-colors";
+import type { GroupHabitCandidate } from "@/domain/group-habits";
 import type { GroupActions, GroupBoardRow, GroupDetail, GroupWallPage, GroupWeek } from "@/lib/groups-contract";
 import type { GroupFineActions, GroupFineState, GroupFund, GroupRejectedItem } from "@/lib/groups-fines-contract";
+import { retoLine } from "../list/format";
+import { FINE_RETO_COPY } from "./AdminSheets";
 import { BoardList } from "./BoardList";
 import {
   applyDetail,
@@ -40,10 +43,12 @@ import {
   complianceOf,
   EMPTY_OVERLAY,
   iconKeyOf,
+  uniqueMembers,
   type Overlay,
 } from "./group-logic";
 import { type GroupSection, joinQuestionVisible, showFundSection, showRejectedList } from "./fines-wiring";
 import { HistoryList } from "./HistoryList";
+import { LinkRetoPrompt } from "./LinkRetoPrompt";
 import { MembersList } from "./MembersList";
 import { CommitmentText, Mono } from "./parts";
 import { WallFeed } from "./WallFeed";
@@ -67,7 +72,21 @@ export type GroupFines = {
 
 type DetailActions = Pick<
   GroupActions,
-  "update" | "setCommitment" | "archive" | "createInvite" | "leave" | "removeMember" | "setAdmin" | "loadMoreWall" | "loadWeek"
+  | "update"
+  | "setCommitment"
+  | "archive"
+  | "createInvite"
+  | "leave"
+  | "removeMember"
+  | "setAdmin"
+  | "loadMoreWall"
+  | "loadWeek"
+  | "addReto"
+  | "setReto"
+  | "archiveReto"
+  | "linkReto"
+  | "setVisibility"
+  | "votePhoto"
 >;
 
 function Header({ detail, board }: { detail: GroupDetail; board: GroupBoardRow[] | null }) {
@@ -89,14 +108,29 @@ function Header({ detail, board }: { detail: GroupDetail; board: GroupBoardRow[]
       ) : null}
       {detail.description ? <p className="break-words text-body text-muted">{detail.description}</p> : null}
       <div className="flex flex-col gap-1">
-        <p className="break-words text-body text-ink">
-          <CommitmentText commitment={detail.commitment} />
-        </p>
-        {pending ? (
-          <p className="break-words text-small text-muted">
-            Desde el lunes <DayMonth date={pending.effectiveFrom} />: <CommitmentText commitment={pending} />
-          </p>
-        ) : null}
+        {detail.retos.length > 0 ? (
+          detail.retos.map((reto) => (
+            <div key={reto.id} className="flex flex-col gap-0.5">
+              <p className="break-words text-body text-ink">{retoLine(reto)}</p>
+              {reto.next ? (
+                <p className="break-words text-small text-muted">
+                  Desde el lunes <DayMonth date={reto.next.effectiveFrom} />: {retoLine(reto.next)}
+                </p>
+              ) : null}
+            </div>
+          ))
+        ) : (
+          <>
+            <p className="break-words text-body text-ink">
+              <CommitmentText commitment={detail.commitment} />
+            </p>
+            {pending ? (
+              <p className="break-words text-small text-muted">
+                Desde el lunes <DayMonth date={pending.effectiveFrom} />: <CommitmentText commitment={pending} />
+              </p>
+            ) : null}
+          </>
+        )}
       </div>
       <div className="flex flex-col gap-1 text-small text-muted">
         {detail.streak > 0 ? (
@@ -104,7 +138,7 @@ function Header({ detail, board }: { detail: GroupDetail; board: GroupBoardRow[]
             Racha del grupo: <Mono>{detail.streak}</Mono> {detail.streak === 1 ? "semana" : "semanas"}
           </p>
         ) : null}
-        {board && counted > 0 ? (
+        {board && counted > 0 && board.every((r) => r.kind === "marca") ? (
           <p>
             Cumplen <Mono>{complied}</Mono> de <Mono>{counted}</Mono> esta semana
           </p>
@@ -134,11 +168,15 @@ export function GroupDetailView({
   actions,
   onLeft,
   today,
+  now,
   fines,
   initialSection = "board",
   justJoined = false,
   signedUrls,
   signedAt,
+  candidates,
+  linkedIds = [],
+  onLinked,
 }: {
   signedAt?: number;
   /** Wall photo URLs signed on the server (path -> URL). */
@@ -151,10 +189,16 @@ export function GroupDetailView({
   actions: DetailActions;
   onLeft: () => void;
   today?: string;
+  /** Page clock (epoch ms) for the 24-hour photo vote window. */
+  now?: number;
   fines?: GroupFines;
   initialSection?: GroupSection;
   /** Arrived from joining (`?unido=1`): a fine in force is put to the person as a question. */
   justJoined?: boolean;
+  /** Habit candidates for the pending-link prompt. `null` = that read failed. */
+  candidates?: GroupHabitCandidate[] | null;
+  linkedIds?: string[];
+  onLinked?: () => void;
 }) {
   // "fund" is opened only when the section exists for this person: otherwise it would appear on its own after a refresh
   const [section, setSection] = useState<GroupSection>(() =>
@@ -173,31 +217,33 @@ export function GroupDetailView({
 
   const view = useMemo(() => applyDetail(detail, overlay), [detail, overlay]);
   const members = useMemo(() => applyMembers(board, overlay), [board, overlay]);
+  const people = useMemo(() => (members ? uniqueMembers(members) : null), [members]);
+  const photoReto = view.retos.some((r) => r.kind === "marca" && r.requiresPhoto) || view.commitment.requiresPhoto;
   const retryHref = `/grupos/${detail.id}`;
   const patch = (p: Partial<Overlay>) => setOverlay((o) => ({ ...o, ...p }));
+  const boundFineCopy =
+    Boolean(fines?.state?.active?.iAmBound) &&
+    !view.archived &&
+    (view.pendingLinks.length > 0 || view.retos.some((r) => r.next));
 
   const fundShown = fines ? showFundSection({ role: view.role, archived: view.archived, state: fines.state, fund: fines.fund }) : false;
   const current: GroupSection = section === "fund" && !fundShown ? "board" : section;
-  const reject = useMemo(
-    () =>
-      fines
-        ? {
-            groupId: detail.id,
-            myUserId,
-            role: view.role,
-            archived: view.archived,
-            requiresPhoto: view.commitment.requiresPhoto,
-            now: fines.now,
-            actions: fines.actions,
-            onRejected: () => void fines.onChanged(),
-          }
-        : undefined,
-    [fines, detail.id, myUserId, view.role, view.archived, view.commitment.requiresPhoto],
-  );
-
   return (
     <div className="flex flex-col gap-4">
       <Header detail={view} board={members} />
+      {boundFineCopy ? <p className="text-body text-ink">{FINE_RETO_COPY}</p> : null}
+      {view.pendingLinks.length > 0 && !view.archived ? (
+        <LinkRetoPrompt
+          groupId={detail.id}
+          retos={view.retos}
+          pendingLinks={view.pendingLinks}
+          candidates={candidates === undefined ? [] : candidates}
+          linkedIds={linkedIds}
+          retryHref={retryHref}
+          linkReto={actions.linkReto}
+          onLinked={() => onLinked?.()}
+        />
+      ) : null}
       <Segmented
         label="Secciones del grupo"
         options={fundShown ? [...SECTIONS, FUND_SECTION] : SECTIONS}
@@ -206,15 +252,37 @@ export function GroupDetailView({
       />
 
       <div data-panel="board" hidden={current !== "board"} className="flex flex-col gap-6">
-        <section aria-label="Tablero" className="flex flex-col gap-2">
-          <SectionHeader label="Esta semana" />
-          <BoardList rows={members} myUserId={myUserId} color={view.color} retryHref={retryHref} />
-        </section>
+        {view.retos.length > 0 ? (
+          members === null ? (
+            <section aria-label="Tablero" className="flex flex-col gap-2">
+              <SectionHeader label="Esta semana" />
+              <BoardList rows={null} myUserId={myUserId} color={view.color} retryHref={retryHref} />
+            </section>
+          ) : (
+            view.retos.map((reto) => (
+              <section key={reto.id} aria-label={reto.name} className="flex flex-col gap-2">
+                <SectionHeader label={reto.name} />
+                <BoardList
+                  rows={members.filter((r) => r.retoId === reto.id)}
+                  myUserId={myUserId}
+                  color={view.color}
+                  retryHref={retryHref}
+                  retos={view.retos}
+                />
+              </section>
+            ))
+          )
+        ) : (
+          <section aria-label="Tablero" className="flex flex-col gap-2">
+            <SectionHeader label="Esta semana" />
+            <BoardList rows={members} myUserId={myUserId} color={view.color} retryHref={retryHref} retos={view.retos} />
+          </section>
+        )}
         <HistoryList weeks={history} groupId={detail.id} actions={actions} retryHref={retryHref} color={view.color} />
       </div>
 
       <div data-panel="wall" hidden={current !== "wall"} className="flex flex-col gap-4">
-        {fines && showRejectedList({ role: view.role, items: fines.rejected, requiresPhoto: view.commitment.requiresPhoto }) ? (
+        {fines && showRejectedList({ role: view.role, items: fines.rejected, requiresPhoto: photoReto }) ? (
           <RejectedList
             groupId={detail.id}
             items={fines.rejected}
@@ -233,16 +301,19 @@ export function GroupDetailView({
           actions={actions}
           retryHref={retryHref}
           color={view.color}
-          reject={reject}
           signedUrls={signedUrls}
           signedAt={signedAt}
+          retos={view.retos}
+          myUserId={myUserId}
+          now={now ?? fines?.now}
+          archived={view.archived}
         />
       </div>
 
       <div data-panel="members" hidden={current !== "members"}>
         <MembersList
           detail={view}
-          members={members}
+          members={people}
           myUserId={myUserId}
           actions={actions}
           retryHref={retryHref}
@@ -252,6 +323,7 @@ export function GroupDetailView({
           onArchived={() => patch({ archived: true })}
           onMemberRemoved={(id) => setOverlay((o) => ({ ...o, removed: [...o.removed, id] }))}
           onRoleChanged={(id, role) => setOverlay((o) => ({ ...o, roles: { ...o.roles, [id]: role } }))}
+          fineActive={Boolean(fines?.state?.active)}
         />
       </div>
 

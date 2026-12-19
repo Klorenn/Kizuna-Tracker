@@ -44,13 +44,13 @@ describe('check-ins', () => {
   it('maps rows with signed urls, habit name and rejection', () => {
     const signed = { 'me/a.jpg': 'https://signed/a', 'me/s1.jpg': 'https://signed/s1' }
     expect(mapCheckins(checkins, steps, signed)).toEqual([
-      { id: 'c1', date: '2026-12-08', habitName: 'Correr', photo: 'https://signed/a', steps: ['https://signed/s1'], rejected: false, rejectReason: null },
-      { id: 'c2', date: '2026-12-07', habitName: 'Hábito eliminado', photo: null, steps: [], rejected: true, rejectReason: 'foto vieja' },
+      { id: 'c1', date: '2026-12-08', habitName: 'Correr', photo: 'https://signed/a', steps: ['https://signed/s1'], rejected: false, rejectReason: null, hasPhoto: true },
+      { id: 'c2', date: '2026-12-07', habitName: 'Hábito eliminado', photo: null, steps: [], rejected: true, rejectReason: 'foto vieja', hasPhoto: false },
     ])
   })
 
   it('leaves out photos that could not be signed', () => {
-    expect(mapCheckins(checkins, steps, {})[0]).toMatchObject({ photo: null, steps: [] })
+    expect(mapCheckins(checkins, steps, {})[0]).toMatchObject({ photo: null, steps: [], hasPhoto: true })
   })
 })
 

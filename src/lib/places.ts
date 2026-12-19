@@ -93,18 +93,12 @@ export async function cityOutline(lat: number, lng: number, fetchImpl: typeof fe
 }
 
 export async function cityZones(
-  pins: readonly { lat: number; lng: number }[],
-  fetchImpl: typeof fetch = fetch,
+  _pins: readonly { lat: number; lng: number }[],
+  _fetchImpl: typeof fetch = fetch,
 ): Promise<CityOutline[]> {
-  const seen = new Set<string>();
-  const zones: CityOutline[] = [];
-  for (const pin of pins) {
-    const outline = await cityOutline(pin.lat, pin.lng, fetchImpl);
-    if (!outline || seen.has(outline.id)) continue;
-    seen.add(outline.id);
-    zones.push(outline);
-  }
-  return zones;
+  // A visit is the place that was marked. Painting the commune around it
+  // (Temuco covers Cajón, Labranza and the road to Cholchol) is the wrong mark.
+  return [];
 }
 
 function outlineFromReverse(body: unknown): CityOutline | null {

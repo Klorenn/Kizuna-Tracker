@@ -5,11 +5,12 @@
  *
  * Props: `groupId`, `wall` (GroupWallPage | null: null = the read failed), `today` (optional local
  * date "YYYY-MM-DD" for the "Hoy"/"Ayer" labels; without it the device's date is used after mount),
- * `actions` (`Pick<GroupActions, "loadMoreWall">`), `retryHref`, `color` (group colour key).
+ * `actions` (`Pick<GroupActions, "loadMoreWall">` and optional `votePhoto`), `retryHref`, `color` (group colour key).
  * States: failed, empty, pages with "Ver más" (appended through `actions.loadMoreWall`, de-duplicated
  * by `checkinId`, with its own pending and error states). Photos are private: their signed URLs
  * come from `useSignedUrls` and the images load lazily.
  * Of each member it shows name, @usuario, avatar, the check-in's date (the day group) and the photo.
+ * On a photo reto, each photo shows O and X, the counts, and "Faltan N aprobaciones" until it counts.
  */
 import { ImageBroken } from "@phosphor-icons/react";
 import { memo, useEffect, useRef, useState } from "react";
@@ -18,15 +19,15 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { deviceTimeZone, localDate } from "@/domain/dates";
+import { photoVoteWindowOpen } from "@/domain/group-photo-votes";
 import { toHabitColor } from "@/domain/habit-colors";
 import { groupByDay } from "@/lib/feed";
-import type { GroupActions, GroupResult, GroupWallCursor, GroupWallItem, GroupWallPage } from "@/lib/groups-contract";
+import type { GroupActions, GroupResult, GroupRetoEntry, GroupWallCursor, GroupWallItem, GroupWallPage } from "@/lib/groups-contract";
+import { unitWord } from "../list/format";
 import { CONNECTION_ERROR, safeAction } from "@/lib/safe-action";
 import { ZoomablePhoto } from "@/components/ui/PhotoZoom";
 import { resignProof, useSignedUrls } from "@/lib/use-signed-urls";
-import type { GroupFineActions } from "@/lib/groups-fines-contract";
-import { RejectPhotoButton } from "../reject/RejectPhotoButton";
-import { rejectButtonProps, type RejectContext } from "./fines-wiring";
+import { PhotoVoteBar } from "../vote/PhotoVoteBar";
 import { appendWallPage, initialWall, plainDayLabel, type WallState } from "./group-logic";
 import { ErrorLine, PersonLink } from "./parts";
 
@@ -80,10 +81,55 @@ function Photo({ url: initial, name, path }: { url: string | null | undefined; n
   );
 }
 
-/** What the wall needs to offer "Rechazar foto": the group's rules and the page's clock, plus the action. */
-export type WallReject = RejectContext & { actions: Pick<GroupFineActions, "rejectPhoto">; onRejected?: (checkinId: string) => void };
+function cantidadAmount(item: GroupWallItem, retos: readonly GroupRetoEntry[] | undefined): string {
+  if (item.amount === null) return "";
+  const reto = retos?.find((r) => r.id === item.retoId);
+  const label = reto?.kind === "cantidad" ? reto.quantity.label : null;
+  const unit = item.unit ? unitWord(item.unit, item.amount, label) : "";
+  return unit ? `${item.amount} ${unit}` : String(item.amount);
+}
 
-function WallEntry({ item, url, reject }: { item: GroupWallItem; url: string | null | undefined; reject?: WallReject }) {
+/** A photo reto row: the photo is there, approvals are known, and the photo either still needs votes or already has some. */
+function showsPhotoVotes(item: GroupWallItem): boolean {
+  return (
+    item.kind === "marca" &&
+    Boolean(item.photoPath) &&
+    item.approvalsNeeded !== null &&
+    (!item.photoCounts || item.oCount > 0 || item.xCount > 0)
+  );
+}
+
+function WallEntry({
+  item,
+  url,
+  retos,
+  groupId,
+  myUserId,
+  now,
+  archived,
+  votePhoto,
+}: {
+  item: GroupWallItem;
+  url: string | null | undefined;
+  retos?: readonly GroupRetoEntry[];
+  groupId: string;
+  myUserId?: string;
+  now?: number;
+  archived: boolean;
+  votePhoto?: GroupActions["votePhoto"];
+}) {
+  if (item.kind === "cantidad") {
+    return (
+      <li className="flex flex-col gap-2 px-4 py-3">
+        <div className="flex items-center gap-3">
+          <PersonLink person={item} />
+          <span className="shrink-0 text-small text-ink">{cantidadAmount(item, retos)}</span>
+        </div>
+      </li>
+    );
+  }
+  const approvalsNeeded = item.approvalsNeeded;
+  const votes = showsPhotoVotes(item) && approvalsNeeded !== null;
   return (
     <li className="flex flex-col gap-2 px-4 py-3">
       <div className="flex items-center gap-3">
@@ -91,8 +137,20 @@ function WallEntry({ item, url, reject }: { item: GroupWallItem; url: string | n
         <span className="shrink-0 text-small text-muted">{item.photoPath ? "Subió su foto" : "Registró"}</span>
       </div>
       {item.photoPath ? <Photo url={url} name={item.displayName} path={item.photoPath} /> : null}
-      {item.photoPath && reject ? (
-        <RejectPhotoButton {...rejectButtonProps(item, reject)} actions={reject.actions} onRejected={reject.onRejected} />
+      {votes && approvalsNeeded !== null ? (
+        <PhotoVoteBar
+          groupId={groupId}
+          checkinId={item.checkinId}
+          ownerName={item.displayName}
+          oCount={item.oCount}
+          xCount={item.xCount}
+          myVote={item.myVote}
+          approvalsNeeded={approvalsNeeded}
+          windowOpen={now !== undefined && photoVoteWindowOpen(item.createdAt, now)}
+          isOwner={Boolean(myUserId) && item.userId === myUserId}
+          archived={archived}
+          votePhoto={votePhoto}
+        />
       ) : null}
     </li>
   );
@@ -106,15 +164,25 @@ export const WallChunk = memo(function WallChunk({
   items,
   today,
   continuesFrom,
-  reject,
   signedUrls,
   signedAt,
+  retos,
+  groupId,
+  myUserId,
+  now,
+  archived,
+  votePhoto,
 }: {
   items: GroupWallItem[];
   signedAt?: number;
   /** URLs the server signed with the page (paths it lacks are signed in the browser). */
   signedUrls?: Record<string, string>;
-  reject?: WallReject;
+  retos?: readonly GroupRetoEntry[];
+  groupId: string;
+  myUserId?: string;
+  now?: number;
+  archived: boolean;
+  votePhoto?: GroupActions["votePhoto"];
   /** The viewer's date, or null while unknown (plain dates then). */
   today: string | null;
   continuesFrom: string | null;
@@ -128,7 +196,17 @@ export const WallChunk = memo(function WallChunk({
       <Card>
         <ul className="divide-y divide-line">
           {g.items.map((i) => (
-            <WallEntry key={i.checkinId} item={i} url={i.photoPath ? urls[i.photoPath] : undefined} reject={reject} />
+            <WallEntry
+              key={i.checkinId}
+              item={i}
+              url={i.photoPath ? urls[i.photoPath] : undefined}
+              retos={retos}
+              groupId={groupId}
+              myUserId={myUserId}
+              now={now}
+              archived={archived}
+              votePhoto={votePhoto}
+            />
           ))}
         </ul>
       </Card>
@@ -155,22 +233,28 @@ export function WallFeed({
   actions,
   retryHref,
   color,
-  reject,
   signedUrls,
   signedAt,
+  retos,
+  myUserId,
+  now,
+  archived = false,
 }: {
   groupId: string;
   /** When the server signed `signedUrls` (Date.now()). */
   signedAt?: number;
   /** Photo URLs signed on the server with the page, so the first paint has them. */
   signedUrls?: Record<string, string>;
-  /** Optional: with it each photo gets `RejectPhotoButton` (which decides from the real values whether to show). */
-  reject?: WallReject;
   wall: GroupWallPage | null;
   today?: string;
-  actions: Pick<GroupActions, "loadMoreWall">;
+  actions: Pick<GroupActions, "loadMoreWall"> & Partial<Pick<GroupActions, "votePhoto">>;
   retryHref: string;
   color: string;
+  retos?: readonly GroupRetoEntry[];
+  myUserId?: string;
+  /** Page clock (epoch ms) for the 24-hour vote window. */
+  now?: number;
+  archived?: boolean;
 }) {
   const [state, setState] = useState<WallState | null>(() => (wall ? initialWall(wall) : null));
   // a refresh hands down a new page: start over from it (adjust state during render)
@@ -213,9 +297,14 @@ export function WallFeed({
               items={items}
               today={day}
               continuesFrom={prev ? prev[prev.length - 1].localDate : null}
-              reject={reject}
               signedUrls={signedUrls}
               signedAt={signedAt}
+              retos={retos}
+              groupId={groupId}
+              myUserId={myUserId}
+              now={now}
+              archived={archived}
+              votePhoto={actions.votePhoto}
             />
           );
         })

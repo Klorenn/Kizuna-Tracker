@@ -7,7 +7,7 @@ import { Segmented } from "@/components/ui/Segmented";
 type Pestana = "amigos" | "invitar";
 
 /**
- * The two top buttons of Amigos: "Amigos" (activity first; requests and your people below) is the
+ * The two top buttons of Amigos: "Amigos" (incoming requests first, then activity and your people) is the
  * default when the section opens; "Invitar" holds the search, suggestions and the invite link.
  * Client-side so switching tabs does not lose feed state (loaded pages, reactions).
  */

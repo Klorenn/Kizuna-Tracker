@@ -1,6 +1,16 @@
 import { HABIT_COLORS } from '@/domain/habit-colors'
 import { HABIT_ICONS } from '@/domain/presets'
-import { GROUP_LIMITS, type GroupCommitment, type GroupDraft, type GroupHabitChoice } from '@/lib/groups-contract'
+import { validateQuantityConfig, type QuantityConfig } from '@/domain/quantity'
+import {
+  GROUP_LIMITS,
+  type GroupCommitment,
+  type GroupDraft,
+  type GroupHabitChoice,
+  type GroupReto,
+  type GroupRetoHabitChoice,
+  type GroupRetoMarca,
+  type GroupVisibility,
+} from '@/lib/groups-contract'
 
 /** Pure rules and wording of Grupos: no I/O. The server actions validate with these before any call. */
 
@@ -9,6 +19,8 @@ export const NAME_COPY = 'El nombre debe tener entre 3 y 40 letras.'
 export const DESCRIPTION_COPY = 'La descripción puede tener hasta 140 letras.'
 export const COMMITMENT_REQUIRED_COPY = 'Escribe el compromiso del grupo.'
 export const COMMITMENT_LONG_COPY = 'El compromiso puede tener hasta 40 letras.'
+export const RETO_REQUIRED_COPY = 'Escribe el reto del grupo.'
+export const RETO_LONG_COPY = 'El reto puede tener hasta 40 letras.'
 export const TARGET_COPY = 'Elige entre 1 y 7 veces por semana.'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -102,6 +114,45 @@ export function validateCommitment(c: GroupCommitment): Checked<'commitment', Gr
   return { ok: true, commitment: { name, icon: o.icon, targetPerWeek: t, requiresPhoto: o.requiresPhoto } }
 }
 
+/** A group reto: marca keeps today's commitment rules; cantidad reuses the quantity config and never asks for a photo. */
+export function validateReto(r: GroupReto): { ok: true; reto: GroupReto } | { ok: false; error: string } {
+  if (!r || typeof r !== 'object') return fail(INVALID_GROUP_COPY)
+  const o = r as Record<string, unknown>
+  if (o.kind === 'marca') {
+    const checked = validateCommitment({
+      name: o.name as string,
+      icon: o.icon as string,
+      targetPerWeek: o.targetPerWeek as number,
+      requiresPhoto: o.requiresPhoto as boolean,
+    })
+    if (!checked.ok) {
+      if (checked.error === COMMITMENT_REQUIRED_COPY) return fail(RETO_REQUIRED_COPY)
+      if (checked.error === COMMITMENT_LONG_COPY) return fail(RETO_LONG_COPY)
+      return checked
+    }
+    const reto: GroupRetoMarca = { kind: 'marca', ...checked.commitment }
+    if (o.approvalsNeeded !== undefined) {
+      const n = o.approvalsNeeded
+      if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > 10) return fail(INVALID_GROUP_COPY)
+      reto.approvalsNeeded = n
+    }
+    return { ok: true, reto }
+  }
+  if (o.kind === 'cantidad') {
+    if (o.requiresPhoto === true) return fail(INVALID_GROUP_COPY)
+    const name = typeof o.name === 'string' ? o.name.trim() : ''
+    if (name === '') return fail(RETO_REQUIRED_COPY)
+    if (len(name) > GROUP_LIMITS.commitmentMax) return fail(RETO_LONG_COPY)
+    if (typeof o.icon !== 'string' || !(HABIT_ICONS as readonly string[]).includes(o.icon)) return fail(INVALID_GROUP_COPY)
+    if (!o.quantity || typeof o.quantity !== 'object') return fail(INVALID_GROUP_COPY)
+    const quantity = o.quantity as QuantityConfig
+    const checked = validateQuantityConfig(quantity)
+    if (!checked.ok) return checked
+    return { ok: true, reto: { kind: 'cantidad', name, icon: o.icon, quantity } }
+  }
+  return fail(INVALID_GROUP_COPY)
+}
+
 export function validateHabitChoice(h: unknown): Checked<'habit', GroupHabitChoice> {
   if (!h || typeof h !== 'object') return fail(INVALID_GROUP_COPY)
   const o = h as Record<string, unknown>
@@ -110,16 +161,42 @@ export function validateHabitChoice(h: unknown): Checked<'habit', GroupHabitChoi
   return fail(INVALID_GROUP_COPY)
 }
 
+export function validateRetoHabitChoices(links: unknown): Checked<'links', GroupRetoHabitChoice[]> {
+  if (!Array.isArray(links) || links.length === 0) return fail(INVALID_GROUP_COPY)
+  const out: GroupRetoHabitChoice[] = []
+  const retos = new Set<string>()
+  const habits = new Set<string>()
+  for (const item of links) {
+    if (!item || typeof item !== 'object') return fail(INVALID_GROUP_COPY)
+    const o = item as Record<string, unknown>
+    if (!isUuid(o.retoId) || retos.has(o.retoId)) return fail(INVALID_GROUP_COPY)
+    const habit = validateHabitChoice(o.habit)
+    if (!habit.ok) return habit
+    if (habit.habit.kind === 'habit') {
+      if (habits.has(habit.habit.habitId)) return fail(INVALID_GROUP_COPY)
+      habits.add(habit.habit.habitId)
+    }
+    retos.add(o.retoId)
+    out.push({ retoId: o.retoId, habit: habit.habit })
+  }
+  return { ok: true, links: out }
+}
+
 /** The whole draft, returned normalised (trimmed). The first failing rule wins, in form order. */
 export function validateGroupDraft(d: GroupDraft): Checked<'draft', GroupDraft> {
   if (!d || typeof d !== 'object') return fail(INVALID_GROUP_COPY)
   const fields = validateFields(d)
   if (!fields.ok) return fields
-  const commitment = validateCommitment(d.commitment)
-  if (!commitment.ok) return commitment
+  const reto = validateReto(d.reto)
+  if (!reto.ok) return reto
   const habit = validateHabitChoice(d.habit)
   if (!habit.ok) return habit
-  return { ok: true, draft: { ...fields.fields, commitment: commitment.commitment, habit: habit.habit } }
+  const visibility = d.visibility === undefined || d.visibility === null ? 'private' : d.visibility
+  if (visibility !== 'private' && visibility !== 'public') return fail(INVALID_GROUP_COPY)
+  const normalised = reto.reto.kind === 'marca' && reto.reto.requiresPhoto && reto.reto.approvalsNeeded === undefined
+    ? { ...reto.reto, approvalsNeeded: 1 }
+    : reto.reto
+  return { ok: true, draft: { ...fields.fields, reto: normalised, habit: habit.habit, visibility: visibility as GroupVisibility } }
 }
 
 /** "Gym · 3 por semana", "Gym · todos los días", plus " · con foto". */

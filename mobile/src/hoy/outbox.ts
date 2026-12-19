@@ -8,7 +8,7 @@ import {
   removeQuantityEntry,
   type OptimisticState,
 } from "@/domain/today-optimistic";
-import type { CheckOp, HoySnapshot, ItemOp, Op, QuantityOp } from "./types";
+import type { CheckOp, HoySnapshot, ItemOp, Op, PhotoOp, QuantityOp } from "./types";
 
 /**
  * The native outbox. Same fusion as the web queues, copied here so Hoy does not import them:
@@ -26,6 +26,25 @@ function isItem(op: Op): op is ItemOp {
 function isQuantity(op: Op): op is QuantityOp {
   return op.kind === "quantity";
 }
+function isPhoto(op: Op): op is PhotoOp {
+  return op.kind === "photo";
+}
+
+function samePhoto(a: PhotoOp, b: PhotoOp): boolean {
+  return a.day === b.day && a.habitId === b.habitId && (a.itemId ?? "") === (b.itemId ?? "");
+}
+
+/** The queued proof photo for this habit or step, if it has not been sent yet. */
+export function queuedPhoto(ops: readonly Op[], habitId: string, itemId: string | undefined, day: string): PhotoOp | null {
+  return ops.find((op): op is PhotoOp => isPhoto(op) && op.habitId === habitId && (op.itemId ?? "") === (itemId ?? "") && op.day === day) ?? null;
+}
+
+/** Drops a queued proof photo. The JPEG is the caller's to delete. */
+export function dropPhoto(ops: readonly Op[], habitId: string, itemId: string | undefined, day: string): { ops: Op[]; dropped: PhotoOp | null } {
+  const dropped = queuedPhoto(ops, habitId, itemId, day);
+  if (!dropped) return { ops: [...ops], dropped: null };
+  return { ops: ops.filter((op) => op !== dropped), dropped };
+}
 
 export function enqueue(ops: readonly Op[], op: Op): Op[] {
   if (isCheck(op)) {
@@ -40,6 +59,10 @@ export function enqueue(ops: readonly Op[], op: Op): Op[] {
     if (existing && isItem(existing) && existing.op !== op.op) return rest;
     return [...rest, op];
   }
+  if (isPhoto(op)) {
+    const rest = ops.filter((e) => !(isPhoto(e) && samePhoto(e, op)));
+    return [...rest, op];
+  }
   if (!isQuantity(op)) return [...ops];
   if (op.op === "add") return [...ops, op];
   const pending = ops.find((e) => isQuantity(e) && e.op === "add" && e.entryId === op.entryId);
@@ -49,7 +72,10 @@ export function enqueue(ops: readonly Op[], op: Op): Op[] {
 }
 
 /** Snapshot plus today's queued ops, through the same math as the server. Ops from another day are not painted. */
-export function overlayToday(snapshot: HoySnapshot, ops: readonly Op[]): { rows: TodayRow[] } {
+export function overlayToday(
+  snapshot: HoySnapshot,
+  ops: readonly Op[],
+): { rows: TodayRow[]; doneCount: number; total: number; bestDailyStreak: number } {
   let state: OptimisticState = {
     today: snapshot.today,
     habits: snapshot.habits,
@@ -65,6 +91,8 @@ export function overlayToday(snapshot: HoySnapshot, ops: readonly Op[]): { rows:
     else if (isItem(op)) state = op.op === "check" ? applyItem(state, op.itemId, snapshot.savedAt) : removeItem(state, op.itemId);
     else if (isQuantity(op)) {
       state = op.op === "add" ? applyQuantityEntry(state, op.habitId, op.entryId, op.amount, snapshot.savedAt) : removeQuantityEntry(state, op.entryId);
+    } else if (isPhoto(op)) {
+      state = op.itemId ? applyItem(state, op.itemId, snapshot.savedAt) : applyCheckin(state, op.habitId, `optimistic-photo-${op.habitId}`);
     }
   }
   const freezes = snapshot.freezes;

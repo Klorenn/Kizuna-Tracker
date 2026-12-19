@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   canDeleteChallenge,
+  canEditChallenge,
+  minEditableWeeks,
+  stakeCategoryFromStored,
   STAKE_NOTE_PRESET,
   stakeFromCategory,
   termsFromExisting,
@@ -249,6 +252,36 @@ describe('canDeleteChallenge', () => {
     expect(canDeleteChallenge('proposed', false)).toBe(false)
     expect(canDeleteChallenge('active', true)).toBe(true)
     expect(canDeleteChallenge('active', false)).toBe(true)
+  })
+})
+
+describe('canEditChallenge', () => {
+  it('lets only the creator edit a proposed or active challenge', () => {
+    expect(canEditChallenge('proposed', true)).toBe(true)
+    expect(canEditChallenge('active', true)).toBe(true)
+    expect(canEditChallenge('proposed', false)).toBe(false)
+    expect(canEditChallenge('active', false)).toBe(false)
+    for (const status of ['finished', 'cancelled', 'declined']) {
+      expect(canEditChallenge(status, true)).toBe(false)
+    }
+  })
+})
+
+describe('minEditableWeeks', () => {
+  it('counts the current week and refuses to shrink below time already lived', () => {
+    expect(minEditableWeeks(null, '2026-12-17')).toBe(1)
+    expect(minEditableWeeks('2026-12-20', '2026-12-17')).toBe(1)
+    expect(minEditableWeeks('2026-12-17', '2026-12-17')).toBe(1)
+    expect(minEditableWeeks('2026-11-17', '2026-12-17')).toBe(5)
+  })
+})
+
+describe('stakeCategoryFromStored', () => {
+  it('reads money, a preset, a custom note and no stake', () => {
+    expect(stakeCategoryFromStored(2500, null)).toBe('money')
+    expect(stakeCategoryFromStored(0, null)).toBe('none')
+    expect(stakeCategoryFromStored(0, '10 flexiones')).toBe('exercise')
+    expect(stakeCategoryFromStored(0, 'correr 5 km')).toBe('other')
   })
 })
 

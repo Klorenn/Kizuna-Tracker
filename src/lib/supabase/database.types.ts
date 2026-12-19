@@ -1565,6 +1565,55 @@ export type Database = {
           },
         ]
       }
+      group_member_retos: {
+        Row: {
+          created_at: string
+          habit_id: string | null
+          id: string
+          is_live: boolean
+          member_id: string
+          reto_id: string
+        }
+        Insert: {
+          created_at?: string
+          habit_id?: string | null
+          id?: string
+          is_live?: boolean
+          member_id: string
+          reto_id: string
+        }
+        Update: {
+          created_at?: string
+          habit_id?: string | null
+          id?: string
+          is_live?: boolean
+          member_id?: string
+          reto_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_member_retos_habit_id_fkey"
+            columns: ["habit_id"]
+            isOneToOne: false
+            referencedRelation: "habits"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_member_retos_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_member_retos_reto_id_fkey"
+            columns: ["reto_id"]
+            isOneToOne: false
+            referencedRelation: "group_retos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       group_members: {
         Row: {
           counts_from: string
@@ -1636,6 +1685,146 @@ export type Database = {
           },
         ]
       }
+      group_photo_votes: {
+        Row: {
+          checkin_id: string
+          created_at: string
+          vote: string
+          voter_id: string
+        }
+        Insert: {
+          checkin_id: string
+          created_at?: string
+          vote: string
+          voter_id: string
+        }
+        Update: {
+          checkin_id?: string
+          created_at?: string
+          vote?: string
+          voter_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_photo_votes_checkin_id_fkey"
+            columns: ["checkin_id"]
+            isOneToOne: false
+            referencedRelation: "checkins"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_photo_votes_voter_id_fkey"
+            columns: ["voter_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      group_retos: {
+        Row: {
+          approvals_needed: number
+          archived_at: string | null
+          created_at: string
+          glass_ml: number | null
+          group_id: string
+          icon: string
+          id: string
+          kind: string
+          name: string
+          next_approvals_needed: number | null
+          next_effective_from: string | null
+          next_glass_ml: number | null
+          next_icon: string | null
+          next_name: string | null
+          next_quantity_display: string | null
+          next_quantity_label: string | null
+          next_quantity_step: number | null
+          next_quantity_target: number | null
+          next_quantity_unit: string | null
+          next_requires_photo: boolean | null
+          next_target_per_week: number | null
+          quantity_display: string | null
+          quantity_label: string | null
+          quantity_step: number | null
+          quantity_target: number | null
+          quantity_unit: string | null
+          requires_photo: boolean
+          sort_order: number
+          target_per_week: number | null
+        }
+        Insert: {
+          approvals_needed?: number
+          archived_at?: string | null
+          created_at?: string
+          glass_ml?: number | null
+          group_id: string
+          icon: string
+          id?: string
+          kind: string
+          name: string
+          next_approvals_needed?: number | null
+          next_effective_from?: string | null
+          next_glass_ml?: number | null
+          next_icon?: string | null
+          next_name?: string | null
+          next_quantity_display?: string | null
+          next_quantity_label?: string | null
+          next_quantity_step?: number | null
+          next_quantity_target?: number | null
+          next_quantity_unit?: string | null
+          next_requires_photo?: boolean | null
+          next_target_per_week?: number | null
+          quantity_display?: string | null
+          quantity_label?: string | null
+          quantity_step?: number | null
+          quantity_target?: number | null
+          quantity_unit?: string | null
+          requires_photo?: boolean
+          sort_order?: number
+          target_per_week?: number | null
+        }
+        Update: {
+          approvals_needed?: number
+          archived_at?: string | null
+          created_at?: string
+          glass_ml?: number | null
+          group_id?: string
+          icon?: string
+          id?: string
+          kind?: string
+          name?: string
+          next_approvals_needed?: number | null
+          next_effective_from?: string | null
+          next_glass_ml?: number | null
+          next_icon?: string | null
+          next_name?: string | null
+          next_quantity_display?: string | null
+          next_quantity_label?: string | null
+          next_quantity_step?: number | null
+          next_quantity_target?: number | null
+          next_quantity_unit?: string | null
+          next_requires_photo?: boolean | null
+          next_target_per_week?: number | null
+          quantity_display?: string | null
+          quantity_label?: string | null
+          quantity_step?: number | null
+          quantity_target?: number | null
+          quantity_unit?: string | null
+          requires_photo?: boolean
+          sort_order?: number
+          target_per_week?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_retos_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       group_week_results: {
         Row: {
           bound: boolean
@@ -1687,6 +1876,118 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      group_week_reto_results: {
+        Row: {
+          complied: boolean
+          done: number
+          group_id: string
+          linked: boolean
+          reto_id: string
+          target: number
+          user_id: string
+          week_start: string
+        }
+        Insert: {
+          complied: boolean
+          done: number
+          group_id: string
+          linked: boolean
+          reto_id: string
+          target: number
+          user_id: string
+          week_start: string
+        }
+        Update: {
+          complied?: boolean
+          done?: number
+          group_id?: string
+          linked?: boolean
+          reto_id?: string
+          target?: number
+          user_id?: string
+          week_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_week_reto_results_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_week_reto_results_reto_id_fkey"
+            columns: ["reto_id"]
+            isOneToOne: false
+            referencedRelation: "group_retos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_week_reto_results_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      group_week_retos: {
+        Row: {
+          group_id: string
+          icon: string
+          kind: string
+          name: string
+          quantity_target: number | null
+          quantity_unit: string | null
+          requires_photo: boolean
+          reto_id: string
+          sort_order: number
+          target_per_week: number | null
+          week_start: string
+        }
+        Insert: {
+          group_id: string
+          icon: string
+          kind: string
+          name: string
+          quantity_target?: number | null
+          quantity_unit?: string | null
+          requires_photo: boolean
+          reto_id: string
+          sort_order?: number
+          target_per_week?: number | null
+          week_start: string
+        }
+        Update: {
+          group_id?: string
+          icon?: string
+          kind?: string
+          name?: string
+          quantity_target?: number | null
+          quantity_unit?: string | null
+          requires_photo?: boolean
+          reto_id?: string
+          sort_order?: number
+          target_per_week?: number | null
+          week_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_week_retos_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_week_retos_reto_id_fkey"
+            columns: ["reto_id"]
+            isOneToOne: false
+            referencedRelation: "group_retos"
             referencedColumns: ["id"]
           },
         ]
@@ -1766,6 +2067,7 @@ export type Database = {
           requires_photo: boolean
           target_per_week: number
           timezone: string
+          visibility: string
         }
         Insert: {
           admin_reduced_at?: string | null
@@ -1787,6 +2089,7 @@ export type Database = {
           requires_photo?: boolean
           target_per_week: number
           timezone: string
+          visibility?: string
         }
         Update: {
           admin_reduced_at?: string | null
@@ -1808,6 +2111,7 @@ export type Database = {
           requires_photo?: boolean
           target_per_week?: number
           timezone?: string
+          visibility?: string
         }
         Relationships: [
           {
@@ -3442,6 +3746,10 @@ export type Database = {
         }
         Returns: string
       }
+      add_group_reto: {
+        Args: { p_group_id: string; p_reto: Json }
+        Returns: string
+      }
       add_pomodoro_block: {
         Args: {
           p_block_id: string
@@ -3488,6 +3796,15 @@ export type Database = {
         }
         Returns: string
       }
+      admin_delete_checkin: {
+        Args: { p_id: string }
+        Returns: {
+          habit_name: string
+          local_date: string
+          photo_paths: string[]
+          user_id: string
+        }[]
+      }
       admin_delete_habit: {
         Args: { p_id: string }
         Returns: {
@@ -3526,6 +3843,7 @@ export type Database = {
       }
       admin_stats: { Args: never; Returns: Json }
       archive_group: { Args: { p_group_id: string }; Returns: undefined }
+      archive_group_reto: { Args: { p_reto_id: string }; Returns: string }
       call_cron_endpoints: { Args: never; Returns: undefined }
       cancel_challenges_between: {
         Args: { p_other: string }
@@ -3598,14 +3916,11 @@ export type Database = {
       create_group: {
         Args: {
           p_color: string
-          p_commitment_icon: string
-          p_commitment_name: string
           p_description: string
           p_habit_id: string
           p_icon: string
           p_name: string
-          p_requires_photo: boolean
-          p_target_per_week: number
+          p_reto: Json
         }
         Returns: string
       }
@@ -3678,6 +3993,19 @@ export type Database = {
       email_for_username: { Args: { p_username: string }; Returns: string }
       end_group_fine: { Args: { p_group_id: string }; Returns: undefined }
       ensure_cron_secret: { Args: never; Returns: undefined }
+      explore_groups: {
+        Args: { p_limit?: number; p_offset?: number; p_query?: string }
+        Returns: {
+          color: string
+          description: string | null
+          full: boolean
+          icon: string
+          id: string
+          member_count: number
+          name: string
+          retos: Json
+        }[]
+      }
       friend_feed: {
         Args: {
           p_cursor_at?: string
@@ -3727,6 +4055,8 @@ export type Database = {
           display_name: string
           done: number
           joined_on: string
+          kind: string
+          reto_id: string
           role: string
           target: number
           user_id: string
@@ -3752,10 +4082,13 @@ export type Database = {
           next_effective_from: string
           next_requires_photo: boolean
           next_target_per_week: number
+          pending_links: Json
           requires_photo: boolean
+          retos: Json
           streak: number
           target_per_week: number
           timezone: string
+          visibility: string
         }[]
       }
       group_fine_state: { Args: { p_group_id: string }; Returns: Json }
@@ -3767,6 +4100,7 @@ export type Database = {
           members_counted: number
           my_complied: boolean
           requires_photo: boolean
+          retos: Json
           target_per_week: number
           week_start: string
         }[]
@@ -3804,6 +4138,19 @@ export type Database = {
           username: string
         }[]
       }
+      group_public_preview: {
+        Args: { p_group_id: string }
+        Returns: {
+          color: string
+          description: string | null
+          full: boolean
+          icon: string
+          id: string
+          member_count: number
+          name: string
+          retos: Json
+        }[]
+      }
       group_wall: {
         Args: {
           p_before?: string
@@ -3812,15 +4159,24 @@ export type Database = {
           p_limit?: number
         }
         Returns: {
+          amount: number | null
+          approvals_needed: number | null
           avatar_path: string
           avatar_preset: number
           checkin_id: string
           created_at: string
           display_name: string
+          kind: string
           local_date: string
-          photo_path: string
+          my_vote: string | null
+          o_count: number
+          photo_counts: boolean
+          photo_path: string | null
+          reto_id: string
+          unit: string | null
           user_id: string
           username: string
+          x_count: number
         }[]
       }
       group_week_detail: {
@@ -3831,6 +4187,7 @@ export type Database = {
           complied: boolean
           display_name: string
           done: number
+          retos: Json
           target: number
           user_id: string
           username: string
@@ -3841,6 +4198,7 @@ export type Database = {
         Args: { p_group_id: string; p_now: string }
         Returns: undefined
       }
+      groups_backfill_retos: { Args: never; Returns: undefined }
       groups_check_habit: {
         Args: { p_habit_id: string; p_requires_photo: boolean; p_uid: string }
         Returns: undefined
@@ -3935,6 +4293,14 @@ export type Database = {
           requires_photo: boolean
         }[]
       }
+      habit_group_reto: {
+        Args: { p_habit_id: string }
+        Returns: {
+          kind: string
+          quantity_target: number
+          quantity_unit: string
+        }[]
+      }
       habit_preset_color: { Args: { p_preset: string }; Returns: string }
       invite_outing_companion: {
         Args: { p_friend_id: string; p_outing_id: string }
@@ -3943,11 +4309,19 @@ export type Database = {
       invite_preview: { Args: { p_code: string }; Returns: Json }
       is_friend: { Args: { a: string; b: string }; Returns: boolean }
       join_group: {
-        Args: { p_code: string; p_habit_id: string }
+        Args: { p_code: string; p_links: Json }
+        Returns: string
+      }
+      join_public_group: {
+        Args: { p_group_id: string; p_links: Json }
         Returns: string
       }
       leave_group: { Args: { p_group_id: string }; Returns: undefined }
       leave_group_fine: { Args: { p_group_id: string }; Returns: undefined }
+      link_group_reto: {
+        Args: { p_habit_id: string; p_reto_id: string }
+        Returns: undefined
+      }
       log_body_weight: {
         Args: { p_date?: string; p_kg: number }
         Returns: string
@@ -3968,6 +4342,7 @@ export type Database = {
       my_groups: {
         Args: never
         Returns: {
+          al_dia_count: number
           archived: boolean
           color: string
           commitment_icon: string
@@ -3980,8 +4355,10 @@ export type Database = {
           my_counts: boolean
           my_done: number
           my_habit_id: string
+          my_habit_ids: string[]
           name: string
           requires_photo: boolean
+          retos: Json
           role: string
           streak: number
           target_per_week: number
@@ -4201,6 +4578,14 @@ export type Database = {
         Args: { p_debt_id: string; p_paid: boolean }
         Returns: undefined
       }
+      set_group_reto: {
+        Args: { p_reto: Json; p_reto_id: string }
+        Returns: string
+      }
+      set_group_visibility: {
+        Args: { p_group_id: string; p_visibility: string }
+        Returns: undefined
+      }
       set_height: { Args: { p_cm: number }; Returns: undefined }
       set_outing_photo: {
         Args: { p_outing_id: string; p_path: string; p_user_id: string }
@@ -4237,6 +4622,17 @@ export type Database = {
           p_entry_id: string
           p_kind: string
           p_note?: string
+        }
+        Returns: undefined
+      }
+      update_challenge: {
+        Args: {
+          p_fine: number
+          p_frequency: string
+          p_id: string
+          p_stake_note: string
+          p_target?: number
+          p_weeks: number
         }
         Returns: undefined
       }
@@ -4285,6 +4681,10 @@ export type Database = {
       v4_topic: { Args: { p_topic: string }; Returns: string }
       vote_group_fine: {
         Args: { p_accept: boolean; p_fine_id: string }
+        Returns: undefined
+      }
+      vote_group_photo: {
+        Args: { p_checkin_id: string; p_group_id: string; p_vote: string }
         Returns: undefined
       }
       widget_auth: {

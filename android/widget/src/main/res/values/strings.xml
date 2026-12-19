@@ -2,14 +2,30 @@
 <resources>
     <string name="kz_widget_label">Kizuna: Hoy</string>
     <string name="kz_widget_description">Tus hábitos de hoy, a un toque.</string>
+    <string name="kz_widget_progress_label">Kizuna: Progreso</string>
+    <string name="kz_widget_progress_description">Cuántos hábitos llevas hoy.</string>
+    <string name="kz_widget_progress_total">de %1$d hechos</string>
+    <string name="kz_widget_next_label">Kizuna: Siguiente</string>
+    <string name="kz_widget_next_description">El siguiente hábito pendiente.</string>
+    <string name="kz_widget_next_title">Siguiente</string>
+    <string name="kz_widget_bar_label">Kizuna: Barra</string>
+    <string name="kz_widget_bar_description">El avance de hoy y el siguiente hábito.</string>
     <string name="kz_widget_base_url" translatable="false">https://kizuna-tracker.vercel.app</string>
 
     <string name="kz_widget_today">Hoy</string>
-    <string name="kz_widget_loading">Cargando…</string>
-    <string name="kz_widget_connect_prompt">Toca para conectar tu cuenta</string>
+    <string name="kz_widget_count">%1$d de %2$d hechos</string>
+    <string name="kz_widget_loading">Cargando tus hábitos…</string>
+    <string name="kz_widget_connect_prompt">Conectar cuenta</string>
+    <string name="kz_widget_connect_hint">Tus hábitos de hoy, a un toque.</string>
     <string name="kz_widget_all_done">Todo listo</string>
+    <string name="kz_widget_all_done_hint">No queda nada pendiente.</string>
     <string name="kz_widget_empty">Sin hábitos hoy</string>
-    <string name="kz_widget_more">+%1$d más</string>
+    <string name="kz_widget_empty_hint">Ábrelo en Kizuna para crear uno.</string>
+    <string name="kz_widget_more">Ver %1$d más</string>
+    <string name="kz_widget_action_open">Abrir</string>
+    <string name="kz_widget_action_photo">Foto</string>
+    <string name="kz_widget_action_measure">Medir</string>
+    <string name="kz_widget_action_quantity">Sumar</string>
     <string name="kz_widget_stale">Sin conexión</string>
     <string name="kz_widget_offline_empty">Sin conexión. Toca para reintentar</string>
     <string name="kz_widget_update_app">Actualiza la app</string>

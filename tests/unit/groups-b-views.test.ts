@@ -32,12 +32,15 @@ const summary = (over: Partial<GroupSummary> = {}): GroupSummary => ({
   memberCount: 20,
   commitment: commitment(),
   myHabitId: 'h1',
+  myHabitIds: ['h1'],
   myDone: 2,
   myCounts: true,
   compliedCount: 12,
   countedCount: 18,
   streak: 3,
   archived: false,
+  retos: [],
+  alDiaCount: 0,
   ...over,
 })
 
@@ -85,6 +88,13 @@ describe('GroupsListView', () => {
     expect(h).toMatch(/<button[^>]*>[\s\S]*?Tengo un enlace/)
   })
 
+  it('keeps Crear grupo and Tengo un enlace, plus Explorar grupos', () => {
+    const h = list({ groups: [] })
+    expect(h).toMatch(/<a [^>]*href="\/grupos\/nuevo"[^>]*>[\s\S]*?Crear grupo/)
+    expect(h).toMatch(/<button[^>]*>[\s\S]*?Tengo un enlace/)
+    expect(h).toMatch(/<a [^>]*href="\/grupos\/explorar"[^>]*>[\s\S]*?Explorar grupos/)
+  })
+
   it('title Grupos in a heading', () => {
     expect(list({ groups: [] })).toMatch(/<h1[^>]*>Grupos<\/h1>/)
   })
@@ -102,9 +112,49 @@ describe('GroupsListView', () => {
     const t = text(h)
     expect(t).toContain('Gym crew')
     expect(t).toContain('Ir al gym · 3 por semana')
-    expect(t).toContain('Cumplen 12 de 18 esta semana')
-    expect(t).toContain('Tú: 2 de 3')
+    expect(t).toContain('Hoy: 0 de 18 al día')
     expect(t).toContain('Racha del grupo: 3 semanas')
+  })
+
+  it('the progress line is Hoy: N de M al día', () => {
+    const t = text(list({ groups: [summary({ alDiaCount: 12, countedCount: 18 })] }))
+    expect(t).toContain('Hoy: 12 de 18 al día')
+  })
+
+  it('a card lists the retos, or the first two and y N más', () => {
+    const two = text(
+      list({
+        groups: [
+          summary({
+            retos: [
+              { id: 'r1', kind: 'marca', name: 'Ir al gym', icon: 'gym', targetPerWeek: 3, requiresPhoto: false, sortOrder: 0, next: null },
+              { id: 'r2', kind: 'cantidad', name: 'Flexiones', icon: 'barbell', quantity: { unit: 'times', label: null, target: 1, step: 1, display: 'base', glassMl: 250 }, sortOrder: 1, next: null },
+            ],
+          }),
+        ],
+      }),
+    )
+    expect(two).toContain('Ir al gym · 3 por semana')
+    expect(two).toContain('Flexiones · 1 vez por día')
+    expect(two).not.toContain('y ')
+
+    const more = text(
+      list({
+        groups: [
+          summary({
+            retos: [
+              { id: 'r1', kind: 'marca', name: 'Ir al gym', icon: 'gym', targetPerWeek: 3, requiresPhoto: false, sortOrder: 0, next: null },
+              { id: 'r2', kind: 'cantidad', name: 'Flexiones', icon: 'barbell', quantity: { unit: 'times', label: null, target: 1, step: 1, display: 'base', glassMl: 250 }, sortOrder: 1, next: null },
+              { id: 'r3', kind: 'marca', name: 'Leer', icon: 'book', targetPerWeek: 5, requiresPhoto: false, sortOrder: 2, next: null },
+            ],
+          }),
+        ],
+      }),
+    )
+    expect(more).toContain('Ir al gym · 3 por semana')
+    expect(more).toContain('Flexiones · 1 vez por día')
+    expect(more).toContain('y 1 más')
+    expect(more).not.toContain('Leer · 5 por semana')
   })
 
   it('the group colour goes through the habit colour tokens, never a hex', () => {
@@ -114,13 +164,12 @@ describe('GroupsListView', () => {
   })
 
   it('numbers are in the mono face', () => {
-    expect(list({ groups: [summary()] })).toMatch(/font-mono[^>]*>12</)
+    expect(list({ groups: [summary({ alDiaCount: 12 })] })).toMatch(/font-mono[^>]*>12</)
   })
 
-  it('"Empiezas el lunes" while my week does not count; streak hidden at zero', () => {
+  it('streak hidden at zero', () => {
     const t = text(list({ groups: [summary({ myCounts: false, streak: 0 })] }))
-    expect(t).toContain('Empiezas el lunes')
-    expect(t).not.toContain('Tú:')
+    expect(t).toContain('Hoy:')
     expect(t).not.toContain('Racha')
   })
 
@@ -185,7 +234,7 @@ const draft = (over: Partial<GroupDraft> = {}): GroupDraft => ({
   icon: 'target',
   color: 'indigo',
   description: '',
-  commitment: commitment({ name: '' }),
+  reto: { kind: 'marca', ...commitment({ name: '' }) },
   habit: { kind: 'create' },
   ...over,
 })
@@ -206,16 +255,21 @@ const body = (over: Partial<Parameters<typeof GroupFormBody>[0]> = {}) =>
 describe('GroupFormBody', () => {
   it('has every binding label', () => {
     const t = text(body())
-    for (const s of ['Nombre del grupo', 'Descripción (opcional)', 'Compromiso', 'Veces por semana', 'Pedir foto como prueba', 'Tu hábito para este grupo', 'Crear grupo']) {
+    for (const s of ['Nombre del grupo', 'Descripción (opcional)', 'Reto', 'Marca', 'Cantidad', 'Veces por semana', 'Pedir foto como prueba', 'Tu hábito para este grupo', 'Crear grupo']) {
       expect(t).toContain(s)
     }
   })
-  it('default choice is "Crear «<compromiso>»" and without habits there is nothing else', () => {
-    const h = body({ draft: draft({ commitment: commitment({ name: 'Ir al gym' }) }) })
+  it('default choice is "Crear «<reto>»" and without habits there is nothing else', () => {
+    const h = body({ draft: draft({ reto: { kind: 'marca', ...commitment({ name: 'Ir al gym' }) } }) })
     expect(text(h)).toContain('Crear «Ir al gym»')
     expect(text(h)).not.toContain('Usar uno de mis hábitos')
     const radios = tags(h, /<button[^>]*role="radio"[^>]*aria-label="[^"]*"[^>]*>|<button[^>]*role="radio"[^>]*>/g)
     expect(radios.some((r) => r.includes('aria-checked="true"'))).toBe(true)
+  })
+  it('an empty reto name falls back to el reto', () => {
+    const t = text(body())
+    expect(t).toContain('Crear «el reto»')
+    expect(t).not.toContain('el compromiso')
   })
   it('with habits it offers "Usar uno de mis hábitos"; choosing it lists them', () => {
     const habits = [{ id: 'h1', name: 'Correr' }, { id: 'h2', name: 'Leer' }]
@@ -235,14 +289,14 @@ describe('GroupFormBody', () => {
     const h = body({
       errors: {
         name: 'El nombre debe tener entre 3 y 40 letras.',
-        commitment: 'Escribe el compromiso del grupo.',
+        commitment: 'Escribe el reto del grupo.',
         target: 'Elige entre 1 y 7 veces por semana.',
       },
     })
     expect(tags(h, /role="alert"/g).length).toBeGreaterThanOrEqual(3)
     const t = text(h)
     expect(t).toContain('El nombre debe tener entre 3 y 40 letras.')
-    expect(t).toContain('Escribe el compromiso del grupo.')
+    expect(t).toContain('Escribe el reto del grupo.')
     expect(t).toContain('Elige entre 1 y 7 veces por semana.')
   })
   it('a server error is shown as returned', () => {
@@ -258,9 +312,23 @@ describe('GroupFormBody', () => {
     expect(text(h)).toContain('Creando…')
   })
   it('the photo toggle is a switch reflecting the draft', () => {
-    const on = body({ draft: draft({ commitment: commitment({ requiresPhoto: true }) }) })
+    const on = body({ draft: draft({ reto: { kind: 'marca', ...commitment({ requiresPhoto: true }), approvalsNeeded: 1 } }) })
     expect(on).toMatch(/role="switch"[^>]*aria-checked="true"/)
     expect(body()).toMatch(/role="switch"[^>]*aria-checked="false"/)
+  })
+  it('when marca asks for a photo, approvals needed is shown from 1 to 10', () => {
+    const on = body({ draft: draft({ reto: { kind: 'marca', ...commitment({ requiresPhoto: true }), approvalsNeeded: 1 } }) })
+    expect(on).toContain('Aprobaciones necesarias')
+  })
+  it('cantidad shows unit, daily goal and quick add', () => {
+    const t = text(body({
+      draft: draft({
+        reto: { kind: 'cantidad', name: 'Flexiones', icon: 'barbell', quantity: { unit: 'times', label: null, target: 1, step: 1, display: 'base', glassMl: 250 } },
+      }),
+    }))
+    expect(t).toContain('Cantidad')
+    expect(t).toContain('Meta diaria')
+    expect(t).toContain('Suma rápida')
   })
   it('steppers are 44 px targets and tokens only', () => {
     const h = body()
@@ -268,9 +336,9 @@ describe('GroupFormBody', () => {
     expect(h).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgb\(|style=/)
   })
   it('the stepper disables at the limits', () => {
-    const max = body({ draft: draft({ commitment: commitment({ targetPerWeek: 7 }) }) })
+    const max = body({ draft: draft({ reto: { kind: 'marca', ...commitment({ targetPerWeek: 7 }) } }) })
     expect(tags(max, /<button[^>]*aria-label="Más: Veces por semana"[^>]*>/g)[0]).toContain('disabled')
-    const min = body({ draft: draft({ commitment: commitment({ targetPerWeek: 1 }) }) })
+    const min = body({ draft: draft({ reto: { kind: 'marca', ...commitment({ targetPerWeek: 1 }) } }) })
     expect(tags(min, /<button[^>]*aria-label="Menos: Veces por semana"[^>]*>/g)[0]).toContain('disabled')
   })
 })
@@ -293,6 +361,7 @@ const preview = (over: Partial<GroupInvitePreview> = {}): GroupInvitePreview => 
   commitment: commitment(),
   memberCount: 20,
   full: false,
+  retos: [{ id: 'r1', kind: 'marca', name: 'Ir al gym', icon: 'gym', targetPerWeek: 3, requiresPhoto: false, sortOrder: 0, next: null }],
   ...over,
 })
 const invite = (over: Partial<Parameters<typeof InvitePreviewView>[0]> = {}) =>
@@ -308,7 +377,7 @@ const invite = (over: Partial<Parameters<typeof InvitePreviewView>[0]> = {}) =>
       ...over,
     }),
   )
-const CONSENT = 'Los miembros verán tus registros y fotos de este hábito.'
+const CONSENT = 'Los miembros verán tus registros de estos hábitos, y las fotos de los que pidan foto.'
 
 describe('InvitePreviewView', () => {
   it('invalid link', () => {
@@ -333,6 +402,20 @@ describe('InvitePreviewView', () => {
   it('signed in: the habit choice with Crear «compromiso»', () => {
     expect(text(invite())).toContain('Crear «Ir al gym»')
     expect(text(invite())).toContain('Tu hábito para este grupo')
+  })
+  it('signed in: one habit choice per live reto', () => {
+    const t = text(invite({
+      preview: preview({
+        retos: [
+          { id: 'r1', kind: 'marca', name: 'Ir al gym', icon: 'gym', targetPerWeek: 3, requiresPhoto: false, sortOrder: 0, next: null },
+          { id: 'r2', kind: 'cantidad', name: 'Flexiones', icon: 'barbell', quantity: { unit: 'times', label: null, target: 1, step: 1, display: 'base', glassMl: 250 }, sortOrder: 1, next: null },
+        ],
+      }),
+    }))
+    expect(t).toContain('Tu hábito para «Ir al gym»')
+    expect(t).toContain('Tu hábito para «Flexiones»')
+    expect(t).toContain('Crear «Ir al gym»')
+    expect(t).toContain('Crear «Flexiones»')
   })
 
   it('signed in with habits: offers the own-habit option', () => {
@@ -420,7 +503,7 @@ describe('accessibility of the group form (fix round 1)', () => {
     const ids = groups.map((g) => attr(g, 'aria-labelledby') as string)
     expect(new Set(ids).size).toBe(2)
     const labels = ids.map((id) => text(h.match(new RegExp(`<p[^>]*id="${id}"[^>]*>.*?</p>`))?.[0] ?? ''))
-    expect(labels).toEqual(['Ícono del grupo', 'Ícono del compromiso'])
+    expect(labels).toEqual(['Ícono del grupo', 'Ícono del reto'])
   })
   it('the habit error is tied to the radiogroup', () => {
     const h = body({ habits: habitsTwo, draft: draft({ habit: { kind: 'habit', habitId: '' } }), errors: { habit: 'Elige uno de tus hábitos.' } })

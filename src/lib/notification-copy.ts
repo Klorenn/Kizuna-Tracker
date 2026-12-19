@@ -23,6 +23,7 @@ export type NotificationType =
   | 'weekly_summary'
   | 'group_week_closed'
   | 'group_member_joined'
+  | 'group_reto_added'
   | 'outing_invited'
   | 'outing_accepted'
   | 'outing_declined'
@@ -260,6 +261,18 @@ export function notificationView(type: string, payload: Record<string, unknown>)
       return {
         title: `${name ?? 'Alguien'} se unió a ${group ?? 'tu grupo'}`,
         body: 'Ya es parte del grupo.',
+        url: groupUrl(payload.group_id),
+      }
+    }
+    case 'group_reto_added': {
+      const group = str(payload.group_name)
+      const reto = str(payload.reto_name)
+      return {
+        title: reto ? `${group ?? 'Tu grupo'}: se añadió ${reto}` : `${group ?? 'Tu grupo'}: se añadió un reto`,
+        body:
+          payload.fine_applies === true
+            ? 'La multa ahora pide todos los retos. Puedes dejar la multa desde el próximo lunes.'
+            : 'Elige un hábito para ese reto.',
         url: groupUrl(payload.group_id),
       }
     }

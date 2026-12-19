@@ -47,10 +47,15 @@ const C = 2 * Math.PI * R;
 /** The web ProgressRing (36 px, 4 px stroke, round cap), starting at 12 o'clock. */
 export function ringXml({ pct, track, color }: { pct: number; track: string; color: string }): string {
   const p = Math.max(0, Math.min(100, Math.round(pct)));
+  // Glide drops a full dash (offset 0), so 100% is a solid stroke instead of a completed arc.
+  const arc =
+    p >= 100
+      ? `<circle cx="18" cy="18" r="${R}" fill="none" stroke-width="4" stroke="${color}"/>`
+      : `<circle cx="18" cy="18" r="${R}" fill="none" stroke-width="4" stroke-linecap="round" stroke="${color}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - p / 100)}"/>`;
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><g transform="rotate(-90 18 18)">` +
     `<circle cx="18" cy="18" r="${R}" fill="none" stroke-width="4" stroke="${track}"/>` +
-    `<circle cx="18" cy="18" r="${R}" fill="none" stroke-width="4" stroke-linecap="round" stroke="${color}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - p / 100)}"/>` +
+    arc +
     `</g></svg>`
   );
 }

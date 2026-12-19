@@ -3,6 +3,7 @@
 import { ArrowsClockwise, CaretLeft, Check, Clock, Warning } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { PHOTO_TARGET_MB, type PhotoCheckinResult } from "@/lib/checkins";
+import { safeTimeZone } from "@/domain/dates";
 import {
   PHOTO_CHECKIN_INITIAL_QUALITY,
   PHOTO_CHECKIN_MAX_EDGE,
@@ -31,8 +32,9 @@ export function PhotoReview({
   const [error, setError] = useState<string | null>(null);
   const stamp = useMemo(() => {
     const d = new Date();
-    const day = new Intl.DateTimeFormat("es-CL", { weekday: "short", day: "numeric", month: "short", timeZone }).format(d);
-    const hour = new Intl.DateTimeFormat("es-CL", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone }).format(d);
+    const zone = safeTimeZone(timeZone);
+    const day = new Intl.DateTimeFormat("es-CL", { weekday: "short", day: "numeric", month: "short", timeZone: zone }).format(d);
+    const hour = new Intl.DateTimeFormat("es-CL", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: zone }).format(d);
     return `${day.replace(/\./g, "")} · ${hour}`;
   }, [timeZone]);
 

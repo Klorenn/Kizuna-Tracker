@@ -3,6 +3,21 @@ import { notificationView } from '@/lib/notification-copy'
 
 const G = '11111111-1111-4111-8111-111111111111'
 
+describe('notificationView: group_reto_added', () => {
+  it('tells a member a reto was added, and a bound member the fine sentence', () => {
+    expect(notificationView('group_reto_added', { group_id: G, reto_name: 'Leer', fine_applies: false })).toEqual({
+      title: 'Tu grupo: se añadió Leer',
+      body: 'Elige un hábito para ese reto.',
+      url: `/grupos/${G}`,
+    })
+    expect(notificationView('group_reto_added', { group_id: G, group_name: 'Gym', reto_name: 'Leer', fine_applies: true })).toEqual({
+      title: 'Gym: se añadió Leer',
+      body: 'La multa ahora pide todos los retos. Puedes dejar la multa desde el próximo lunes.',
+      url: `/grupos/${G}`,
+    })
+  })
+})
+
 describe('notificationView: group_week_closed', () => {
   const base = { group_id: G, group_name: 'Gym', week_start: '2026-11-16', members_complied: 6, members_counted: 10 }
 

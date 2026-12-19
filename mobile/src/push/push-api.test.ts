@@ -1,4 +1,4 @@
-import { pushTokenRequest } from "./push-api";
+import { pushTokenRequest, pushTokenStatus } from "./push-api";
 
 const TOKEN = "ExponentPushToken[aaaaaaaaaaaaaaaaaaaaaa]";
 const ok = (status = 200) => jest.fn(async () => ({ status }));
@@ -21,5 +21,9 @@ describe("pushTokenRequest", () => {
   it("false on a refusal and on a network failure, never throws", async () => {
     expect(await pushTokenRequest("https://k.app", "POST", "j.a.b", TOKEN, ok(401))).toBe(false);
     expect(await pushTokenRequest("https://k.app", "POST", "j.a.b", TOKEN, jest.fn(async () => { throw new Error("offline"); }))).toBe(false);
+  });
+  it("pushTokenStatus returns the HTTP status, or 0 when the request never answers", async () => {
+    expect(await pushTokenStatus("https://k.app", "POST", "j.a.b", TOKEN, ok(401))).toBe(401);
+    expect(await pushTokenStatus("https://k.app", "POST", "j.a.b", TOKEN, jest.fn(async () => { throw new Error("offline"); }))).toBe(0);
   });
 });

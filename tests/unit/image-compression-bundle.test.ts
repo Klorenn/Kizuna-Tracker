@@ -39,6 +39,7 @@ describe('habit photo check-in compression', () => {
     const s = src('src/components/CameraCapture.tsx')
     expect(s).toMatch(/cameraVideoConstraints\(/)
     expect(s).toMatch(/CAMERA_SNAPSHOT_QUALITY/)
+    expect(s).toMatch(/takeStillPhoto\(/)
     expect(s).not.toMatch(/video:\s*\{\s*facingMode:\s*facing\s*\}/)
   })
 

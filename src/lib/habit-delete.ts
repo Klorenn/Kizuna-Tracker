@@ -23,6 +23,12 @@ export function adminDeleteHabitCode(raw: string | undefined): "habit_in_use" | 
   return "failed";
 }
 
+/** Admin redirect code for a failed admin_delete_checkin call. */
+export function adminDeleteCheckinCode(raw: string | undefined): "not_found" | "failed" {
+  if (raw?.includes("checkin_not_found")) return "not_found";
+  return "failed";
+}
+
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 // {user_id}/{checkin_id}.jpg and {user_id}/items/{checkin_item_id}.jpg, as the database checks them
 const PROOF_PATH = new RegExp(`^${UUID}/(items/)?${UUID}\\.jpg$`, "i");

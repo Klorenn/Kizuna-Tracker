@@ -17,6 +17,8 @@ const member = (n: string, role: 'admin' | 'member' = 'member'): GroupBoardRow =
   counts: true,
   done: 1,
   target: 3,
+  retoId: 'r1',
+  kind: 'marca',
 })
 const detail = {
   id: 'g1',
@@ -26,6 +28,7 @@ const detail = {
   commitment: { name: 'Gimnasio', icon: 'barbell', targetPerWeek: 3, requiresPhoto: false },
   role: 'admin' as 'admin' | 'member',
   archived: false,
+  retos: [{ id: 'r1', kind: 'marca' as const, name: 'Gimnasio', icon: 'barbell', targetPerWeek: 3, requiresPhoto: false, sortOrder: 0, next: null }],
 }
 const noop = () => {}
 const actions = {
@@ -36,6 +39,10 @@ const actions = {
   leave: vi.fn(),
   removeMember: vi.fn(),
   setAdmin: vi.fn(),
+  addReto: vi.fn(),
+  setReto: vi.fn(),
+  archiveReto: vi.fn(),
+  setVisibility: vi.fn(),
 }
 const render = (over: { detail?: Partial<typeof detail>; members?: GroupBoardRow[] | null; me?: string } = {}) =>
   renderToStaticMarkup(
@@ -97,21 +104,50 @@ describe('MembersList: who can do what', () => {
     expect(h).toContain('aria-label="Opciones de BETO"')
     expect(h).toContain('aria-label="Opciones de CAMI"')
     expect(h).not.toContain('aria-label="Opciones de ANA"')
-    for (const s of ['Editar grupo', 'Cambiar compromiso', 'Administradores', 'Archivar grupo', 'Salir del grupo']) expect(t).toContain(s)
+    for (const s of ['Editar grupo', 'Añadir reto', 'Cambiar reto', 'Administradores', 'Archivar grupo', 'Salir del grupo']) expect(t).toContain(s)
+    expect(t).not.toContain('Archivar reto')
+  })
+
+  it('hides Archivar reto when only one reto would stay live after Monday', () => {
+    const t = text(
+      render({
+        detail: {
+          retos: [
+            { id: 'r1', kind: 'marca', name: 'Gimnasio', icon: 'barbell', targetPerWeek: 3, requiresPhoto: false, sortOrder: 0, next: null, archivesFrom: '2026-11-30' },
+            { id: 'r2', kind: 'marca', name: 'Leer', icon: 'book', targetPerWeek: 3, requiresPhoto: false, sortOrder: 1, next: null, archivesFrom: null },
+          ],
+        },
+      }),
+    )
+    expect(t).not.toContain('Archivar reto')
+  })
+
+  it('shows Archivar reto when two retos would still be live after Monday', () => {
+    const t = text(
+      render({
+        detail: {
+          retos: [
+            { id: 'r1', kind: 'marca', name: 'Gimnasio', icon: 'barbell', targetPerWeek: 3, requiresPhoto: false, sortOrder: 0, next: null, archivesFrom: null },
+            { id: 'r2', kind: 'marca', name: 'Leer', icon: 'book', targetPerWeek: 3, requiresPhoto: false, sortOrder: 1, next: null, archivesFrom: null },
+          ],
+        },
+      }),
+    )
+    expect(t).toContain('Archivar reto')
   })
 
   it('a plain member: only the list and "Salir del grupo"', () => {
     const h = render({ detail: { role: 'member' }, me: 'u-beto' })
     const t = text(h)
     expect(t).toContain('Salir del grupo')
-    for (const s of ['Invitar', 'Editar grupo', 'Cambiar compromiso', 'Administradores', 'Archivar grupo']) expect(t).not.toContain(s)
+    for (const s of ['Invitar', 'Editar grupo', 'Añadir reto', 'Cambiar reto', 'Administradores', 'Archivar grupo']) expect(t).not.toContain(s)
     expect(h).not.toContain('Opciones de')
   })
 
   it('an archived group is read-only: no actions at all, not even for an administrator', () => {
     const h = render({ detail: { archived: true } })
     const t = text(h)
-    for (const s of ['Invitar', 'Editar grupo', 'Cambiar compromiso', 'Administradores', 'Archivar grupo', 'Salir del grupo']) expect(t).not.toContain(s)
+    for (const s of ['Invitar', 'Editar grupo', 'Añadir reto', 'Cambiar reto', 'Administradores', 'Archivar grupo', 'Salir del grupo']) expect(t).not.toContain(s)
     expect(h).not.toContain('Opciones de')
     expect(h.match(/<li/g)).toHaveLength(3)
     expect(h).not.toContain('<button')

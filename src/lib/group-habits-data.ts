@@ -17,7 +17,7 @@ export async function loadHabitCandidates(
     const supabase = client ?? (await createServerClient())
     const { data, error } = await supabase
       .from('habits')
-      .select('id,name,visibility,requires_photo,log_type,archived_at')
+      .select('id,name,visibility,requires_photo,log_type,archived_at,quantity_unit,quantity_target')
       .eq('user_id', userId)
       .is('archived_at', null)
       .neq('visibility', 'private')

@@ -2,13 +2,13 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { deviceTimeZone, isValidTimeZone, localDate, safeTimeZone } from '@/domain/dates'
 
 // Android WebView / Chromium report "Etc/Unknown" when ICU can't map the host zone.
-// TZDate then yields NaN and date-fns `format` throws "RangeError: Invalid time value"
-// inside the /registro useState initializer (prod crash, release 0660ed9).
+// TZDate then yields NaN and date-fns `format` throws "RangeError: Invalid time value".
+// localDate now falls back to UTC so a bad zone cannot crash Resumen or Hoy.
 describe('device timezone', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  test('the crash: localDate on an unknown zone throws', () => {
-    expect(() => localDate(new Date(), 'Etc/Unknown')).toThrow(RangeError)
+  test('localDate on an unknown zone falls back to UTC instead of throwing', () => {
+    expect(localDate(new Date('2026-12-18T15:00:00Z'), 'Etc/Unknown')).toBe('2026-12-18')
   })
 
   test.each([['Etc/Unknown'], [''], ['garbage/Zone'], [undefined], [null], [42]])(

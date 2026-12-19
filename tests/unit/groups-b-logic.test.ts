@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { GroupCommitment, GroupDraft, GroupSummary } from '@/lib/groups-contract'
 import { cardLines, commitmentLine, memberCountLabel } from '@/components/groups/list/format'
 import { parseInviteInput } from '@/components/groups/list/parse-invite'
-import { GROUP_FORM_ERRORS, normalizeDraft, submitGroup, validateGroupDraft } from '@/components/groups/create/logic'
+import { GROUP_FORM_ERRORS, habitChoiceIfEligible, normalizeDraft, submitGroup, validateGroupDraft } from '@/components/groups/create/logic'
 import { submitJoin } from '@/components/groups/join/logic'
 
 const commitment = (over: Partial<GroupCommitment> = {}): GroupCommitment => ({
@@ -22,12 +22,15 @@ const summary = (over: Partial<GroupSummary> = {}): GroupSummary => ({
   memberCount: 20,
   commitment: commitment(),
   myHabitId: 'h1',
+  myHabitIds: ['h1'],
   myDone: 2,
   myCounts: true,
   compliedCount: 12,
   countedCount: 18,
   streak: 3,
   archived: false,
+  retos: [],
+  alDiaCount: 0,
   ...over,
 })
 
@@ -54,15 +57,30 @@ describe('memberCountLabel', () => {
 })
 
 describe('cardLines', () => {
-  it('shows the week, my progress and the streak', () => {
+  it('shows the retos, Hoy al día and the streak', () => {
     expect(cardLines(summary())).toEqual({
-      week: 'Cumplen 12 de 18 esta semana',
-      mine: 'Tú: 2 de 3',
+      retos: ['Ir al gym · 3 por semana'],
+      hoy: 'Hoy: 0 de 18 al día',
       streak: 'Racha del grupo: 3 semanas',
     })
   })
-  it('says "Empiezas el lunes" while I do not count yet', () => {
-    expect(cardLines(summary({ myCounts: false })).mine).toBe('Empiezas el lunes')
+  it('lists the first two retos and y N más', () => {
+    expect(
+      cardLines(
+        summary({
+          retos: [
+            { id: 'r1', kind: 'marca', name: 'Ir al gym', icon: 'gym', targetPerWeek: 3, requiresPhoto: false, sortOrder: 0, next: null },
+            { id: 'r2', kind: 'cantidad', name: 'Flexiones', icon: 'barbell', quantity: { unit: 'times', label: null, target: 1, step: 1, display: 'base', glassMl: 250 }, sortOrder: 1, next: null },
+            { id: 'r3', kind: 'marca', name: 'Leer', icon: 'book', targetPerWeek: 5, requiresPhoto: false, sortOrder: 2, next: null },
+          ],
+          alDiaCount: 4,
+        }),
+      ),
+    ).toEqual({
+      retos: ['Ir al gym · 3 por semana', 'Flexiones · 1 vez por día', 'y 1 más'],
+      hoy: 'Hoy: 4 de 18 al día',
+      streak: 'Racha del grupo: 3 semanas',
+    })
   })
   it('singular for one week and hidden at zero', () => {
     expect(cardLines(summary({ streak: 1 })).streak).toBe('Racha del grupo: 1 semana')
@@ -89,7 +107,7 @@ const draft = (over: Partial<GroupDraft> = {}): GroupDraft => ({
   icon: 'gym',
   color: 'cielo',
   description: '',
-  commitment: commitment(),
+  reto: { kind: 'marca', ...commitment() },
   habit: { kind: 'create' },
   ...over,
 })
@@ -102,21 +120,21 @@ describe('validateGroupDraft', () => {
     expect(validateGroupDraft(draft({ name: 'abc' })).name).toBeUndefined()
     expect(validateGroupDraft(draft({ name: 'a'.repeat(40) })).name).toBeUndefined()
   })
-  it('commitment name required and capped', () => {
-    expect(validateGroupDraft(draft({ commitment: commitment({ name: '  ' }) })).commitment).toBe(
-      'Escribe el compromiso del grupo.',
+  it('reto name required and capped', () => {
+    expect(validateGroupDraft(draft({ reto: { kind: 'marca', ...commitment({ name: '  ' }) } })).commitment).toBe(
+      'Escribe el reto del grupo.',
     )
-    expect(validateGroupDraft(draft({ commitment: commitment({ name: 'a'.repeat(41) }) })).commitment).toBe(
-      GROUP_FORM_ERRORS.commitmentLong,
+    expect(validateGroupDraft(draft({ reto: { kind: 'marca', ...commitment({ name: 'a'.repeat(41) }) } })).commitment).toBe(
+      'El reto puede tener hasta 40 letras.',
     )
   })
   it('times per week must be an integer from 1 to 7', () => {
     for (const n of [0, 8, 2.5, Number.NaN]) {
-      expect(validateGroupDraft(draft({ commitment: commitment({ targetPerWeek: n }) })).target).toBe(
+      expect(validateGroupDraft(draft({ reto: { kind: 'marca', ...commitment({ targetPerWeek: n }) } })).target).toBe(
         'Elige entre 1 y 7 veces por semana.',
       )
     }
-    expect(validateGroupDraft(draft({ commitment: commitment({ targetPerWeek: 7 }) })).target).toBeUndefined()
+    expect(validateGroupDraft(draft({ reto: { kind: 'marca', ...commitment({ targetPerWeek: 7 }) } })).target).toBeUndefined()
   })
   it('description is capped at 140', () => {
     expect(validateGroupDraft(draft({ description: 'a'.repeat(141) })).description).toBe(GROUP_FORM_ERRORS.descriptionLong)
@@ -128,10 +146,25 @@ describe('validateGroupDraft', () => {
   })
 })
 
+describe('habitChoiceIfEligible', () => {
+  const eligible = [{ id: 'h1', name: 'Correr' }]
+  it('keeps Crear and a still-eligible habit', () => {
+    expect(habitChoiceIfEligible({ kind: 'create' }, eligible)).toEqual({ kind: 'create' })
+    expect(habitChoiceIfEligible({ kind: 'habit', habitId: 'h1' }, eligible)).toEqual({ kind: 'habit', habitId: 'h1' })
+  })
+  it('resets to Crear when the selected habit is no longer eligible', () => {
+    expect(habitChoiceIfEligible({ kind: 'habit', habitId: 'h2' }, eligible)).toEqual({ kind: 'create' })
+    expect(habitChoiceIfEligible({ kind: 'habit', habitId: 'h1' }, [])).toEqual({ kind: 'create' })
+  })
+  it('keeps an empty own-habit choice so the form can still ask for one', () => {
+    expect(habitChoiceIfEligible({ kind: 'habit', habitId: '' }, eligible)).toEqual({ kind: 'habit', habitId: '' })
+  })
+})
+
 describe('normalizeDraft', () => {
   it('trims name, description and commitment name', () => {
-    const n = normalizeDraft(draft({ name: '  Gym ', description: ' x ', commitment: commitment({ name: ' Ir ' }) }))
-    expect([n.name, n.description, n.commitment.name]).toEqual(['Gym', 'x', 'Ir'])
+    const n = normalizeDraft(draft({ name: '  Gym ', description: ' x ', reto: { kind: 'marca', ...commitment({ name: ' Ir ' }) } }))
+    expect([n.name, n.description, n.reto.name]).toEqual(['Gym', 'x', 'Ir'])
   })
 })
 
@@ -162,19 +195,19 @@ describe('submitGroup', () => {
 describe('submitJoin', () => {
   it('passes the code and the choice', async () => {
     const join = vi.fn().mockResolvedValue({ ok: true, data: { id: 'g1' } })
-    expect(await submitJoin('c', { kind: 'habit', habitId: 'h' }, join)).toEqual({ ok: true, id: 'g1' })
-    expect(join).toHaveBeenCalledWith('c', { kind: 'habit', habitId: 'h' })
+    expect(await submitJoin('c', [{ retoId: 'r1', habit: { kind: 'habit', habitId: 'h' } }], join)).toEqual({ ok: true, id: 'g1' })
+    expect(join).toHaveBeenCalledWith('c', [{ retoId: 'r1', habit: { kind: 'habit', habitId: 'h' } }])
   })
   it('refuses an existing-habit choice without a habit', async () => {
     const join = vi.fn()
-    const r = await submitJoin('c', { kind: 'habit', habitId: '' }, join)
+    const r = await submitJoin('c', [{ retoId: 'r1', habit: { kind: 'habit', habitId: '' } }], join)
     expect(join).not.toHaveBeenCalled()
     expect(r.ok).toBe(false)
   })
   it('returns server errors and survives a thrown action', async () => {
-    const full = await submitJoin('c', { kind: 'create' }, async () => ({ ok: false, error: 'Este grupo está completo.' }))
+    const full = await submitJoin('c', [{ retoId: 'r1', habit: { kind: 'create' } }], async () => ({ ok: false, error: 'Este grupo está completo.' }))
     expect(full).toEqual({ ok: false, error: 'Este grupo está completo.' })
-    const r = await submitJoin('c', { kind: 'create' }, async () => {
+    const r = await submitJoin('c', [{ retoId: 'r1', habit: { kind: 'create' } }], async () => {
       throw new Error('x')
     })
     expect(r.ok).toBe(false)

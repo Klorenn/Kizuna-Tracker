@@ -55,7 +55,9 @@ describe('initialSection', () => {
 const NOW = Date.parse('2026-11-23T12:00:00Z')
 const item = (over: Partial<GroupWallItem> = {}): GroupWallItem => ({
   userId: 'u2', username: 'b', displayName: 'Beto', avatarPath: null, avatarPreset: null,
-  checkinId: 'c1', localDate: '2026-11-23', photoPath: 'u2/x.jpg', createdAt: '2026-11-23T10:00:00Z', ...over,
+  checkinId: 'c1', localDate: '2026-11-23', photoPath: 'u2/x.jpg', createdAt: '2026-11-23T10:00:00Z',
+  retoId: 'r1', kind: 'marca', amount: null, unit: null,
+  oCount: 0, xCount: 0, myVote: null, approvalsNeeded: null, photoCounts: true, ...over,
 })
 const ctx = { groupId: 'g', myUserId: 'u1', role: 'admin' as const, archived: false, requiresPhoto: true, now: NOW }
 

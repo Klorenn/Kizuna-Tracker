@@ -21,7 +21,7 @@ import { stakeLabel } from "@/lib/challenge-form";
 import { assertOnline } from "@/lib/offline-copy";
 import type { CardItem } from "@/lib/retos-cards";
 import { Avatar } from "./ui/Avatar";
-import { Button } from "./ui/Button";
+import { Button, ButtonLink } from "./ui/Button";
 import { Card } from "./ui/Card";
 import { Sheet } from "./ui/Sheet";
 
@@ -393,6 +393,9 @@ function OutgoingCard({ data }: { data: ChallengeCardData }) {
       </div>
       <StakeLine data={data} />
       {error ? <ErrorLine message={error} /> : null}
+      <ButtonLink href={`/retos/${data.id}/editar`} variant="secondary">
+        Editar reto
+      </ButtonLink>
       <Button
         variant="secondary"
         disabled={busy}
@@ -413,7 +416,7 @@ function OutgoingCard({ data }: { data: ChallengeCardData }) {
   );
 }
 
-/** Removes a finished, cancelled, declined, or never-accepted challenge. Confirms first. */
+/** Deletes the challenge for both people, including debts. Confirms first. */
 export function DeleteChallengeButton({
   id,
   otherName,
@@ -433,7 +436,7 @@ export function DeleteChallengeButton({
         variant="ghost"
         disabled={busy}
         onClick={() => {
-          if (!window.confirm(`¿Eliminar el reto con ${otherName}? No se puede deshacer.`)) return;
+          if (!window.confirm(`¿Eliminar el reto con ${otherName}? Se borra para los dos, multa y deudas incluidas. No se puede deshacer.`)) return;
           setError(null);
           if (!assertOnline(setError)) return;
           start(async () => {

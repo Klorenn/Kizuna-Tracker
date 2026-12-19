@@ -8,7 +8,9 @@ const CODES = [
   'invalid_reason', 'item_not_found', 'not_creator', 'challenge_not_open', 'invalid_target', 'habit_invalid',
   'too_many_items', 'habit_already_in_challenge', 'challenge_ending', 'challenge_not_active', 'not_responder',
   'item_not_proposed', 'habit_required', 'habit_needs_photo', 'proposer_habit_unavailable', 'not_proposer', 'last_item',
-  'challenge_active', 'challenge_not_deletable', 'unpaid_debts',
+  'challenge_active', 'challenge_not_deletable', 'unpaid_debts', 'challenge_not_editable',
+  'invalid_frequency', 'invalid_weeks', 'invalid_fine', 'stake_exclusive', 'stake_note_long', 'weeks_too_short',
+  'frequency_locked',
 ]
 
 describe('mapChallengeError', () => {

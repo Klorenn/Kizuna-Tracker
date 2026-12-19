@@ -11,7 +11,7 @@ export type AdminStats = {
   errors24h: number;
 };
 
-export type AdminAction = "grant_plus" | "revoke_plus" | "suspend" | "unsuspend" | "delete_habit" | "update_settings" | "set_discoverable" | "set_hidden";
+export type AdminAction = "grant_plus" | "revoke_plus" | "suspend" | "unsuspend" | "delete_habit" | "delete_checkin" | "update_settings" | "set_discoverable" | "set_hidden";
 
 export const ACTION_LABEL: Record<AdminAction, string> = {
   grant_plus: "Regaló Plus",
@@ -19,6 +19,7 @@ export const ACTION_LABEL: Record<AdminAction, string> = {
   suspend: "Suspendió",
   unsuspend: "Reactivó",
   delete_habit: "Eliminó un hábito",
+  delete_checkin: "Eliminó una foto",
   update_settings: "Cambió los ajustes",
   set_discoverable: "Cambió su visibilidad",
   set_hidden: "Ocultó o mostró la cuenta",

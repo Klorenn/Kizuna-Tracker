@@ -11,7 +11,7 @@ import {
   preferredTapFocusMode,
   trackSupportsTorch,
 } from "@/lib/camera-constraints";
-import { drawSnapshot, isMirrored, type CameraFacing } from "@/lib/camera-snapshot";
+import { drawSnapshot, isMirrored, takeStillPhoto, type CameraFacing } from "@/lib/camera-snapshot";
 import {
   DIGITAL_ZOOM,
   hardwareZoomRange,
@@ -153,16 +153,26 @@ export function CameraCapture({
   const digitalZoom = zoomMode.hardware ? 1 : zoom;
 
   const snap = useCallback(() => {
-    const video = videoRef.current;
-    if (!video || !video.videoWidth) return;
-    const crop = digitalZoom > 1 ? zoomCrop(video.videoWidth, video.videoHeight, digitalZoom) : undefined;
-    const canvas = document.createElement("canvas");
-    canvas.width = crop ? crop.sw : video.videoWidth;
-    canvas.height = crop ? crop.sh : video.videoHeight;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    drawSnapshot(ctx, video, canvas.width, canvas.height, facing, crop);
-    canvas.toBlob((b) => b && onCapture(b), "image/jpeg", CAMERA_SNAPSHOT_QUALITY);
+    void (async () => {
+      const video = videoRef.current;
+      if (!video || !video.videoWidth) return;
+      const crop = digitalZoom > 1 ? zoomCrop(video.videoWidth, video.videoHeight, digitalZoom) : undefined;
+      // Back camera, no digital crop: a still from ImageCapture is sharper than a preview frame.
+      if (!crop && !isMirrored(facing)) {
+        const still = await takeStillPhoto(streamRef.current?.getVideoTracks()[0]);
+        if (still) {
+          onCapture(still);
+          return;
+        }
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = crop ? crop.sw : video.videoWidth;
+      canvas.height = crop ? crop.sh : video.videoHeight;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      drawSnapshot(ctx, video, canvas.width, canvas.height, facing, crop);
+      canvas.toBlob((b) => b && onCapture(b), "image/jpeg", CAMERA_SNAPSHOT_QUALITY);
+    })();
   }, [onCapture, facing, digitalZoom]);
 
   /** The camera takes a moment per zoom change: send one at a time, always ending on the latest. */

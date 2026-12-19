@@ -12,7 +12,7 @@ import { SectionHeader } from "@/components/ui/SectionHeader";
 import { Sheet } from "@/components/ui/Sheet";
 import { toHabitColor } from "@/domain/habit-colors";
 import { GROUP_LIMITS, type GroupSummary } from "@/lib/groups-contract";
-import { cardLines, commitmentLine } from "./format";
+import { cardLines } from "./format";
 import { JoinLinkForm } from "./JoinLinkForm";
 import { openJoinLink } from "./open-link";
 import { GroupIconTile, NumText } from "./parts";
@@ -50,9 +50,11 @@ function GroupCard({ group, href }: { group: GroupSummary; href: string }) {
             <p className={`truncate text-body font-semibold ${muted ? "text-muted" : "text-ink"}`}>
               {group.name}
             </p>
-            <p className="truncate text-small text-muted">
-              <NumText>{commitmentLine(group.commitment)}</NumText>
-            </p>
+            {lines.retos.map((line) => (
+              <p key={line} className="truncate text-small text-muted">
+                <NumText>{line}</NumText>
+              </p>
+            ))}
           </div>
           <CaretRight size={20} weight="light" className="shrink-0 text-muted" aria-hidden />
         </div>
@@ -61,10 +63,7 @@ function GroupCard({ group, href }: { group: GroupSummary; href: string }) {
         ) : (
           <div className="flex flex-col gap-1">
             <p className="text-small text-ink">
-              <NumText>{lines.week}</NumText>
-            </p>
-            <p className="text-small text-ink">
-              <NumText>{lines.mine}</NumText>
+              <NumText>{lines.hoy}</NumText>
             </p>
             {lines.streak ? (
               <p className="text-small text-muted">
@@ -132,6 +131,9 @@ export function GroupsListView({
             Tengo un enlace
           </Button>
         </div>
+        <ButtonLink href="/grupos/explorar" variant="secondary">
+          Explorar grupos
+        </ButtonLink>
         {canCreate ? null : (
           <p className="text-small text-muted">
             Ya estás en {GROUP_LIMITS.groupsPerPerson} grupos. Sal de uno para crear otro.

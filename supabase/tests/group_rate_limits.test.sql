@@ -23,6 +23,33 @@ grant usage on schema tests to authenticated, anon, service_role;
 grant execute on all functions in schema tests to authenticated, anon, service_role;
 grant select on tests.ctx to authenticated, anon, service_role;
 
+create function tests.cg(
+  p_name text, p_icon text, p_color text, p_description text,
+  p_cname text, p_cicon text, p_target integer, p_photo boolean, p_habit uuid
+) returns uuid language sql as $f$
+  select public.create_group(
+    p_name, p_icon, p_color, p_description,
+    jsonb_build_object('kind', 'marca', 'name', p_cname, 'icon', p_cicon, 'targetPerWeek', p_target, 'requiresPhoto', p_photo),
+    p_habit)
+$f$;
+create function tests.jg(p_code text, p_habit uuid) returns uuid language plpgsql security definer as $f$
+declare
+  gid uuid;
+  links jsonb;
+begin
+  select i.group_id into gid from public.group_invites i
+   where i.code = public.groups_normalize_code(p_code);
+  if gid is null then
+    return public.join_group(p_code, '[]'::jsonb);
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('reto_id', r.id, 'habit_id', p_habit) order by r.sort_order, r.created_at, r.id), '[]'::jsonb)
+    into links
+  from public.group_retos r
+  where r.group_id = gid and (r.archived_at is null or r.archived_at > now());
+  return public.join_group(p_code, links);
+end $f$;
+grant execute on function tests.cg(text,text,text,text,text,text,integer,boolean,uuid), tests.jg(text,uuid) to authenticated, anon, service_role;
+
 insert into auth.users (id) select tests.u(g) from generate_series(1, 12) g;
 insert into public.profiles (id, username, first_name, last_name, birth_date, terms_accepted_at, timezone)
 select tests.u(g), 'rl_' || lpad(g::text, 3, '0'), 'R' || g, 'Test', '1990-01-01', now(), 'America/Santiago' from generate_series(1, 12) g;
@@ -36,7 +63,7 @@ select is((select bool_or(has_function_privilege(r, p, 'execute'))
 select is((select bool_and(has_function_privilege('service_role', p, 'execute'))
   from unnest(array['public.group_invite_preview(text)', 'public.group_invite_preview_for(text,uuid)', 'public.rate_limit(text,integer,integer,boolean)']) p),
   true, 'A2 service_role can');
-select ok(has_function_privilege('authenticated', 'public.join_group(text,uuid)', 'execute') and not has_function_privilege('anon', 'public.join_group(text,uuid)', 'execute'),
+select ok(has_function_privilege('authenticated', 'public.join_group(text,jsonb)', 'execute') and not has_function_privilege('anon', 'public.join_group(text,jsonb)', 'execute'),
   'A3 join_group keeps its grants');
 select is((select count(*)::int from pg_class where relnamespace = 'public'::regnamespace and relrowsecurity and relname in ('group_join_attempts', 'rate_limit_events')), 2,
   'A4 both new tables have row level security');
@@ -52,26 +79,26 @@ select ok(public.groups_normalize_code(repeat(' ', 64) || 'K7QM4PXD') is null an
 -- ================================================== group_invite_preview_for
 set local role authenticated;
 select tests.login(1);
-select tests.save('g', public.create_group('Limites', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(1, 1)));
+select tests.save('g', tests.cg('Limites', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(1, 1)));
 insert into t_codes select 'c', public.create_group_invite(tests.g('g'));
 select tests.login(2);
-select public.join_group((select code from t_codes where k = 'c'), tests.h(2, 1));
+select tests.jg((select code from t_codes where k = 'c'), tests.h(2, 1));
 select tests.login(3);
-select public.join_group((select code from t_codes where k = 'c'), tests.h(3, 1));
+select tests.jg((select code from t_codes where k = 'c'), tests.h(3, 1));
 select public.leave_group(tests.g('g'));
 reset role;
 set local role service_role;
 select is((select array_agg(k order by k)::text from jsonb_object_keys(public.group_invite_preview_for((select code from t_codes where k = 'c'), tests.u(4))) k),
-  '{color,commitment_icon,commitment_name,full,icon,member_count,name,requires_photo,target_per_week}', 'B1 a stranger gets exactly the nine keys');
+  '{color,commitment_icon,commitment_name,full,icon,member_count,name,requires_photo,retos,target_per_week}', 'B1 a stranger gets exactly the nine keys');
 select is((select array_agg(k order by k)::text from jsonb_object_keys(public.group_invite_preview_for((select code from t_codes where k = 'c'))) k),
-  '{color,commitment_icon,commitment_name,full,icon,member_count,name,requires_photo,target_per_week}', 'B2 so does a null viewer (default)');
+  '{color,commitment_icon,commitment_name,full,icon,member_count,name,requires_photo,retos,target_per_week}', 'B2 so does a null viewer (default)');
 select is((select array_agg(k order by k)::text from jsonb_object_keys(public.group_invite_preview_for((select code from t_codes where k = 'c'), tests.u(3))) k),
-  '{color,commitment_icon,commitment_name,full,icon,member_count,name,requires_photo,target_per_week}', 'B3 a former member gets the nine keys only');
+  '{color,commitment_icon,commitment_name,full,icon,member_count,name,requires_photo,retos,target_per_week}', 'B3 a former member gets the nine keys only');
 select is(public.group_invite_preview_for(' ' || lower((select code from t_codes where k = 'c')) || ' ', tests.u(2)),
   public.group_invite_preview_for((select code from t_codes where k = 'c'), tests.u(4)) || jsonb_build_object('member', true, 'group_id', tests.g('g')),
   'B4 an active member gets two more keys: member true and group_id (input normalised)');
 select is((select array_agg(k order by k)::text from jsonb_object_keys(public.group_invite_preview_for((select code from t_codes where k = 'c'), tests.u(1))) k),
-  '{color,commitment_icon,commitment_name,full,group_id,icon,member,member_count,name,requires_photo,target_per_week}', 'B5 the admin too: eleven keys');
+  '{color,commitment_icon,commitment_name,full,group_id,icon,member,member_count,name,requires_photo,retos,target_per_week}', 'B5 the admin too: eleven keys');
 select is(public.group_invite_preview_for((select code from t_codes where k = 'c'), tests.u(4)), public.group_invite_preview((select code from t_codes where k = 'c')),
   'B6 the nine keys are those of group_invite_preview');
 select is(public.group_invite_preview_for('K7QM4PX', tests.u(2)), null, 'B7 a malformed code is null even for a member');
@@ -97,35 +124,35 @@ update public.groups set archived_at = null where id = tests.g('g');
 -- ================================================== join_group counts failed attempts per signed-in person
 set local role authenticated;
 select tests.login(5);
-select is(public.join_group('ZZZZZZZZ', tests.h(5, 1)), null, 'C1 attempt ' || g || ' is null, not an exception') from generate_series(1, 10) g;
+select is(tests.jg('ZZZZZZZZ', tests.h(5, 1)), null, 'C1 attempt ' || g || ' is null, not an exception') from generate_series(1, 10) g;
 reset role;
 select is((select count(*)::int from public.group_join_attempts where user_id = tests.u(5)), 10, 'C2 ten failures recorded ten rows');
 set local role authenticated;
 select tests.login(5);
-select throws_ok($$ select public.join_group('ZZZZZZZZ', tests.h(5, 1)) $$, 'P0001', 'too_many_attempts', 'C3 the eleventh call raises too_many_attempts');
-select throws_ok(format($$ select public.join_group(%L, tests.h(5, 1)) $$, (select code from t_codes where k = 'c')), 'P0001', 'too_many_attempts',
+select throws_ok($$ select tests.jg('ZZZZZZZZ', tests.h(5, 1)) $$, 'P0001', 'too_many_attempts', 'C3 the eleventh call raises too_many_attempts');
+select throws_ok(format($$ select tests.jg(%L, tests.h(5, 1)) $$, (select code from t_codes where k = 'c')), 'P0001', 'too_many_attempts',
   'C4 even with a VALID code');
 reset role;
 select is((select count(*)::int from public.group_join_attempts where user_id = tests.u(5)), 10, 'C5 a refused call records nothing');
 set local role authenticated;
 select tests.login(4);
-select lives_ok(format($$ select public.join_group(%L, tests.h(4, 1)) $$, (select code from t_codes where k = 'c')), 'C6 another person''s attempts do not count: a stranger joins');
+select lives_ok(format($$ select tests.jg(%L, tests.h(4, 1)) $$, (select code from t_codes where k = 'c')), 'C6 another person''s attempts do not count: a stranger joins');
 reset role;
 select is((select count(*)::int from public.group_join_attempts where user_id = tests.u(4)), 0, 'C7 a success records nothing');
 update public.group_join_attempts set attempted_at = now() - interval '2 hours' where user_id = tests.u(5);
 set local role authenticated;
 select tests.login(5);
-select lives_ok(format($$ select public.join_group(%L, tests.h(5, 1)) $$, (select code from t_codes where k = 'c')), 'C8 attempts older than an hour do not count');
+select lives_ok(format($$ select tests.jg(%L, tests.h(5, 1)) $$, (select code from t_codes where k = 'c')), 'C8 attempts older than an hour do not count');
 reset role;
 select is((select count(*)::int from public.group_join_attempts where user_id = tests.u(5)), 10, 'C9 they are kept (younger than a day), and the success cleared nothing');
 -- exceptions other than not-found record nothing; a success before the limit clears nothing
 set local role authenticated;
 select tests.login(6);
-select is(public.join_group('ZZZZZZZZ', tests.h(6, 1)), null, 'C10 two failures');
-select is(public.join_group(' k7 ', tests.h(6, 1)), null, 'C11 (malformed counts too)');
-select throws_ok(format($$ select public.join_group(%L, tests.h(1, 2)) $$, (select code from t_codes where k = 'c')), 'P0001', 'habit_not_eligible', 'C12 habit_not_eligible is an exception');
-select lives_ok(format($$ select public.join_group(%L, tests.h(6, 1)) $$, (select code from t_codes where k = 'c')), 'C14 the success');
-select throws_ok(format($$ select public.join_group(%L, tests.h(6, 2)) $$, (select code from t_codes where k = 'c')), 'P0001', 'already_member', 'C15 already_member is an exception');
+select is(tests.jg('ZZZZZZZZ', tests.h(6, 1)), null, 'C10 two failures');
+select is(tests.jg(' k7 ', tests.h(6, 1)), null, 'C11 (malformed counts too)');
+select throws_ok(format($$ select tests.jg(%L, tests.h(1, 2)) $$, (select code from t_codes where k = 'c')), 'P0001', 'habit_not_eligible', 'C12 habit_not_eligible is an exception');
+select lives_ok(format($$ select tests.jg(%L, tests.h(6, 1)) $$, (select code from t_codes where k = 'c')), 'C14 the success');
+select throws_ok(format($$ select tests.jg(%L, tests.h(6, 2)) $$, (select code from t_codes where k = 'c')), 'P0001', 'already_member', 'C15 already_member is an exception');
 reset role;
 select is((select count(*)::int from public.group_join_attempts where user_id = tests.u(6)), 2, 'C16 only the two not-found outcomes were recorded');
 -- expired / used-up / archived / removed-before all return null and record
@@ -133,15 +160,15 @@ insert into public.group_invites (code, group_id, created_by, max_uses, expires_
 insert into public.group_invites (code, group_id, created_by, max_uses, uses) values ('USEDUP33', tests.g('g'), tests.u(1), 5, 5);
 set local role authenticated;
 select tests.login(7);
-select is(public.join_group('EXPYRED3', tests.h(7, 1)), null, 'C17 an expired code returns null');
-select is(public.join_group('USEDUP33', tests.h(7, 1)), null, 'C18 a used-up code returns null');
+select is(tests.jg('EXPYRED3', tests.h(7, 1)), null, 'C17 an expired code returns null');
+select is(tests.jg('USEDUP33', tests.h(7, 1)), null, 'C18 a used-up code returns null');
 reset role;
 select is((select count(*)::int from public.group_join_attempts where user_id = tests.u(7)), 2, 'C19 and each recorded one attempt');
 -- old attempts are deleted opportunistically
 insert into public.group_join_attempts (user_id, attempted_at) values (tests.u(8), now() - interval '25 hours'), (tests.u(8), now() - interval '30 minutes');
 set local role authenticated;
 select tests.login(8);
-select is(public.join_group('ZZZZZZZZ', tests.h(8, 1)), null, 'C20 a failure by a person with old rows');
+select is(tests.jg('ZZZZZZZZ', tests.h(8, 1)), null, 'C20 a failure by a person with old rows');
 reset role;
 select is((select count(*)::int from public.group_join_attempts where user_id = tests.u(8)), 2, 'C21 the 25-hour-old row was deleted, the recent one and the new one remain');
 select is((select count(*)::int from public.group_join_attempts where user_id = tests.u(5) and attempted_at < now() - interval '1 hour'), 10, 'C22 only the caller''s own old rows are touched (5 was not the caller)');
@@ -151,8 +178,8 @@ select tests.login(1);
 select public.remove_group_member(tests.g('g'), tests.u(6));
 insert into t_codes select 'c2', public.create_group_invite(tests.g('g'));
 select tests.login(6);
-select is(public.join_group((select code from t_codes where k = 'c'), tests.h(6, 1)), null, 'C23 the removed-before rule returns null');
-select lives_ok(format($$ select public.join_group(%L, tests.h(6, 1)) $$, (select code from t_codes where k = 'c2')), 'C24 a newer invite still lets them in');
+select is(tests.jg((select code from t_codes where k = 'c'), tests.h(6, 1)), null, 'C23 the removed-before rule returns null');
+select lives_ok(format($$ select tests.jg(%L, tests.h(6, 1)) $$, (select code from t_codes where k = 'c2')), 'C24 a newer invite still lets them in');
 reset role;
 select is((select count(*)::int from public.group_join_attempts where user_id = tests.u(6)), 3, 'C25 the removed-before outcome recorded one more attempt');
 

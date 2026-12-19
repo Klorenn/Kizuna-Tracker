@@ -10,13 +10,14 @@ import { RejectPhotoButton } from "@/components/RejectSheet";
 import { ChallengeItemRow } from "@/components/ChallengeItemRow";
 import { Avatar } from "@/components/ui/Avatar";
 import { avatarUrl } from "@/lib/avatar";
+import { ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { canReject, periodsFor, REJECT_WINDOW_MS } from "@/domain/challenges";
 import { localDate } from "@/domain/dates";
 import { toHabitColor, type HabitColor } from "@/domain/habit-colors";
 import { formatCLP, netBalances } from "@/domain/ledger";
-import { canDeleteChallenge, REJECT_LABEL, stakeLabel, stakePhrase, type RejectReason } from "@/lib/challenge-form";
+import { canDeleteChallenge, canEditChallenge, REJECT_LABEL, stakeLabel, stakePhrase, type RejectReason } from "@/lib/challenge-form";
 import {
   challengeFrequency,
   countingDates,
@@ -613,6 +614,11 @@ export default async function RetoPage({ params }: { params: Promise<{ id: strin
         )}
       </Card>
 
+      {canEditChallenge(c.status, mine) ? (
+        <ButtonLink href={`/retos/${c.id}/editar`} variant="secondary">
+          Editar reto
+        </ButtonLink>
+      ) : null}
       {c.status === "active" ? (
         <CancelChallengeButton
           id={c.id}

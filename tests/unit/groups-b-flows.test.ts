@@ -53,7 +53,7 @@ const draft = (over: Partial<GroupDraft> = {}): GroupDraft => ({
   icon: 'gym',
   color: 'cielo',
   description: '',
-  commitment: { name: 'Ir al gym', icon: 'gym', targetPerWeek: 3, requiresPhoto: false },
+  reto: { kind: 'marca', name: 'Ir al gym', icon: 'gym', targetPerWeek: 3, requiresPhoto: false },
   habit: { kind: 'create' },
   ...over,
 })
@@ -113,7 +113,7 @@ describe('runJoin', () => {
     const guard = { current: false }
     const onJoined = vi.fn()
     const join = vi.fn().mockResolvedValue({ ok: true, data: { id: 'g1' } })
-    expect(await runJoin({ guard, code: 'c', habit: { kind: 'create' }, join, onJoined })).toEqual({ ok: true, id: 'g1' })
+    expect(await runJoin({ guard, code: 'c', links: [{ retoId: 'r1', habit: { kind: 'create' } }], join, onJoined })).toEqual({ ok: true, id: 'g1' })
     expect(onJoined).toHaveBeenCalledTimes(1)
     expect(onJoined).toHaveBeenCalledWith('g1')
     expect(guard.current).toBe(true)
@@ -123,8 +123,8 @@ describe('runJoin', () => {
     let release: (v: unknown) => void = () => {}
     const join = vi.fn().mockReturnValue(new Promise((res) => (release = res)))
     const onJoined = vi.fn()
-    const first = runJoin({ guard, code: 'c', habit: { kind: 'create' }, join, onJoined })
-    expect(await runJoin({ guard, code: 'c', habit: { kind: 'create' }, join, onJoined })).toBeNull()
+    const first = runJoin({ guard, code: 'c', links: [{ retoId: 'r1', habit: { kind: 'create' } }], join, onJoined })
+    expect(await runJoin({ guard, code: 'c', links: [{ retoId: 'r1', habit: { kind: 'create' } }], join, onJoined })).toBeNull()
     release({ ok: true, data: { id: 'g1' } })
     await first
     expect(join).toHaveBeenCalledTimes(1)
@@ -133,7 +133,7 @@ describe('runJoin', () => {
   it('server error is returned and the guard released', async () => {
     const guard = { current: false }
     const onJoined = vi.fn()
-    const r = await runJoin({ guard, code: 'c', habit: { kind: 'create' }, join: async () => ({ ok: false, error: 'Este grupo está completo.' }), onJoined })
+    const r = await runJoin({ guard, code: 'c', links: [{ retoId: 'r1', habit: { kind: 'create' } }], join: async () => ({ ok: false, error: 'Este grupo está completo.' }), onJoined })
     expect(r).toEqual({ ok: false, error: 'Este grupo está completo.' })
     expect(onJoined).not.toHaveBeenCalled()
     expect(guard.current).toBe(false)
@@ -141,7 +141,24 @@ describe('runJoin', () => {
   it('no habit picked: no call, an error, guard free', async () => {
     const guard = { current: false }
     const join = vi.fn()
-    const r = await runJoin({ guard, code: 'c', habit: { kind: 'habit', habitId: '' }, join, onJoined: vi.fn() })
+    const r = await runJoin({ guard, code: 'c', links: [{ retoId: 'r1', habit: { kind: 'habit', habitId: '' } }], join, onJoined: vi.fn() })
+    expect(r?.ok).toBe(false)
+    expect(join).not.toHaveBeenCalled()
+    expect(guard.current).toBe(false)
+  })
+  it('join refuses to submit until every reto has a habit choice', async () => {
+    const guard = { current: false }
+    const join = vi.fn()
+    const r = await runJoin({
+      guard,
+      code: 'c',
+      links: [
+        { retoId: 'r1', habit: { kind: 'create' } },
+        { retoId: 'r2', habit: { kind: 'habit', habitId: '' } },
+      ],
+      join,
+      onJoined: vi.fn(),
+    })
     expect(r?.ok).toBe(false)
     expect(join).not.toHaveBeenCalled()
     expect(guard.current).toBe(false)

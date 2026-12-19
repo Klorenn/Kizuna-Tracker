@@ -6,7 +6,8 @@ import { OfflineLink } from "@/components/OfflineLink";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { avatarUrl } from "@/lib/avatar";
-import type { GroupCommitment, GroupPerson } from "@/lib/groups-contract";
+import type { GroupCommitment, GroupPerson, GroupReto } from "@/lib/groups-contract";
+import { retoLine } from "../list/format";
 
 /** Numbers are always in the mono face. */
 export function Mono({ children }: { children: ReactNode }) {
@@ -34,6 +35,11 @@ export function CommitmentText({ commitment }: { commitment: GroupCommitment }) 
 export function commitmentLine(c: GroupCommitment): string {
   const per = c.targetPerWeek === 7 ? "todos los días" : `${c.targetPerWeek} por semana`;
   return `${c.name} · ${per}${c.requiresPhoto ? " · con foto" : ""}`;
+}
+
+/** One header line per live reto. */
+export function RetoText({ reto }: { reto: GroupReto }) {
+  return <>{retoLine(reto)}</>;
 }
 
 /** A person as a link to their public profile: avatar, name (one line), @usuario (mono). Nothing else of them. */

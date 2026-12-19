@@ -2,7 +2,7 @@ begin;
 -- Groups (0023): tables, RPCs, limits, reads, the proofs branch, habit guards, weekly closing, deletion.
 -- Own fixtures. Everything is rolled back; the file never touches rows it did not create.
 create extension if not exists pgtap with schema extensions;
-select plan(348);
+select plan(352);
 
 create schema tests;
 -- ids: users e3600000-...-0000000000NN, habits b3600000-...-<user 4 digits>-<k>, check-ins c3600000-...
@@ -57,6 +57,33 @@ create temp table t_codes (k text primary key, code text);
 create temp table t_cur (k text primary key, ts timestamptz, id uuid);
 create temp table t_close (k text primary key, n int);
 grant all on t_codes, t_cur, t_close to authenticated, anon, service_role;
+
+create function tests.cg(
+  p_name text, p_icon text, p_color text, p_description text,
+  p_cname text, p_cicon text, p_target integer, p_photo boolean, p_habit uuid
+) returns uuid language sql as $f$
+  select public.create_group(
+    p_name, p_icon, p_color, p_description,
+    jsonb_build_object('kind', 'marca', 'name', p_cname, 'icon', p_cicon, 'targetPerWeek', p_target, 'requiresPhoto', p_photo),
+    p_habit)
+$f$;
+create function tests.jg(p_code text, p_habit uuid) returns uuid language plpgsql security definer as $f$
+declare
+  gid uuid;
+  links jsonb;
+begin
+  select i.group_id into gid from public.group_invites i
+   where i.code = public.groups_normalize_code(p_code);
+  if gid is null then
+    return public.join_group(p_code, '[]'::jsonb);
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('reto_id', r.id, 'habit_id', p_habit) order by r.sort_order, r.created_at, r.id), '[]'::jsonb)
+    into links
+  from public.group_retos r
+  where r.group_id = gid and (r.archived_at is null or r.archived_at > now());
+  return public.join_group(p_code, links);
+end $f$;
+grant execute on function tests.cg(text,text,text,text,text,text,integer,boolean,uuid), tests.jg(text,uuid) to authenticated, anon, service_role;
 
 -- ===================================================== fixtures (as postgres)
 -- users 1..160. 01 ana (admin of G1), 02 bruno, 03 carla, 04 dani, 05 eli, 06 fran (friend of bruno), 07 gus (stranger),
@@ -124,9 +151,9 @@ select is((select bool_and(tests.denied(r, format('delete from public.%I', t)))
 select is((select bool_and(has_function_privilege('authenticated', p, 'execute') and not has_function_privilege('anon', p, 'execute')
                            and not has_function_privilege('public', p, 'execute'))
   from unnest(array[
-    'public.create_group(text,text,text,text,text,text,integer,boolean,uuid)', 'public.update_group(uuid,text,text,text,text)',
+    'public.create_group(text,text,text,text,jsonb,uuid)', 'public.update_group(uuid,text,text,text,text)',
     'public.set_group_commitment(uuid,text,text,integer,boolean)', 'public.archive_group(uuid)', 'public.create_group_invite(uuid)',
-    'public.join_group(text,uuid)', 'public.leave_group(uuid)', 'public.remove_group_member(uuid,uuid)',
+    'public.join_group(text,jsonb)', 'public.leave_group(uuid)', 'public.remove_group_member(uuid,uuid)',
     'public.set_group_admin(uuid,uuid,boolean)', 'public.revoke_group_invites(uuid)', 'public.my_groups()', 'public.group_detail(uuid)', 'public.group_board(uuid)',
     'public.group_wall(uuid,timestamp with time zone,uuid,integer)', 'public.group_history(uuid,integer)',
     'public.group_week_detail(uuid,date)']) p),
@@ -179,12 +206,12 @@ select is(public.groups_week_start(date '2026-11-29'), date '2026-11-23', 'B7 th
 set local role authenticated;
 select tests.nosession();
 select throws_ok(q, '28000', 'not_authenticated', 'C no session: ' || split_part(q, '(', 1)) from unnest(array[
-  $$ select public.create_group('Nombre', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(1, 2)) $$,
+  $$ select tests.cg('Nombre', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(1, 2)) $$,
   $$ select public.update_group(tests.u(1), 'Nombre', 'barbell', 'salvia', null) $$,
   $$ select public.set_group_commitment(tests.u(1), 'Gym', 'barbell', 3, false) $$,
   $$ select public.archive_group(tests.u(1)) $$,
   $$ select public.create_group_invite(tests.u(1)) $$,
-  $$ select public.join_group('abc', tests.h(1, 2)) $$,
+  $$ select tests.jg('abc', tests.h(1, 2)) $$,
   $$ select public.leave_group(tests.u(1)) $$,
   $$ select public.remove_group_member(tests.u(1), tests.u(2)) $$,
   $$ select public.set_group_admin(tests.u(1), tests.u(2), true) $$,
@@ -199,7 +226,7 @@ select throws_ok($$ select public.group_invite_preview('ZZZZZZZZ') $$, '42501', 
 
 -- ===================================================== D. create_group
 select tests.login(1);
-select tests.save('g1', public.create_group('Gym crew', 'barbell', 'salvia', 'Vamos juntos', 'Gym 3 veces', 'barbell', 3, false, tests.h(1, 1)));
+select tests.save('g1', tests.cg('Gym crew', 'barbell', 'salvia', 'Vamos juntos', 'Gym 3 veces', 'barbell', 3, false, tests.h(1, 1)));
 reset role;
 select is((select row(name, icon, color, description, commitment_name, commitment_icon, target_per_week, requires_photo, timezone, created_by, archived_at)::text
   from public.groups where id = tests.g('g1')),
@@ -210,46 +237,46 @@ select is((select row(role, habit_id, left_at, joined_on, counts_from, is_live):
   'D2 the creator is the first member, an admin, with the habit linked and counts_from computed');
 set local role authenticated;
 select tests.login(1);
-select throws_ok(format($$ select public.create_group(%L, 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(1, 2)) $$, n),
+select throws_ok(format($$ select tests.cg(%L, 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(1, 2)) $$, n),
   'P0001', 'invalid_group', 'D3 invalid name: ' || length(n)) from (values ('ab'), (repeat('x', 41)), ('   '), (E'a\nb c')) v(n);
 select throws_ok(q, 'P0001', 'invalid_group', 'D4 ' || d) from (values
-  ($$ select public.create_group('Valido', 'barbell', 'rojo', null, 'Gym', 'barbell', 3, false, tests.h(1, 2)) $$, 'bad colour'),
-  ($$ select public.create_group('Valido', 'Barbell!', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(1, 2)) $$, 'bad icon'),
-  ($$ select public.create_group('Valido', 'barbell', 'salvia', repeat('d', 141), 'Gym', 'barbell', 3, false, tests.h(1, 2)) $$, 'description over 140'),
-  ($$ select public.create_group('Valido', 'barbell', 'salvia', null, '', 'barbell', 3, false, tests.h(1, 2)) $$, 'empty commitment name'),
-  ($$ select public.create_group('Valido', 'barbell', 'salvia', null, repeat('c', 41), 'barbell', 3, false, tests.h(1, 2)) $$, 'commitment name over 40'),
-  ($$ select public.create_group('Valido', 'barbell', 'salvia', null, 'Gym', 'Bad Icon', 3, false, tests.h(1, 2)) $$, 'bad commitment icon'),
-  ($$ select public.create_group('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 0, false, tests.h(1, 2)) $$, 'target 0'),
-  ($$ select public.create_group('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 8, false, tests.h(1, 2)) $$, 'target 8'),
-  ($$ select public.create_group('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', null, false, tests.h(1, 2)) $$, 'null target'),
-  ($$ select public.create_group('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, null, tests.h(1, 2)) $$, 'null photo flag'),
-  ($$ select public.create_group(null, 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(1, 2)) $$, 'null name')) v(q, d);
+  ($$ select tests.cg('Valido', 'barbell', 'rojo', null, 'Gym', 'barbell', 3, false, tests.h(1, 2)) $$, 'bad colour'),
+  ($$ select tests.cg('Valido', 'Barbell!', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(1, 2)) $$, 'bad icon'),
+  ($$ select tests.cg('Valido', 'barbell', 'salvia', repeat('d', 141), 'Gym', 'barbell', 3, false, tests.h(1, 2)) $$, 'description over 140'),
+  ($$ select tests.cg('Valido', 'barbell', 'salvia', null, '', 'barbell', 3, false, tests.h(1, 2)) $$, 'empty commitment name'),
+  ($$ select tests.cg('Valido', 'barbell', 'salvia', null, repeat('c', 41), 'barbell', 3, false, tests.h(1, 2)) $$, 'commitment name over 40'),
+  ($$ select tests.cg('Valido', 'barbell', 'salvia', null, 'Gym', 'Bad Icon', 3, false, tests.h(1, 2)) $$, 'bad commitment icon'),
+  ($$ select tests.cg('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 0, false, tests.h(1, 2)) $$, 'target 0'),
+  ($$ select tests.cg('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 8, false, tests.h(1, 2)) $$, 'target 8'),
+  ($$ select tests.cg('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', null, false, tests.h(1, 2)) $$, 'null target'),
+  ($$ select tests.cg('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, null, tests.h(1, 2)) $$, 'null photo flag'),
+  ($$ select tests.cg(null, 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(1, 2)) $$, 'null name')) v(q, d);
 select throws_ok(q, 'P0001', 'habit_not_eligible', 'D5 ' || d) from (values
-  ($$ select public.create_group('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(2, 2)) $$, 'someone else''s habit'),
-  ($$ select public.create_group('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(1, 3)) $$, 'a private habit'),
-  ($$ select public.create_group('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(1, 4)) $$, 'an archived habit'),
-  ($$ select public.create_group('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(1, 5)) $$, 'a quantity habit'),
-  ($$ select public.create_group('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, true, tests.h(1, 2)) $$, 'no photo proof while the group requires it'),
-  ($$ select public.create_group('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, 'b3600000-0000-0000-0000-00000000dead') $$, 'an unknown habit'),
-  ($$ select public.create_group('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, null) $$, 'a null habit')) v(q, d);
-select throws_ok($$ select public.create_group('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(1, 1)) $$,
+  ($$ select tests.cg('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(2, 2)) $$, 'someone else''s habit'),
+  ($$ select tests.cg('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(1, 3)) $$, 'a private habit'),
+  ($$ select tests.cg('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(1, 4)) $$, 'an archived habit'),
+  ($$ select tests.cg('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(1, 5)) $$, 'a quantity habit'),
+  ($$ select tests.cg('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, true, tests.h(1, 2)) $$, 'no photo proof while the group requires it'),
+  ($$ select tests.cg('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, 'b3600000-0000-0000-0000-00000000dead') $$, 'an unknown habit'),
+  ($$ select tests.cg('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, null) $$, 'a null habit')) v(q, d);
+select throws_ok($$ select tests.cg('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(1, 1)) $$,
   'P0001', 'habit_in_group', 'D6 a habit already linked to a group cannot be linked again');
-select lives_ok($$ select public.create_group('Con foto', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, true, tests.h(1, 6)) $$,
+select lives_ok($$ select tests.cg('Con foto', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, true, tests.h(1, 6)) $$,
   'D7 a habit that asks for a photo can back a photo commitment');
 select tests.login(7);
-select lives_ok($$ select public.create_group('Reto y grupo', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(7, 7)) $$,
+select lives_ok($$ select tests.cg('Reto y grupo', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(7, 7)) $$,
   'D8 a habit that is in a 1-on-1 challenge may also be linked to a group');
 select tests.login(10);
-select throws_ok($$ select public.create_group('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(10, 1)) $$,
+select throws_ok($$ select tests.cg('Valido', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(10, 1)) $$,
   '42501', 'not_authenticated', 'D9 a deleted account cannot create a group');
 -- the 10-group limit (active groups per person)
 select tests.login(20);
-select tests.save('l' || g, public.create_group('Limite ' || g, 'barbell', 'salvia', null, 'C', 'barbell', 1, false, tests.h(20, g + case when g >= 3 then 4 else 0 end)))
+select tests.save('l' || g, tests.cg('Limite ' || g, 'barbell', 'salvia', null, 'C', 'barbell', 1, false, tests.h(20, g + case when g >= 3 then 4 else 0 end)))
   from generate_series(1, 10) g;
-select throws_ok($$ select public.create_group('Limite 11', 'barbell', 'salvia', null, 'C', 'barbell', 1, false, tests.h(20, 17)) $$,
+select throws_ok($$ select tests.cg('Limite 11', 'barbell', 'salvia', null, 'C', 'barbell', 1, false, tests.h(20, 17)) $$,
   'P0001', 'group_limit', 'D10 the 11th active group is refused');
 select public.archive_group(tests.g('l1'));
-select lives_ok($$ select public.create_group('Limite 11', 'barbell', 'salvia', null, 'C', 'barbell', 1, false, tests.h(20, 17)) $$,
+select lives_ok($$ select tests.cg('Limite 11', 'barbell', 'salvia', null, 'C', 'barbell', 1, false, tests.h(20, 17)) $$,
   'D11 an archived group no longer counts toward the limit');
 select is(tests.n($$ select 1 from public.group_board(tests.g('l1')) $$), 1, 'D12 members still read an archived group');
 
@@ -316,9 +343,9 @@ select ok((select expires_at between now() + interval '6 days 23 hours' and now(
   from public.group_invites where code = (select code from t_codes where k = 'code1')), 'F4 an invite lasts seven days');
 set local role service_role;
 select is((select array_agg(k order by k)::text from jsonb_object_keys(public.group_invite_preview((select code from t_codes where k = 'code1'))) k),
-  '{color,commitment_icon,commitment_name,full,icon,member_count,name,requires_photo,target_per_week}',
+  '{color,commitment_icon,commitment_name,full,icon,member_count,name,requires_photo,retos,target_per_week}',
   'F5 the preview returns exactly the nine listed keys, to anon');
-select is(public.group_invite_preview((select code from t_codes where k = 'code1')),
+select is(public.group_invite_preview((select code from t_codes where k = 'code1')) - 'retos',
   jsonb_build_object('name', 'Gym crew 2', 'icon', 'target', 'color', 'cielo', 'commitment_name', 'Gym 3 veces', 'commitment_icon', 'barbell',
                      'target_per_week', 3, 'requires_photo', false, 'member_count', 4, 'full', false),
   'F6 the preview shows the current commitment and the active member count only');
@@ -338,29 +365,29 @@ select is((public.group_invite_preview((select code from t_codes where k = 'code
 -- join_group
 set local role authenticated;
 select tests.login(4);
-select is(public.join_group('ZZZZZZZZ', tests.h(4, 1)), null, 'F14 an unknown code answers null (and records an attempt)');
-select is(public.join_group(null, tests.h(4, 1)), null, 'F15 a null code answers null');
+select is(tests.jg('ZZZZZZZZ', tests.h(4, 1)), null, 'F14 an unknown code answers null (and records an attempt)');
+select is(tests.jg(null, tests.h(4, 1)), null, 'F15 a null code answers null');
 reset role;
 update public.group_invites set expires_at = now() - interval '1 minute' where code = (select code from t_codes where k = 'code1');
 set local role authenticated;
-select is(public.join_group((select code from t_codes where k = 'code1'), tests.h(4, 1)), null, 'F16 an expired code answers null');
+select is(tests.jg((select code from t_codes where k = 'code1'), tests.h(4, 1)), null, 'F16 an expired code answers null');
 reset role;
 update public.group_invites set expires_at = now() + interval '7 days', uses = max_uses where code = (select code from t_codes where k = 'code1');
 set local role authenticated;
-select is(public.join_group((select code from t_codes where k = 'code1'), tests.h(4, 1)), null, 'F17 a used-up code answers null');
+select is(tests.jg((select code from t_codes where k = 'code1'), tests.h(4, 1)), null, 'F17 a used-up code answers null');
 reset role;
 update public.group_invites set uses = 0 where code = (select code from t_codes where k = 'code1');
 set local role authenticated;
 select tests.login(4);
-select throws_ok(format($$ select public.join_group(%L, tests.h(1, 2)) $$, (select code from t_codes where k = 'code1')), 'P0001', 'habit_not_eligible', 'F18 someone else''s habit is not eligible');
-select throws_ok(format($$ select public.join_group(%L, tests.h(4, %s)) $$, (select code from t_codes where k = 'code1'), k), 'P0001', 'habit_not_eligible',
+select throws_ok(format($$ select tests.jg(%L, tests.h(1, 2)) $$, (select code from t_codes where k = 'code1')), 'P0001', 'habit_not_eligible', 'F18 someone else''s habit is not eligible');
+select throws_ok(format($$ select tests.jg(%L, tests.h(4, %s)) $$, (select code from t_codes where k = 'code1'), k), 'P0001', 'habit_not_eligible',
   'F19 habit ' || k || ' (private, archived, quantity) is not eligible') from unnest(array[3, 4, 5]) k;
 select tests.login(2);
-select throws_ok(format($$ select public.join_group(%L, tests.h(2, 2)) $$, (select code from t_codes where k = 'code1')), 'P0001', 'already_member', 'F20 a member joining again is already_member');
+select throws_ok(format($$ select tests.jg(%L, tests.h(2, 2)) $$, (select code from t_codes where k = 'code1')), 'P0001', 'already_member', 'F20 a member joining again is already_member');
 select tests.login(10);
-select throws_ok(format($$ select public.join_group(%L, tests.h(10, 1)) $$, (select code from t_codes where k = 'code1')), '42501', 'not_authenticated', 'F21 a deleted account cannot join');
+select throws_ok(format($$ select tests.jg(%L, tests.h(10, 1)) $$, (select code from t_codes where k = 'code1')), '42501', 'not_authenticated', 'F21 a deleted account cannot join');
 select tests.login(4);
-select tests.save('g1_join', public.join_group((select code from t_codes where k = 'code1'), tests.h(4, 1)));
+select tests.save('g1_join', tests.jg((select code from t_codes where k = 'code1'), tests.h(4, 1)));
 select is(tests.g('g1_join'), tests.g('g1'), 'F22 join_group returns the group id');
 reset role;
 select is((select row(role, habit_id, left_at, joined_on, counts_from)::text from public.group_members where group_id = tests.g('g1') and user_id = tests.u(4) and left_at is null),
@@ -378,16 +405,16 @@ select is((select count(*)::int from public.notifications where type = 'group_me
   'F24e creating a group notifies nobody');
 set local role authenticated;
 select tests.login(7);
-select throws_ok(format($$ select public.join_group(%L, tests.h(7, 7)) $$, (select code from t_codes where k = 'code1')), 'P0001', 'habit_in_group',
+select throws_ok(format($$ select tests.jg(%L, tests.h(7, 7)) $$, (select code from t_codes where k = 'code1')), 'P0001', 'habit_in_group',
   'F25 a habit already linked elsewhere is habit_in_group');
 select tests.login(9);
-select tests.save('g2', public.create_group('Grupo con foto', 'camera', 'lavanda', null, 'Foto diaria', 'camera', 5, true, tests.h(9, 6)));
+select tests.save('g2', tests.cg('Grupo con foto', 'camera', 'lavanda', null, 'Foto diaria', 'camera', 5, true, tests.h(9, 6)));
 insert into t_codes select 'code2', public.create_group_invite(tests.g('g2'));
 select tests.login(2);
-select throws_ok(format($$ select public.join_group(%L, tests.h(2, 2)) $$, (select code from t_codes where k = 'code2')), 'P0001', 'habit_not_eligible',
+select throws_ok(format($$ select tests.jg(%L, tests.h(2, 2)) $$, (select code from t_codes where k = 'code2')), 'P0001', 'habit_not_eligible',
   'F26 a photo group refuses a habit without photo proof');
 select tests.login(8);
-select lives_ok(format($$ select public.join_group(%L, tests.h(8, 6)) $$, (select code from t_codes where k = 'code2')), 'F28 hugo joins the photo group with a photo habit');
+select lives_ok(format($$ select tests.jg(%L, tests.h(8, 6)) $$, (select code from t_codes where k = 'code2')), 'F28 hugo joins the photo group with a photo habit');
 select is((select count(*)::int from public.my_groups()), 1, 'F29 hugo is in exactly one group');
 
 -- ===================================================== G. the four limits
@@ -399,6 +426,7 @@ insert into public.group_members (group_id, user_id, role, habit_id, joined_at, 
 select 'd3600000-0000-0000-0000-000000000003', tests.u(g), case when g = 21 then 'admin' else 'member' end, tests.h(g, 1), now() - interval '3 days',
        tests.today() - 3, public.groups_counts_from(tests.today() - 3)
 from generate_series(21, 69) g;
+select public.groups_backfill_retos();
 set local role authenticated;
 select tests.login(21);
 insert into t_codes select 'code3', public.create_group_invite('d3600000-0000-0000-0000-000000000003');
@@ -406,7 +434,7 @@ reset role;
 select is((select max_uses from public.group_invites where code = (select code from t_codes where k = 'code3')), 1, 'G1 an invite of a group with 49 members allows one use');
 set local role authenticated;
 select tests.login(70);
-select lives_ok(format($$ select public.join_group(%L, tests.h(70, 1)) $$, (select code from t_codes where k = 'code3')), 'G2 the 50th member joins');
+select lives_ok(format($$ select tests.jg(%L, tests.h(70, 1)) $$, (select code from t_codes where k = 'code3')), 'G2 the 50th member joins');
 reset role;
 select is((select count(*)::int from public.group_members where group_id = 'd3600000-0000-0000-0000-000000000003' and left_at is null), 50, 'G3 the group has 50 active members');
 insert into public.group_invites (code, group_id, created_by, expires_at, max_uses) values
@@ -414,12 +442,12 @@ insert into public.group_invites (code, group_id, created_by, expires_at, max_us
 select is((public.group_invite_preview('AAAAAAAA') ->> 'full')::boolean, true, 'G4 the preview reports a full group');
 set local role authenticated;
 select tests.login(71);
-select throws_ok($$ select public.join_group('AAAAAAAA', tests.h(71, 1)) $$, 'P0001', 'group_full', 'G5 the 51st member is refused');
+select throws_ok($$ select tests.jg('AAAAAAAA', tests.h(71, 1)) $$, 'P0001', 'group_full', 'G5 the 51st member is refused');
 select tests.login(21);
 select throws_ok($$ select public.create_group_invite('d3600000-0000-0000-0000-000000000003') $$, 'P0001', 'group_full', 'G6 a full group cannot make more invites');
 -- groups per person: user 20 is in 10 live groups
 select tests.login(20);
-select throws_ok(format($$ select public.join_group(%L, tests.h(20, 18)) $$, (select code from t_codes where k = 'code1')), 'P0001', 'group_limit', 'G7 joining an 11th group is refused');
+select throws_ok(format($$ select tests.jg(%L, tests.h(20, 18)) $$, (select code from t_codes where k = 'code1')), 'P0001', 'group_limit', 'G7 joining an 11th group is refused');
 -- admins: ana + bruno + carla, then kai is the 4th
 select tests.login(1);
 select lives_ok($$ select public.set_group_admin(tests.g('g1'), tests.u(2), true) $$, 'G8 a second admin');
@@ -485,20 +513,23 @@ insert into public.checkins (habit_id, user_id, local_date) values
   (tests.h(17, 1), tests.u(17), tests.wk() + 3);
 insert into public.checkins (id, habit_id, user_id, local_date, photo_path, rejected_at, rejected_by, reject_reason) values
   (tests.c(17, 1), tests.h(17, 1), tests.u(17), tests.wk() + 4, tests.u(17)::text || '/' || tests.c(17, 1)::text || '.jpg', now(), tests.u(13), 'unclear');
+select public.groups_backfill_retos();
 set local role authenticated;
 select tests.login(13);
 select is((select array_agg(row(username, role, counts, done, target)::text order by ord) from (
-    select b.*, row_number() over () ord from public.group_board('d3600000-0000-0000-0000-0000000000b1') b) b),
+    select b.username, b.role, b.counts, b.done::int as done, b.target::int as target, row_number() over () ord
+      from public.group_board('d3600000-0000-0000-0000-0000000000b1') b) b),
   array[row('g36_013', 'admin', true, 2, 2)::text, row('g36_015', 'member', false, 1, 2)::text, row('g36_017', 'member', true, 1, 2)::text, row('g36_014', 'member', false, 0, 2)::text],
   'H1 the board lists active members ordered by progress: counts false until counts_from, other habits, old weeks, rejected and pre-joined_on check-ins are ignored, members who left are absent');
 select is((select array_agg(k order by k)::text from jsonb_object_keys((select to_jsonb(b) from public.group_board('d3600000-0000-0000-0000-0000000000b1') b limit 1)) k),
-  '{avatar_path,avatar_preset,counts,display_name,done,joined_on,role,target,user_id,username}', 'H2 the board returns only the listed fields');
+  '{avatar_path,avatar_preset,counts,display_name,done,joined_on,kind,reto_id,role,target,user_id,username}', 'H2 the board returns only the listed fields');
 select is((select row(m.my_done, m.my_counts, m.complied_count, m.counted_count, m.streak, m.archived, m.role, m.member_count, m.target_per_week)::text
   from public.my_groups() m where m.id = 'd3600000-0000-0000-0000-0000000000b1'),
   row(2, true, 1, 2, 0, false, 'admin', 4, 2)::text, 'H3 my_groups: my week, how many comply of how many count, streak, role and member count');
 select is((select m.my_habit_id from public.my_groups() m where m.id = 'd3600000-0000-0000-0000-0000000000b1'), tests.h(13, 1), 'H3b my_groups returns my linked habit');
+select is((select m.my_habit_ids from public.my_groups() m where m.id = 'd3600000-0000-0000-0000-0000000000b1'), array[tests.h(13, 1)], 'H3c my_groups returns every linked habit');
 select is((select array_agg(k order by k)::text from jsonb_object_keys((select to_jsonb(m) from public.my_groups() m limit 1)) k),
-  '{archived,color,commitment_icon,commitment_name,complied_count,counted_count,icon,id,member_count,my_counts,my_done,my_habit_id,name,requires_photo,role,streak,target_per_week}',
+  '{al_dia_count,archived,color,commitment_icon,commitment_name,complied_count,counted_count,icon,id,member_count,my_counts,my_done,my_habit_id,my_habit_ids,name,requires_photo,retos,role,streak,target_per_week}',
   'H4 my_groups returns the listed fields');
 select is((select row(d.my_role, d.my_habit_id, d.member_count, d.streak, d.timezone)::text from public.group_detail('d3600000-0000-0000-0000-0000000000b1') d),
   row('admin', tests.h(13, 1), 4, 0, 'America/Santiago')::text, 'H5 group_detail: my role, my linked habit, streak and member count');
@@ -543,7 +574,7 @@ select is((select array_agg(checkin_id order by ord) from (select w.*, row_numbe
   array[tests.c(1, 1), tests.c(2, 1), tests.c(3, 1), tests.c(11, 1), tests.c(2, 4), tests.c(3, 3)],
   'H11 the wall is newest first and shows only linked habits of active members, from joined_on, not rejected');
 select is((select array_agg(k order by k)::text from jsonb_object_keys((select to_jsonb(w) from public.group_wall(tests.g('g1')) w limit 1)) k),
-  '{avatar_path,avatar_preset,checkin_id,created_at,display_name,local_date,photo_path,user_id,username}', 'H12 the wall returns only the listed fields');
+  '{amount,approvals_needed,avatar_path,avatar_preset,checkin_id,created_at,display_name,kind,local_date,my_vote,o_count,photo_counts,photo_path,reto_id,unit,user_id,username,x_count}', 'H12 the wall returns only the listed fields');
 select is((select array_agg(checkin_id order by ord) from (select w.*, row_number() over () ord from public.group_wall(tests.g('g1'), null, null, 2) w) w),
   array[tests.c(1, 1), tests.c(2, 1)], 'H13 keyset page 1 (limit 2)');
 insert into t_cur select 'p1', created_at, checkin_id from public.group_wall(tests.g('g1'), null, null, 2) order by created_at asc, checkin_id asc limit 1;
@@ -664,12 +695,12 @@ select is((select row(left_reason, is_live, left_at is not null)::text from publ
 -- ===================================================== K. leave / remove / admin rules (group GR, users 73..75)
 set local role authenticated;
 select tests.login(73);
-select tests.save('gr', public.create_group('Equipo', 'target', 'oliva', null, 'Correr', 'sneaker-move', 4, false, tests.h(73, 1)));
+select tests.save('gr', tests.cg('Equipo', 'target', 'oliva', null, 'Correr', 'sneaker-move', 4, false, tests.h(73, 1)));
 insert into t_codes select 'coder', public.create_group_invite(tests.g('gr'));
 select tests.login(74);
-select public.join_group((select code from t_codes where k = 'coder'), tests.h(74, 1));
+select tests.jg((select code from t_codes where k = 'coder'), tests.h(74, 1));
 select tests.login(75);
-select public.join_group((select code from t_codes where k = 'coder'), tests.h(75, 1));
+select tests.jg((select code from t_codes where k = 'coder'), tests.h(75, 1));
 select tests.login(73);
 select throws_ok($$ select public.leave_group(tests.g('gr')) $$, 'P0001', 'last_admin', 'K1 the only admin cannot leave while others remain');
 select throws_ok($$ select public.set_group_admin(tests.g('gr'), tests.u(73), false) $$, 'P0001', 'last_admin', 'K2 the only admin cannot be demoted');
@@ -686,13 +717,13 @@ select throws_ok($$ select public.leave_group(tests.g('gr')) $$, 'P0001', 'last_
 select lives_ok($$ select public.remove_group_member(tests.g('gr'), tests.u(75)) $$, 'K10 an admin removes a member');
 select tests.login(75);
 select throws_ok($$ select * from public.group_board(tests.g('gr')) $$, 'P0001', 'group_not_found', 'K11 a removed member sees nothing');
-select is(public.join_group((select code from t_codes where k = 'coder'), tests.h(75, 1)), null,
+select is(tests.jg((select code from t_codes where k = 'coder'), tests.h(75, 1)), null,
   'K12 a removed member cannot come back with an invite made before the removal (no hint)');
 select tests.login(74);
 insert into t_codes select 'coder2', public.create_group_invite(tests.g('gr'));
 select isnt((select code from t_codes where k = 'coder2'), (select code from t_codes where k = 'coder'), 'K12a the old invite is not reused after a removal: a new one is minted');
 select tests.login(75);
-select lives_ok(format($$ select public.join_group(%L, tests.h(75, 1)) $$, (select code from t_codes where k = 'coder2')), 'K12b an invite made after the removal lets them in again (an admin chose it)');
+select lives_ok(format($$ select tests.jg(%L, tests.h(75, 1)) $$, (select code from t_codes where k = 'coder2')), 'K12b an invite made after the removal lets them in again (an admin chose it)');
 reset role;
 select is((select count(*)::int from public.group_members where group_id = tests.g('gr') and user_id = tests.u(75)), 2, 'K13 rejoining adds a row and keeps the old one');
 select is((select count(*)::int from public.group_members where group_id = tests.g('gr') and user_id = tests.u(75) and left_at is null), 1, 'K14 with exactly one active membership');
@@ -721,7 +752,7 @@ reset role;
 select is(public.group_invite_preview((select code from t_codes where k = 'code2')), null, 'K21 an archived group''s invite previews as null');
 set local role authenticated;
 select tests.login(7);
-select is(public.join_group((select code from t_codes where k = 'code2'), tests.h(7, 8)), null, 'K22 an archived group''s invite cannot be used (null)');
+select is(tests.jg((select code from t_codes where k = 'code2'), tests.h(7, 8)), null, 'K22 an archived group''s invite cannot be used (null)');
 select tests.login(9);
 select lives_ok($$ update public.habits set requires_photo = false where id = tests.h(9, 6) $$, 'K23 archiving a group frees the habits linked to it');
 
@@ -731,6 +762,7 @@ insert into public.groups (id, name, icon, color, commitment_name, commitment_ic
   ('d3600000-0000-0000-0000-0000000000a1', 'Cerrada', 'barbell', 'salvia', 'Gym', 'barbell', 2, false, 'America/Santiago', tests.u(18), timestamptz '2026-10-01 10:00 America/Santiago');
 insert into public.group_members (group_id, user_id, role, habit_id, joined_at, joined_on, counts_from) values
   ('d3600000-0000-0000-0000-0000000000a1', tests.u(18), 'admin', tests.h(18, 1), timestamptz '2026-10-01 10:00 America/Santiago', date '2026-10-01', date '2026-10-05');
+select public.groups_backfill_retos();
 insert into public.group_weeks (group_id, week_start, closed_at, commitment_name, target_per_week, requires_photo, members_counted, members_complied) values
   ('d3600000-0000-0000-0000-0000000000a1', date '2026-10-12', now(), 'Gym', 2, false, 1, 1);
 insert into public.checkins (habit_id, user_id, local_date) values
@@ -816,6 +848,11 @@ from (values
   (111, 21, '2026-11-09', true, false), (111, 22, '2026-11-10', true, false), (111, 23, '2026-11-11', false, false),
   (112, 21, '2026-11-09', true, true), (112, 22, '2026-11-10', true, false), (112, 23, '2026-11-11', false, false),
   (111, 24, '2026-11-22', true, false)) v(u, k, d, photo, rej);
+insert into public.group_photo_votes (checkin_id, voter_id, vote) values
+  (tests.c(111, 21), tests.u(112), 'o'),
+  (tests.c(111, 22), tests.u(112), 'o'),
+  (tests.c(112, 22), tests.u(111), 'o'),
+  (tests.c(111, 24), tests.u(112), 'o');
 -- an archived group is never closed
 insert into public.groups (id, name, icon, color, commitment_name, commitment_icon, target_per_week, requires_photo, timezone, created_by, created_at, archived_at) values
   ('d3600000-0000-0000-0000-0000000000c4', 'Archivada', 'barbell', 'salvia', 'Gym', 'barbell', 3, false, 'America/Santiago', tests.u(131), timestamptz '2026-11-01 10:00 America/Santiago', now());
@@ -826,6 +863,7 @@ insert into public.groups (id, name, icon, color, commitment_name, commitment_ic
 insert into public.group_members (group_id, user_id, role, habit_id, joined_at, joined_on, counts_from) values
   ('d3600000-0000-0000-0000-0000000000c5', tests.u(132), 'admin', tests.h(132, 1), timestamptz '2026-11-09 10:00 America/Santiago', date '2026-11-09', date '2026-11-09'),
   ('d3600000-0000-0000-0000-0000000000c6', tests.u(133), 'admin', tests.h(133, 1), timestamptz '2026-11-09 10:00 Pacific/Auckland', date '2026-11-09', date '2026-11-09');
+select public.groups_backfill_retos();
 insert into public.checkins (habit_id, user_id, local_date) values
   (tests.h(132, 1), tests.u(132), date '2026-11-10'), (tests.h(133, 1), tests.u(133), date '2026-11-10'),
   (tests.h(132, 1), tests.u(132), date '2026-11-17'), (tests.h(133, 1), tests.u(133), date '2026-11-17');
@@ -919,7 +957,7 @@ select is((select array_agg(row(week_start, done, complied)::text order by week_
   array[row(date '2026-11-02', 0, false)::text, row(date '2026-11-02', 0, false)::text,
         row(date '2026-11-09', 2, true)::text, row(date '2026-11-09', 1, false)::text,
         row(date '2026-11-16', 1, false)::text, row(date '2026-11-16', 0, false)::text],
-  'N20 a photo commitment counts only non-rejected check-ins with a photo');
+  'N20 a photo commitment counts only check-ins whose photo reached the O minimum');
 select is((select members_counted from public.group_weeks where group_id = 'd3600000-0000-0000-0000-0000000000c5' and week_start = date '2026-11-09'), 1, 'N21 a week with its member counts');
 select is((select members_counted from public.group_weeks where group_id = 'd3600000-0000-0000-0000-0000000000c3' and week_start = date '2026-10-26'), 0, 'N22 a week with zero counted members is still closed');
 -- reads of the closed weeks
@@ -936,13 +974,13 @@ select is((select count(*)::int from public.group_history('d3600000-0000-0000-00
 select is((select count(*)::int from public.group_history('d3600000-0000-0000-0000-0000000000c1', 100000)), 4, 'O5 a huge limit is clamped');
 select is((select count(*)::int from public.group_history('d3600000-0000-0000-0000-0000000000c1', null)), 4, 'O6 a null limit means 12');
 select is((select array_agg(k order by k)::text from jsonb_object_keys((select to_jsonb(h) from public.group_history('d3600000-0000-0000-0000-0000000000c1') h limit 1)) k),
-  '{members_complied,members_counted,my_complied,requires_photo,target_per_week,week_start}', 'O7 group_history returns only the listed fields');
+  '{members_complied,members_counted,my_complied,requires_photo,retos,target_per_week,week_start}', 'O7 group_history returns only the listed fields');
 select is((select array_agg(row(username, done, target, complied)::text order by username) from public.group_week_detail('d3600000-0000-0000-0000-0000000000c1', date '2026-11-09')),
   array[row('g36_101', 3, 3, true)::text, row('g36_102', 3, 3, true)::text, row('g36_103', 1, 3, false)::text],
   'O8 group_week_detail lists the counted members only: the member who left during that week is not there');
 select is((select count(*)::int from public.group_week_detail('d3600000-0000-0000-0000-0000000000c1', date '2026-11-10')), 0, 'O9 a date that is not a closed week''s start has no detail');
 select is((select array_agg(k order by k)::text from jsonb_object_keys((select to_jsonb(d) from public.group_week_detail('d3600000-0000-0000-0000-0000000000c1', date '2026-11-09') d limit 1)) k),
-  '{avatar_path,avatar_preset,complied,display_name,done,target,user_id,username}', 'O10 group_week_detail returns only the listed fields');
+  '{avatar_path,avatar_preset,complied,display_name,done,retos,target,user_id,username}', 'O10 group_week_detail returns only the listed fields');
 select tests.login(105);
 select throws_ok($$ select * from public.group_history('d3600000-0000-0000-0000-0000000000c1') $$, 'P0001', 'group_not_found', 'O11 a removed member cannot read the history');
 reset role;
@@ -963,6 +1001,7 @@ insert into public.group_members (group_id, user_id, role, habit_id, joined_at, 
   ('d3600000-0000-0000-0000-0000000000e3', tests.u(156), 'admin', tests.h(156, 1), now() - interval '9 days', tests.today() - 9, tests.today() + 7),
   ('d3600000-0000-0000-0000-0000000000e3', tests.u(157), 'member', tests.h(157, 1), now() - interval '8 days', tests.today() - 8, tests.today() + 7),
   ('d3600000-0000-0000-0000-0000000000e3', tests.u(158), 'member', tests.h(158, 2), now() - interval '7 days', tests.today() - 7, tests.today() + 7);
+select public.groups_backfill_retos();
 -- the service role deletes the habits first (delete-account.ts), then scrubs the profile
 set local role service_role;
 select lives_ok($$ delete from public.habits where id = tests.h(153, 1) $$, 'P1 the service role may delete a linked habit (the link is cleared, account deletion goes on)');
@@ -990,19 +1029,19 @@ select is((select count(*)::int from public.group_week_results r where r.user_id
 -- 161 admin, 162 and 163 members of 'gf'; 164 admin, 165 and 166 members of the live group 'gl'.
 set local role authenticated;
 select tests.login(161);
-select tests.save('gf', public.create_group('Congelado', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(161, 1)));
+select tests.save('gf', tests.cg('Congelado', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(161, 1)));
 insert into t_codes select 'codef', public.create_group_invite(tests.g('gf'));
 select tests.login(162);
-select public.join_group((select code from t_codes where k = 'codef'), tests.h(162, 1));
+select tests.jg((select code from t_codes where k = 'codef'), tests.h(162, 1));
 select tests.login(163);
-select public.join_group((select code from t_codes where k = 'codef'), tests.h(163, 1));
+select tests.jg((select code from t_codes where k = 'codef'), tests.h(163, 1));
 select tests.login(164);
-select tests.save('gl', public.create_group('Vivo', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(164, 1)));
+select tests.save('gl', tests.cg('Vivo', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(164, 1)));
 insert into t_codes select 'codel', public.create_group_invite(tests.g('gl'));
 select tests.login(165);
-select public.join_group((select code from t_codes where k = 'codel'), tests.h(165, 1));
+select tests.jg((select code from t_codes where k = 'codel'), tests.h(165, 1));
 select tests.login(166);
-select public.join_group((select code from t_codes where k = 'codel'), tests.h(166, 1));
+select tests.jg((select code from t_codes where k = 'codel'), tests.h(166, 1));
 reset role;
 insert into public.checkins (id, habit_id, user_id, local_date, photo_path, created_at) values
   (tests.c(162, 1), tests.h(162, 1), tests.u(162), tests.today(), tests.p(162, 1), now() - interval '1 minute'),
@@ -1011,7 +1050,7 @@ insert into storage.objects (bucket_id, name) values ('proofs', tests.p(162, 1))
 set local role authenticated;
 select tests.login(161);
 select is((select count(*)::int from public.group_wall(tests.g('gf'))), 1, 'R1 before archiving the wall shows the check-in');
-select is((select done from public.group_board(tests.g('gf')) where user_id = tests.u(162)), 1, 'R2 and the board counts it');
+select is((select done::int from public.group_board(tests.g('gf')) where user_id = tests.u(162)), 1, 'R2 and the board counts it');
 select is((select count(*)::int from storage.objects where name = tests.p(162, 1)), 1, 'R3 and the fellow member reads the photo');
 select public.archive_group(tests.g('gf'));
 reset role;
@@ -1023,7 +1062,8 @@ set local role authenticated;
 select tests.login(161);
 select is((select array_agg(checkin_id) from public.group_wall(tests.g('gf'))), array[tests.c(162, 1)],
   'R4 an archived group''s wall is frozen: nothing created after archiving (163) and nothing dated after the archive day (162) appears');
-select is((select array_agg(row(user_id, done)::text order by user_id) from public.group_board(tests.g('gf'))),
+select is((select array_agg(row(user_id, done)::text order by user_id) from (
+    select user_id, done::int as done from public.group_board(tests.g('gf'))) b),
   array[row(tests.u(161), 0)::text, row(tests.u(162), 1)::text, row(tests.u(163), 0)::text], 'R5 the board of an archived group is frozen too');
 select tests.login(163);
 select is((select my_done from public.my_groups() where id = tests.g('gf')), 0, 'R6 my_groups is frozen: 163''s later check-in does not count');
@@ -1036,7 +1076,7 @@ update public.habits set visibility = 'private' where id = tests.h(162, 1);
 set local role authenticated;
 select tests.login(161);
 select is((select count(*)::int from public.group_wall(tests.g('gf'))), 0, 'R9 once the habit turns private the archived wall shows none of it');
-select is((select done from public.group_board(tests.g('gf')) where user_id = tests.u(162)), 0, 'R10 and the board shows 0');
+select is((select done::int from public.group_board(tests.g('gf')) where user_id = tests.u(162)), 0, 'R10 and the board shows 0');
 select is((select count(*)::int from public.group_detail(tests.g('gf')) where archived_at is not null and member_count = 3), 1, 'R11 group_detail of an archived group');
 -- a live group: the habit turns private behind the guard's back (service paths), then is unlinked, then the member leaves
 select tests.login(164);
@@ -1047,17 +1087,20 @@ update public.habits set visibility = 'private' where id = tests.h(165, 1);
 set local role authenticated;
 select tests.login(164);
 select is((select count(*)::int from public.group_wall(tests.g('gl'))), 0, 'R13 a habit that turned private disappears from the wall');
-select is((select done from public.group_board(tests.g('gl')) where user_id = tests.u(165)), 0, 'R14 from the board');
+select is((select done::int from public.group_board(tests.g('gl')) where user_id = tests.u(165)), 0, 'R14 from the board');
 select is((select count(*)::int from storage.objects where name = tests.p(165, 1)), 0, 'R15 and its photos stop opening');
 reset role;
 update public.habits set visibility = 'friends' where id = tests.h(165, 1);
 update public.group_members set habit_id = null where group_id = tests.g('gl') and user_id = tests.u(165);
+update public.group_member_retos l set habit_id = null from public.group_members m
+ where l.member_id = m.id and m.group_id = tests.g('gl') and m.user_id = tests.u(165);
 set local role authenticated;
 select tests.login(164);
 select is((select count(*)::int from public.group_wall(tests.g('gl'))), 0, 'R16 an unlinked member shows nothing on the wall');
-select is((select done from public.group_board(tests.g('gl')) where user_id = tests.u(165)), 0, 'R17 nor on the board');
+select is((select count(*)::int from public.group_board(tests.g('gl')) where user_id = tests.u(165)), 0, 'R17 an unlinked member is absent from the board');
 select tests.login(165);
 select is((select my_habit_id from public.my_groups() where id = tests.g('gl')), null, 'R17b my_groups answers a null my_habit_id');
+select is((select my_habit_ids from public.my_groups() where id = tests.g('gl')), '{}'::uuid[], 'R17c my_groups answers an empty my_habit_ids when nothing is linked');
 select tests.login(166);
 select public.leave_group(tests.g('gl'));
 reset role;
@@ -1079,13 +1122,14 @@ insert into public.groups (id, name, icon, color, commitment_name, commitment_ic
 insert into public.group_members (group_id, user_id, role, habit_id, joined_at, joined_on, counts_from) values
   ('d3600000-0000-0000-0000-0000000000f1', tests.u(167), 'admin', tests.h(167, 1), now() - interval '30 days', tests.today() - 30, public.groups_counts_from(tests.today() - 30)),
   ('d3600000-0000-0000-0000-0000000000f2', tests.u(168), 'admin', tests.h(168, 1), now() - interval '30 days', tests.today() - 30, public.groups_counts_from(tests.today() - 30));
+select public.groups_backfill_retos();
 insert into public.group_weeks (group_id, week_start, closed_at, commitment_name, target_per_week, requires_photo, members_counted, members_complied)
 values ('d3600000-0000-0000-0000-0000000000f1', tests.wk() - 7, now(), 'Viejo', 2, false, 1, 0);
 set local role authenticated;
 select tests.login(168);
 select is((select row(commitment_name, target_per_week, next_commitment_name, next_effective_from)::text from public.group_detail('d3600000-0000-0000-0000-0000000000f2')),
   row('Nuevo', 5, null::text, null::date)::text, 'S1 group_detail shows the commitment in effect today even if the close function has not run');
-select is((select target from public.group_board('d3600000-0000-0000-0000-0000000000f2') limit 1), 5, 'S2 so does the board');
+select is((select target::int from public.group_board('d3600000-0000-0000-0000-0000000000f2') limit 1), 5, 'S2 so does the board');
 select is((select target_per_week from public.my_groups() where id = 'd3600000-0000-0000-0000-0000000000f2'), 5, 'S3 and my_groups');
 select throws_ok($$ select public.set_group_commitment('d3600000-0000-0000-0000-0000000000f2', 'Otro', 'barbell', 3, false) $$, 'P0001', 'commitment_change_pending',
   'S4 a due change that cannot be applied yet (the week before is open) is never silently replaced');
@@ -1093,6 +1137,24 @@ select tests.login(167);
 select public.set_group_commitment('d3600000-0000-0000-0000-0000000000f1', 'Otro', 'barbell', 3, false);
 select is((select row(commitment_name, target_per_week, next_commitment_name, next_target_per_week)::text from public.group_detail('d3600000-0000-0000-0000-0000000000f1')),
   row('Nuevo', 5, 'Otro', 3)::text, 'S5 a due change is applied first, then the new one is stored as pending');
+
+-- ===================================================== T. my_habit_ids follows live retos
+reset role;
+set local role authenticated;
+select tests.login(169);
+select tests.save('gh', tests.cg('Dos retos', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(169, 1)));
+select tests.save('gh2', public.add_group_reto(tests.g('gh'), jsonb_build_object(
+  'kind', 'marca', 'name', 'Correr', 'icon', 'target', 'targetPerWeek', 2, 'requiresPhoto', false)));
+select public.link_group_reto(tests.g('gh2'), tests.h(169, 2));
+select public.archive_group_reto(tests.g('gh2'));
+reset role;
+update public.group_retos set archived_at = now() - interval '1 minute' where id = tests.g('gh2');
+set local role authenticated;
+select tests.login(169);
+select is((select my_habit_ids from public.my_groups() where id = tests.g('gh')), array[tests.h(169, 1)],
+  'T1 my_habit_ids drops the habit of a reto whose archive has taken effect');
+select is((select my_habit_id from public.my_groups() where id = tests.g('gh')), tests.h(169, 1),
+  'T2 my_habit_id stays on the remaining live linked habit');
 
 select * from finish();
 rollback;

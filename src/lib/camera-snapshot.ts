@@ -26,3 +26,23 @@ export function drawSnapshot(
   if (crop) ctx.drawImage(source, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, width, height);
   else ctx.drawImage(source, 0, 0, width, height);
 }
+
+type ImageCaptureLike = { takePhoto: () => Promise<Blob> };
+type ImageCaptureCtor = new (track: MediaStreamTrack) => ImageCaptureLike;
+
+/**
+ * Full-resolution still from the camera pipeline, when the browser exposes ImageCapture.
+ * A video frame is limited by the preview stream (often 640×480 in a WebView); takePhoto uses
+ * the sensor. Null when the API is missing or the capture fails, so the caller can fall back.
+ */
+export async function takeStillPhoto(track: MediaStreamTrack | undefined): Promise<Blob | null> {
+  if (!track) return null;
+  const Ctor = (globalThis as unknown as { ImageCapture?: ImageCaptureCtor }).ImageCapture;
+  if (!Ctor) return null;
+  try {
+    const blob = await new Ctor(track).takePhoto();
+    return blob && blob.size > 0 ? blob : null;
+  } catch {
+    return null;
+  }
+}

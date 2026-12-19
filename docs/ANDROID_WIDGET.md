@@ -1,4 +1,6 @@
-# Widget de Android "Hoy": despliegue y pruebas
+# Widgets de Android: despliegue y pruebas
+
+Hay cuatro widgets en el selector, todos con la misma cuenta y el mismo cache: **Kizuna: Hoy** (lista 4x2), **Kizuna: Progreso** (2x2), **Kizuna: Siguiente** (el habito pendiente) y **Kizuna: Barra** (4x1). Marcar en uno actualiza a los demas.
 
 Resumen tecnico: un modulo `android/widget` (Java, RemoteViews) habla con tres rutas publicas `/api/widget/{pair,today,checkin}` que se autentican con un token propio (`kzw_...`, guardado solo como sha256). Ver `android/README.md` para el lado Android.
 

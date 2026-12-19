@@ -3,6 +3,10 @@
     <color name="kz_widget_surface">#FFFFFF</color>
     <color name="kz_widget_ink">#111111</color>
     <color name="kz_widget_muted">#6F6F6F</color>
-    <!-- Brand color: identical in light and dark. -->
     <color name="kz_widget_accent">#5A5AC2</color>
+    <color name="kz_widget_track">#DDDDF0</color>
+    <color name="kz_widget_pill">#EFEFF9</color>
+    <color name="kz_widget_stroke">#E6E6E6</color>
+    <color name="kz_widget_outline">#8D8D8D</color>
+    <color name="kz_widget_on_accent">#FFFFFF</color>
 </resources>

@@ -19,6 +19,8 @@ import {
   normalizeStakeNote,
   validateAddItemInput,
   validateChallengeInput,
+  validateChallengeTerms,
+  type ChallengeTermsInput,
 } from "@/lib/challenge-form";
 import type { Frequency } from "@/domain/types";
 import { notify } from "@/lib/notify";
@@ -461,6 +463,26 @@ export async function withdrawChallengeItem(itemId: string): Promise<Result> {
   const { data, error } = await supabase.rpc("withdraw_challenge_item", { p_item_id: itemId });
   if (error) return { ok: false, error: mapError(error.message) };
   refreshWithProfile(typeof data === "string" ? data : undefined);
+  return { ok: true };
+}
+
+export async function updateChallenge(input: ChallengeTermsInput & { id: string }): Promise<Result> {
+  const valid = validateChallengeTerms(input);
+  if (!valid.ok) return valid;
+  if (typeof input.id !== "string" || !UUID.test(input.id)) return { ok: false, error: ERRORS.challenge_not_found };
+  const { supabase, uid } = await currentUser();
+  if (!uid) return { ok: false, error: NOT_AUTH };
+  const note = input.fineAmount > 0 ? null : normalizeStakeNote(input.stakeNote);
+  const { error } = await supabase.rpc("update_challenge", {
+    p_id: input.id,
+    p_frequency: input.frequency.type,
+    p_weeks: input.weeks,
+    p_fine: input.fineAmount,
+    p_stake_note: note ?? "",
+    ...(input.frequency.type === "weekly" ? { p_target: input.frequency.target } : {}),
+  });
+  if (error) return { ok: false, error: mapError(error.message) };
+  refresh(input.id);
   return { ok: true };
 }
 

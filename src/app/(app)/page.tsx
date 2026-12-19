@@ -1,7 +1,5 @@
-import { TZDate } from "@date-fns/tz";
 import { OfflineLink } from "@/components/OfflineLink";
 import { Archive, Plus } from "@phosphor-icons/react/dist/ssr";
-import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { redirect } from "next/navigation";
 import { CatAnimation } from "@/components/brand/CatAnimation";
@@ -21,7 +19,7 @@ import { TodayOfflineSection } from "@/components/TodayOfflineSection";
 import { ButtonLink } from "@/components/ui/Button";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { checkinDateAllowed } from "@/domain/checkin-window";
-import { addDays } from "@/domain/dates";
+import { addDays, formatInZone } from "@/domain/dates";
 import { buildToday } from "@/domain/today";
 import { hoyCatAssets } from "@/lib/motion/cat-animation";
 import { firstRunSteps } from "@/lib/first-run";
@@ -126,7 +124,7 @@ export default async function Home() {
     entry: todayLogs.readings[habitId]?.entry ?? null,
   });
   const allDone = view.total > 0 && view.doneCount === view.total;
-  const label = `Hoy · ${format(new TZDate(now, timeZone), "EEE d MMM", { locale: es })}`;
+  const label = `Hoy · ${formatInZone(now, timeZone, "EEE d MMM", { locale: es })}`;
   const chip = trips.ok
     ? tripChipForToday(
         trips.data.map((trip) => ({

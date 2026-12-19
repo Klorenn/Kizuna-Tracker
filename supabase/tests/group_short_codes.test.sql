@@ -18,6 +18,33 @@ create function tests.g(k text) returns uuid language sql stable security define
   select v from tests.ctx where ctx.k = $1 $f$;
 create temp table t_codes (k text, code text);
 grant all on t_codes to authenticated, anon, service_role;
+
+create function tests.cg(
+  p_name text, p_icon text, p_color text, p_description text,
+  p_cname text, p_cicon text, p_target integer, p_photo boolean, p_habit uuid
+) returns uuid language sql as $f$
+  select public.create_group(
+    p_name, p_icon, p_color, p_description,
+    jsonb_build_object('kind', 'marca', 'name', p_cname, 'icon', p_cicon, 'targetPerWeek', p_target, 'requiresPhoto', p_photo),
+    p_habit)
+$f$;
+create function tests.jg(p_code text, p_habit uuid) returns uuid language plpgsql security definer as $f$
+declare
+  gid uuid;
+  links jsonb;
+begin
+  select i.group_id into gid from public.group_invites i
+   where i.code = public.groups_normalize_code(p_code);
+  if gid is null then
+    return public.join_group(p_code, '[]'::jsonb);
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('reto_id', r.id, 'habit_id', p_habit) order by r.sort_order, r.created_at, r.id), '[]'::jsonb)
+    into links
+  from public.group_retos r
+  where r.group_id = gid and (r.archived_at is null or r.archived_at > now());
+  return public.join_group(p_code, links);
+end $f$;
+grant execute on function tests.cg(text,text,text,text,text,text,integer,boolean,uuid), tests.jg(text,uuid) to authenticated, anon, service_role;
 -- mints n codes one after the other (revoking each so the cap of five and the reuse rule do not interfere)
 create function tests.mint(gid uuid, n int) returns void language plpgsql as $f$
 begin
@@ -39,7 +66,7 @@ select tests.h(u, k), tests.u(u), 'H', 'barbell', 'daily' from generate_series(1
 -- ================================================== shape and alphabet of minted codes
 set local role authenticated;
 select tests.login(1);
-select tests.save('g', public.create_group('Codigos', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(1, 1)));
+select tests.save('g', tests.cg('Codigos', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(1, 1)));
 select tests.mint(tests.g('g'), 200);
 reset role;
 select is((select count(*)::int from t_codes), 200, 'A1 200 codes minted');
@@ -70,19 +97,19 @@ select is(public.group_invite_preview(v) ->> 'name', 'Codigos', 'C1 the preview 
 select is(public.group_invite_preview(v), null, 'C2 the preview answers null without an error for [' || coalesce(v, 'null') || ']')
   from unnest(array['K7QM4PX', 'K7QM4PXDA', 'K7QM4PX0', 'K7QM4PXI', 'K7QM4PXO', 'K7QM4PX1', 'K7QM4PXl', 'K7QM4PXL', 'K7QM4PXo', 'K7QM4PXi', E'\uFF2B7QM4PXD', repeat(' ', 100) || 'K7QM4PXD', 'K7QM-4P-XD', 'K7QM4PX!', '', '   ', '-', 'ZZZZZZZZ', repeat('a', 32), null]) v;
 select is((select array_agg(k order by k)::text from jsonb_object_keys(public.group_invite_preview('k7qm-4pxd')) k),
-  '{color,commitment_icon,commitment_name,full,icon,member_count,name,requires_photo,target_per_week}', 'C3 the preview keys are unchanged');
+  '{color,commitment_icon,commitment_name,full,icon,member_count,name,requires_photo,retos,target_per_week}', 'C3 the preview keys are unchanged');
 reset role;
 set local role authenticated;
 select tests.login(2);
-select is(public.join_group(v, tests.h(2, 1)), null, 'C4 join_group: null (not found) for [' || v || ']')
+select is(tests.jg(v, tests.h(2, 1)), null, 'C4 join_group: null (not found) for [' || v || ']')
   from unnest(array['K7QM4PX', 'K7QM4PXDA', 'K7QM4PX0', 'K7QM4PXI', 'K7QM-4P-XD', '', '   ', 'ZZZZZZZZ', repeat('a', 32)]) v;
-select is(public.join_group(null, tests.h(2, 1)), null, 'C5 a null code is null too');
+select is(tests.jg(null, tests.h(2, 1)), null, 'C5 a null code is null too');
 reset role;
 select is((select count(*)::int from public.group_join_attempts where user_id = tests.u(2)), 10, 'C5b each of those ten recorded one attempt');
 delete from public.group_join_attempts;
 set local role authenticated;
 select tests.login(2);
-select tests.save('joined', public.join_group(' k7qm-4pxd ', tests.h(2, 1)));
+select tests.save('joined', tests.jg(' k7qm-4pxd ', tests.h(2, 1)));
 select is(tests.g('joined'), tests.g('g'), 'C6 join_group accepts a typed code: lower case, hyphen, spaces');
 reset role;
 select is((select uses from public.group_invites where code = 'K7QM4PXD'), 1, 'C7 and it consumes the canonical invite');
@@ -90,7 +117,7 @@ select is((select uses from public.group_invites where code = 'K7QM4PXD'), 1, 'C
 -- ================================================== create_group_invite: old shape retired, reuse, removal rule (group 2, admin 3)
 set local role authenticated;
 select tests.login(3);
-select tests.save('g2', public.create_group('Segundo', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(3, 1)));
+select tests.save('g2', tests.cg('Segundo', 'barbell', 'salvia', null, 'Gym', 'barbell', 3, false, tests.h(3, 1)));
 reset role;
 insert into public.group_invites (code, group_id, created_by, max_uses) values (repeat('c', 32), tests.g('g2'), tests.u(3), 40);
 set local role authenticated;
@@ -105,18 +132,18 @@ select tests.login(3);
 select is(public.create_group_invite(tests.g('g2')), (select code from t_codes where k = 'g2a'), 'D4 a valid short invite is reused');
 select is(public.create_group_invite(tests.g('g2')), (select code from t_codes where k = 'g2a'), 'D5 every time');
 select tests.login(4);
-select public.join_group((select code from t_codes where k = 'g2a'), tests.h(4, 1));
+select tests.jg((select code from t_codes where k = 'g2a'), tests.h(4, 1));
 select tests.login(3);
 select public.remove_group_member(tests.g('g2'), tests.u(4));
 select tests.login(4);
-select is(public.join_group((select code from t_codes where k = 'g2a'), tests.h(4, 1)), null,
+select is(tests.jg((select code from t_codes where k = 'g2a'), tests.h(4, 1)), null,
   'D6 a removed member cannot come back with the code made before the removal');
 select tests.login(3);
 insert into t_codes select 'g2b', public.create_group_invite(tests.g('g2'));
 select isnt((select code from t_codes where k = 'g2b'), (select code from t_codes where k = 'g2a'), 'D7 after a removal a new short code is minted');
 select matches((select code from t_codes where k = 'g2b'), '^[2-9A-HJ-NP-Z]{8}$', 'D8 in the new shape');
 select tests.login(4);
-select lives_ok(format($$ select public.join_group(%L, tests.h(4, 1)) $$, lower((select code from t_codes where k = 'g2b'))), 'D9 the new code lets them in again, typed in lower case');
+select lives_ok(format($$ select tests.jg(%L, tests.h(4, 1)) $$, lower((select code from t_codes where k = 'g2b'))), 'D9 the new code lets them in again, typed in lower case');
 
 -- ================================================== failing cases stay null for anon; revoke unchanged
 reset role;
@@ -144,7 +171,7 @@ reset role;
 
 -- ================================================== grants and helpers
 select ok(has_function_privilege('service_role', 'public.group_invite_preview(text)', 'execute') and not has_function_privilege('anon', 'public.group_invite_preview(text)', 'execute') and not has_function_privilege('authenticated', 'public.group_invite_preview(text)', 'execute'), 'F1 the preview is service_role only');
-select ok(has_function_privilege('authenticated', 'public.join_group(text,uuid)', 'execute') and not has_function_privilege('anon', 'public.join_group(text,uuid)', 'execute'), 'F2 join_group keeps its grants');
+select ok(has_function_privilege('authenticated', 'public.join_group(text,jsonb)', 'execute') and not has_function_privilege('anon', 'public.join_group(text,jsonb)', 'execute'), 'F2 join_group keeps its grants');
 select is((select bool_or(has_function_privilege(r, p, 'execute')) from unnest(array['public.groups_normalize_code(text)', 'public.groups_random_invite_code()']) p, unnest(array['anon', 'authenticated', 'public']) r),
   false, 'F3 the new helpers are not callable by clients');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef
