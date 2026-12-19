@@ -12,10 +12,10 @@ import {
   SHELL_PATHS,
 } from '@/lib/sw-cache'
 
-const req = (url: string, sameOrigin = true, destination = '', mode = 'cors') => ({
+const req = (url: string, sameOrigin = true, destination = '', mode = 'cors', headers?: HeadersInit) => ({
   url: new URL(url),
   sameOrigin,
-  request: { destination, mode } as unknown as Request,
+  request: { destination, mode, headers: new Headers(headers) } as unknown as Request,
 })
 
 const navigate = (path: string, sameOrigin = true) => req(`https://kizuna.app${path}`, sameOrigin, 'document', 'navigate')
@@ -147,6 +147,8 @@ describe('isOfflineShell (document navigations for the authenticated shell)', ()
     expect(isOfflineShell(navigate('/resumen?mes=2024-01'))).toBe(false)
     expect(isOfflineShell(navigate('/perfil/ajustes?x=1'))).toBe(false)
     expect(isOfflineShell(req('https://kizuna.app/', true, 'document', 'cors'))).toBe(false)
+    expect(isOfflineShell(req('https://kizuna.app/perfil', true, '', 'cors', { Accept: 'text/html' }))).toBe(true)
+    expect(isOfflineShell(req('https://kizuna.app/perfil', true, '', 'cors', { Accept: 'text/html', RSC: '1' }))).toBe(false)
     expect(isOfflineShell(navigate('/login'))).toBe(false)
     expect(isOfflineShell(navigate('/admin'))).toBe(false)
     expect(isOfflineShell(navigate('/perfil/otro'))).toBe(false)

@@ -46,23 +46,27 @@ export function FriendRequestRow({
             <span className="truncate font-mono text-[13px] text-muted">@{username}</span>
           </span>
         </OfflineLink>
+      </div>
+      <div className="flex gap-2">
         <button
           type="button"
           disabled={busy}
           aria-label={`Rechazar a ${displayName}`}
           onClick={() => respond(false)}
-          className="flex size-11 shrink-0 items-center justify-center rounded-full border-[1.5px] border-accent text-accent transition-colors duration-[120ms] hover:bg-accent-soft disabled:opacity-50"
+          className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border-[1.5px] border-accent px-3 text-small font-medium text-accent transition-colors duration-[120ms] hover:bg-accent-soft disabled:opacity-50"
         >
-          <X size={20} weight="light" aria-hidden />
+          <X size={18} weight="light" aria-hidden />
+          Rechazar
         </button>
         <button
           type="button"
           disabled={busy}
           aria-label={`Aceptar a ${displayName}`}
           onClick={() => respond(true)}
-          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-colors duration-[120ms] hover:bg-accent-hover disabled:opacity-50"
+          className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-accent px-3 text-small font-medium text-on-accent transition-colors duration-[120ms] hover:bg-accent-hover disabled:opacity-50"
         >
-          <Check size={20} weight="light" aria-hidden />
+          <Check size={18} weight="light" aria-hidden />
+          Aceptar
         </button>
       </div>
       {error ? (

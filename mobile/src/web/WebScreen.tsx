@@ -1,9 +1,11 @@
+import NetInfo from "@react-native-community/netinfo";
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, Linking } from "react-native";
 import type { WebView } from "react-native-webview";
 import { useLogout } from "../auth/use-logout";
+import { hoyLink } from "../hoy/online";
 import { pokeHoySync } from "../hoy/poke";
 import { env } from "../lib/env";
 import { supabase } from "../lib/supabase";
@@ -12,7 +14,7 @@ import { requestWebSession } from "./handoff";
 import { nativeUserAgentName } from "./policy";
 import { useWebHandoff } from "./use-web-handoff";
 import { readShellDocument, saveShellDocument } from "./shell-store";
-import { clearWebLinked, isWebLinked, markWebLinked, offlineStartUrl, rememberLastShellUrl } from "./web-session-state";
+import { clearWebLinked, isWebLinked, markWebLinked, rememberLastShellUrl, wasWebLinked } from "./web-session-state";
 import { useSession } from "../auth/session";
 import { WebScreenView } from "./WebScreenView";
 
@@ -32,12 +34,29 @@ export function WebScreen({ path }: { path: string }) {
   const readShell = useCallback((url: string) => readShellDocument(url, origin), [origin]);
   const onShellDocument = useCallback((url: string, html: string) => saveShellDocument(url, origin, html), [origin]);
   const userId = useSession().session?.user.id ?? "";
+  const [offlineNow, setOfflineNow] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const apply = (state: { isConnected: boolean | null; isInternetReachable?: boolean | null }) => {
+      if (!alive) return;
+      const link = hoyLink(state);
+      if (link !== null) setOfflineNow(link === false);
+    };
+    void NetInfo.fetch().then(apply);
+    const sub = NetInfo.addEventListener(apply);
+    return () => {
+      alive = false;
+      sub();
+    };
+  }, []);
   const { state, onLoginLanding, onWebSignedOut, onPage, retry } = useWebHandoff(path, {
     request,
+    hold: offlineNow === null,
+    offlineNow: offlineNow === true,
     // the WebView already holds this user's web session: no new handoff (each one mints a session on the server)
     direct: () => (isWebLinked(userId) ? `${env().apiUrl}${path}` : null),
-    // no network at start: last shell path if we have one, else Hoy; cookies + offline SW copy
-    offline: () => offlineStartUrl(env().apiUrl, userId),
+    // no network: the tab that was asked for, from the copy saved on this phone
+    offline: () => (wasWebLinked(userId) || isWebLinked(userId) ? `${env().apiUrl}${path}` : null),
     onLinked: () => markWebLinked(userId),
     onStale: clearWebLinked,
   });
@@ -87,7 +106,16 @@ export function WebScreen({ path }: { path: string }) {
         rememberLastShellUrl(url, origin);
         onPage();
         try {
-          if (new URL(url).pathname === "/") pokeHoySync();
+          const pathname = new URL(url).pathname;
+          if (pathname === "/") {
+            pokeHoySync();
+            // leaving a tab for Hoy while offline: native Hoy, so a check still works
+            if (path.split("?")[0] !== "/") {
+              void NetInfo.fetch().then((state) => {
+                if (hoyLink(state) === false) router.replace("/");
+              });
+            }
+          }
         } catch {
           // a bad URL is already refused by the WebView policy
         }
@@ -96,6 +124,7 @@ export function WebScreen({ path }: { path: string }) {
       onBackReply={backBridge.reply}
       readShell={readShell}
       onShellDocument={onShellDocument}
+      deviceOffline={offlineNow === true || (state.kind === "ready" && state.offline === true)}
     />
   );
 }

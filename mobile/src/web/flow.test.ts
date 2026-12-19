@@ -46,6 +46,13 @@ describe("useWebHandoff", () => {
     await act(async () => undefined);
     expect(result.current.state).toEqual({ kind: "offline" });
   });
+  it("when the phone is already offline, opens the saved tab and never asks for a handoff", async () => {
+    const d = { ...make([link(1)]), offlineNow: true, offline: () => "https://kizuna.example/perfil" };
+    const { result } = await run(d as never);
+    await act(async () => undefined);
+    expect(d.request).not.toHaveBeenCalled();
+    expect(result.current.state).toEqual({ kind: "ready", url: "https://kizuna.example/perfil", offline: true });
+  });
   it("landing on /login the first time fetches ONE fresh link; the second time shows Sesión web expirada", async () => {
     const d = make([link(1), link(2)]);
     const { result } = await run(d);

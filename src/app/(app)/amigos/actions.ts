@@ -21,6 +21,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function refresh() {
   revalidatePath("/amigos");
   revalidatePath("/amigos/explorar");
+  revalidatePath("/notificaciones");
+}
+
+async function clearFriendRequestNotice(supabase: Client, fromId: string) {
+  try {
+    await supabase.from("notifications").delete().eq("type", "friend_request").contains("payload", { from_id: fromId });
+  } catch {
+    // the friendship answer already succeeded; a leftover notice is rewritten on the list
+  }
 }
 
 async function currentUserId() {
@@ -143,6 +152,7 @@ export async function acceptFriendRequestFrom(userId: string): Promise<Result> {
     .select("id");
   if (error) return { ok: false, error: GENERIC };
   if (!data || data.length === 0) return { ok: false, error: "Esta solicitud ya no existe." };
+  await clearFriendRequestNotice(auth.supabase, userId);
   await notifyAccepted(auth.supabase, auth.userId, userId);
   refresh();
   return { ok: true };
@@ -171,6 +181,7 @@ async function dropPending(userId: string, side: "sent" | "received"): Promise<R
     .select("id");
   if (error) return { ok: false, error: GENERIC };
   if (!data || data.length === 0) return { ok: false, error: "Esta solicitud ya no existe." };
+  if (side === "received") await clearFriendRequestNotice(auth.supabase, userId);
   refresh();
   return { ok: true };
 }
@@ -185,11 +196,14 @@ export async function respondFriendRequest(id: string, accept: boolean): Promise
         .eq("id", id)
         .eq("status", "pending")
         .select("id,requester_id")
-    : await supabase.from("friendships").delete().eq("id", id).eq("status", "pending").select("id");
+    : await supabase.from("friendships").delete().eq("id", id).eq("status", "pending").select("id,requester_id");
   if (error) return { ok: false, error: GENERIC };
   if (!data || data.length === 0) return { ok: false, error: "Esta solicitud ya no existe." };
-  const requesterId = accept ? (data[0] as { requester_id?: string }).requester_id : undefined;
-  if (requesterId && requesterId !== uid) await notifyAccepted(supabase, uid, requesterId);
+  const requesterId = (data[0] as { requester_id?: string }).requester_id;
+  if (requesterId && requesterId !== uid) {
+    await clearFriendRequestNotice(supabase, requesterId);
+    if (accept) await notifyAccepted(supabase, uid, requesterId);
+  }
   refresh();
   return { ok: true };
 }

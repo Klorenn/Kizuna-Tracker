@@ -51,7 +51,8 @@ export function parseShellChunk(data: unknown, pageUrl: unknown, origin: string)
   if (o.c.length > SHELL_CHUNK_CHARS) return null;
   const page = shellPathOf(pageUrl, origin);
   const posted = shellPathOf(o.u, origin);
-  if (!page || !posted || page !== posted) return null;
+  // the open page, or another shell tab warmed from it (Perfil while sitting on Hoy)
+  if (!page || !posted) return null;
   return { url: `${origin}${posted}`, index: o.i, total: o.n, chunk: o.c };
 }
 
@@ -73,4 +74,9 @@ export function createShellAssembler(): (chunk: ShellChunk) => string | null {
  * cannot take the whole document at once). Prefers the service-worker copy (the raw
  * response); falls back to the live document. Ends with `true` so the WebView evaluates it.
  */
-export const SHELL_CAPTURE_JS = `(function(){try{if(location.protocol!=="https:"||!window.ReactNativeWebView)return;var send=function(html){if(!html||html.indexOf("data-theme=")<0||html.indexOf("net::ERR_")>=0||html.length>${SHELL_MAX_CHARS})return;var n=Math.ceil(html.length/${SHELL_CHUNK_CHARS});if(n<1||n>${SHELL_MAX_CHUNKS})return;for(var i=0;i<n;i++){window.ReactNativeWebView.postMessage(JSON.stringify({t:${JSON.stringify(SHELL_TYPE)},i:i,n:n,u:location.href,c:html.slice(i*${SHELL_CHUNK_CHARS},(i+1)*${SHELL_CHUNK_CHARS})}));}};var fromDom=function(){var root=document.documentElement;if(root)send("<!DOCTYPE html>"+root.outerHTML);};if(typeof caches==="undefined"||!caches.match){fromDom();return;}caches.match(location.href).then(function(res){if(!res||!res.ok){fromDom();return;}return res.text().then(function(t){if(t&&t.indexOf("data-theme=")>=0)send(t);else fromDom();});}).catch(fromDom);}catch(e){}})();true;`;
+export const SHELL_CAPTURE_JS = `(function(){try{if(location.protocol!=="https:"||!window.ReactNativeWebView)return;var send=function(html,href){if(!html||html.indexOf("data-theme=")<0||html.indexOf("net::ERR_")>=0||html.length>${SHELL_MAX_CHARS})return;var n=Math.ceil(html.length/${SHELL_CHUNK_CHARS});if(n<1||n>${SHELL_MAX_CHUNKS})return;for(var i=0;i<n;i++){window.ReactNativeWebView.postMessage(JSON.stringify({t:${JSON.stringify(SHELL_TYPE)},i:i,n:n,u:href||location.href,c:html.slice(i*${SHELL_CHUNK_CHARS},(i+1)*${SHELL_CHUNK_CHARS})}));}};var fromDom=function(){var root=document.documentElement;if(root)send("<!DOCTYPE html>"+root.outerHTML,location.href);};if(typeof caches==="undefined"||!caches.match){fromDom();return;}caches.match(location.href).then(function(res){if(!res||!res.ok){fromDom();return;}return res.text().then(function(t){if(t&&t.indexOf("data-theme=")>=0)send(t,location.href);else fromDom();});}).catch(fromDom);}catch(e){}})();true;`;
+
+/** Tabs warmed after a paint so Perfil, Retos and Resumen exist on disk before the signal drops. */
+export const SHELL_TAB_PATHS = ["/", "/amigos", "/retos", "/resumen", "/perfil"] as const;
+
+export const SHELL_WARM_JS = `(function(){try{if(location.protocol!=="https:"||!window.ReactNativeWebView||navigator.onLine===false)return;var paths=${JSON.stringify([...SHELL_TAB_PATHS])};var send=function(html,href){if(!html||html.indexOf("data-theme=")<0||html.indexOf("net::ERR_")>=0||html.length>${SHELL_MAX_CHARS})return;var n=Math.ceil(html.length/${SHELL_CHUNK_CHARS});if(n<1||n>${SHELL_MAX_CHUNKS})return;for(var i=0;i<n;i++){window.ReactNativeWebView.postMessage(JSON.stringify({t:${JSON.stringify(SHELL_TYPE)},i:i,n:n,u:href,c:html.slice(i*${SHELL_CHUNK_CHARS},(i+1)*${SHELL_CHUNK_CHARS})}));}};var next=function(i){if(i>=paths.length)return;var path=paths[i];if(path===location.pathname){next(i+1);return;}fetch(path,{credentials:"include",headers:{Accept:"text/html"}}).then(function(res){if(!res.ok)return "";return res.text();}).then(function(html){if(html)send(html,location.origin+path);}).catch(function(){}).then(function(){next(i+1);});};next(0);}catch(e){}})();true;`;

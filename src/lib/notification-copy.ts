@@ -73,6 +73,28 @@ const REASONS: Record<string, string> = {
   other: 'otro motivo',
 }
 
+export type FriendRequestRelation = 'pending' | 'accepted' | 'gone'
+
+/** In-app copy for a friend request after checking whether it is still waiting for an answer. */
+export function friendRequestNotice(payload: Record<string, unknown>, relation: FriendRequestRelation): NotificationView {
+  const pending = notificationView('friend_request', payload)
+  if (relation === 'pending') return pending
+  const name = str(payload.from_name)
+  const username = str(payload.from_username)
+  if (relation === 'accepted') {
+    return {
+      title: name ? `Ya son amigos con ${name}` : 'Ya son amigos',
+      body: username ? `@${username}` : 'La solicitud ya fue aceptada.',
+      url: username ? `/@${username}` : '/amigos',
+    }
+  }
+  return {
+    title: name ? `La solicitud de ${name} ya no está` : 'Esta solicitud ya no está',
+    body: 'No hay nada que aceptar o rechazar.',
+    url: '/amigos',
+  }
+}
+
 /** Spanish copy (neutral, "tú") for a notification row; shared by the push payload and the list screen. */
 export function notificationView(type: string, payload: Record<string, unknown>): NotificationView {
   switch (type) {
@@ -82,7 +104,8 @@ export function notificationView(type: string, payload: Record<string, unknown>)
       return {
         title: name ? `${name} quiere ser tu amigo` : 'Tienes una solicitud de amistad',
         body: username ? `@${username}` : 'Revisa tus solicitudes en Amigos.',
-        url: '/amigos',
+        // Query distinta de /amigos: el prefetch de la pestaña no puede servir la copia de antes de la solicitud.
+        url: '/amigos?solicitudes=1',
       }
     }
     case 'friend_accepted': {

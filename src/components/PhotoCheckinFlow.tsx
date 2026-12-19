@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import Loading from "@/app/(app)/loading";
+import { HoyLoading } from "@/components/HoyLoading";
 import LoggerLoading from "@/app/(app)/habitos/[id]/entrenamiento/loading";
 import { habitStreak } from "@/app/(app)/habitos/[id]/foto/actions";
 import { localDate } from "@/domain/dates";
@@ -63,7 +63,7 @@ export function PhotoCheckinFlow({
 
   return (
     <>
-      {leaving ? leaving === "/" ? <Loading /> : <LoggerLoading /> : celebrate ? null : blob ? (
+      {leaving ? leaving === "/" ? <HoyLoading /> : <LoggerLoading /> : celebrate ? null : blob ? (
         <PhotoReview
           blob={blob}
           field={itemId ? "itemId" : "habitId"}

@@ -5,7 +5,11 @@
  * fallback, and is dropped on sign-out (CLEAR_CACHES). Everything else (RSC payloads, /api,
  * Supabase and signed photo URLs) goes straight to the network and is never stored on the device.
  */
-export type CacheMatch = { url: URL; sameOrigin: boolean; request: Pick<Request, 'destination'> & Partial<Pick<Request, 'mode'>> }
+export type CacheMatch = {
+  url: URL
+  sameOrigin: boolean
+  request: Pick<Request, 'destination'> & Partial<Pick<Request, 'mode' | 'headers'>>
+}
 
 export function isStaticAsset({ url, sameOrigin, request }: CacheMatch): boolean {
   if (!sameOrigin) return false
@@ -111,14 +115,23 @@ export function isShellPathname(pathname: string): boolean {
   return SHELL_PATH_PATTERNS.some((re) => re.test(pathname))
 }
 
-/** Authenticated shell opened as a page (not an RSC or data request). */
+function header(request: CacheMatch['request'], name: string): string | null {
+  try {
+    return request.headers?.get(name) ?? null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Authenticated shell HTML: a document navigation, or a same-origin warmup fetch that asks for HTML.
+ * RSC / prefetch flights stay on the network: they are not a page the person can open offline.
+ */
 export function isOfflineShell({ url, sameOrigin, request }: CacheMatch): boolean {
-  return (
-    sameOrigin &&
-    request.mode === 'navigate' &&
-    url.search === '' &&
-    isShellPathname(url.pathname)
-  )
+  if (!sameOrigin || url.search !== '' || !isShellPathname(url.pathname)) return false
+  if (header(request, 'RSC') || header(request, 'Next-Router-Prefetch') || header(request, 'Next-Router-State-Tree')) return false
+  if (request.mode === 'navigate') return true
+  return (header(request, 'Accept') ?? '').includes('text/html')
 }
 
 /** @deprecated Prefer isOfflineShell; Hoy-only matcher kept for older tests and call sites. */

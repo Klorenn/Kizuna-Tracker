@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 import { addDays, formatInZone, localDate } from "@/domain/dates";
-import { notificationView } from "@/lib/notification-copy";
+import { friendRequestNotice, notificationView } from "@/lib/notification-copy";
 import { createServerClient } from "@/lib/supabase/server";
 import { getViewer, viewerMissingDestination } from "@/lib/viewer";
 
@@ -41,12 +41,27 @@ export default async function NotificacionesPage() {
   const supabase = await createServerClient();
   const tz = viewer.timezone;
 
-  const { data } = await supabase
-    .from("notifications")
-    .select("id,type,payload,read_at,created_at")
-    .order("created_at", { ascending: false })
-    .limit(60);
+  const [{ data }, friendshipsRes] = await Promise.all([
+    supabase.from("notifications").select("id,type,payload,read_at,created_at").order("created_at", { ascending: false }).limit(60),
+    supabase.from("friendships").select("requester_id,addressee_id,status").limit(1000),
+  ]);
   const rows: Row[] = data ?? [];
+  const friendships = friendshipsRes.data ?? [];
+  const incomingFrom = new Set(
+    friendships.filter((f) => f.status === "pending" && f.addressee_id === viewer.id).map((f) => f.requester_id),
+  );
+  const friendIds = new Set(
+    friendships
+      .filter((f) => f.status === "accepted")
+      .map((f) => (f.requester_id === viewer.id ? f.addressee_id : f.requester_id)),
+  );
+  const viewOf = (r: Row) => {
+    const payload = r.payload && typeof r.payload === "object" ? (r.payload as Record<string, unknown>) : {};
+    if (r.type !== "friend_request") return notificationView(r.type, payload);
+    const from = typeof payload.from_id === "string" ? payload.from_id : null;
+    const relation = from && incomingFrom.has(from) ? "pending" : from && friendIds.has(from) ? "accepted" : "gone";
+    return friendRequestNotice(payload, relation);
+  };
 
   const today = localDate(new Date(), tz);
   const weekAgo = addDays(today, -6);
@@ -87,8 +102,7 @@ export default async function NotificacionesPage() {
             <Card className="px-4 py-1">
               <ul>
                 {g.items.map((r) => {
-                  const payload = r.payload && typeof r.payload === "object" ? (r.payload as Record<string, unknown>) : {};
-                  const view = notificationView(r.type, payload);
+                  const view = viewOf(r);
                   const Icon = ICONS[r.type as keyof typeof ICONS] ?? Bell;
                   return (
                     <li key={r.id} className="flex items-start border-line [&:not(:last-child)]:border-b">

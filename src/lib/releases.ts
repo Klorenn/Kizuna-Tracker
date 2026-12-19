@@ -38,6 +38,22 @@ export const CHANGE_TYPE_LABEL: Readonly<Record<ChangeType, string>> = {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.0.16',
+    date: '2026-12-19',
+    kind: 'version',
+    title: 'Pestañas sin conexión y solicitudes de amistad',
+    changes: [
+      { type: 'improved', text: 'Sin conexión, Amigos, Retos, Resumen y Perfil abren la copia que ya quedó guardada en el teléfono.' },
+      { type: 'improved', text: 'Mientras hay red, la app deja listas esas pestañas para la próxima vez que no haya señal.' },
+      { type: 'fixed', text: 'Una solicitud de amistad abre Amigos en Solicitudes, con Aceptar y Rechazar a la vista.' },
+      { type: 'fixed', text: 'Si la solicitud ya se aceptó o ya no está, el aviso lo dice y no deja un botón que no sirve.' },
+    ],
+    internal: [
+      'Nativo 1.1.13 (versionCode 19): NetInfo marca __KIZUNA_OFFLINE__, SHELL_WARM_JS guarda las cinco pestañas, y Hoy offline vuelve a Hoy nativo.',
+      'Se quitaron loading.tsx de las pestañas para que el HTML cacheado sea la pantalla completa. ShellWarmup pide Accept: text/html.',
+    ],
+  },
+  {
     version: '0.0.15',
     date: '2026-12-19',
     kind: 'version',

@@ -5,6 +5,7 @@ describe("mapWebPath", () => {
     expect(mapWebPath("/retos/123", 7)).toBe("/?path=%2Fretos%2F123&n=7");
     expect(mapWebPath("/habitos/3f2a-bc", 7)).toBe("/?path=%2Fhabitos%2F3f2a-bc&n=7");
     expect(mapWebPath("/grupos/9f1c2b3a?seccion=fondo", 1)).toBe("/?path=%2Fgrupos%2F9f1c2b3a%3Fseccion%3Dfondo&n=1");
+    expect(mapWebPath("/amigos?solicitudes=1", 1)).toBe("/?path=%2Famigos%3Fsolicitudes%3D1&n=1");
     expect(mapWebPath("/", 2)).toBe("/?path=%2F&n=2");
   });
   it("the nonce defaults to the clock", () => {

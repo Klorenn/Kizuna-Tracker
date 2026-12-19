@@ -28,7 +28,7 @@ describe('safeInternalPath', () => {
     expect(safeInternalPath('/auth/native-handoff?token_hash=H&next=%2F')).toBeNull()
   })
   it('accepts the page prefixes of the app', () => {
-    for (const p of ['/amigos', '/deudas', '/grupos', '/habitos/1', '/libros', '/listo', '/metas', '/notificaciones', '/perfil/ajustes', '/registros/1/time', '/resumen', '/retos', '/series']) expect(safeInternalPath(p)).toBe(p)
+    for (const p of ['/amigos', '/amigos?solicitudes=1', '/deudas', '/grupos', '/habitos/1', '/libros', '/listo', '/metas', '/notificaciones', '/perfil/ajustes', '/registros/1/time', '/resumen', '/retos', '/series']) expect(safeInternalPath(p)).toBe(p)
   })
   it('rejects non-strings', () => {
     for (const p of [null, undefined, 42, {}, ['/x']]) expect(safeInternalPath(p)).toBeNull()

@@ -172,6 +172,12 @@ describe("WebScreenView", () => {
     expect(screen.getByText("Sin conexión")).toBeTruthy();
     jest.useRealTimers();
   });
+  it("marks the page offline so a tab tap hard-navigates to the saved copy", async () => {
+    const injectJavaScript = jest.fn();
+    const webRef = { current: { injectJavaScript } as unknown as WebView };
+    await render(<WebScreenView {...base} webRef={webRef} deviceOffline state={{ kind: "ready", url: `${O}/perfil`, offline: true }} />);
+    expect(injectJavaScript).toHaveBeenCalledWith("window.__KIZUNA_OFFLINE__=true;true;");
+  });
   it("offline cold start opens the saved document and never requests the network", async () => {
     const html = `<!DOCTYPE html><html data-theme="light"><body>Hoy</body></html>`;
     await render(<WebScreenView {...base} readShell={(url) => (url === `${O}/` ? html : null)} state={{ kind: "ready", url: `${O}/`, offline: true }} />);

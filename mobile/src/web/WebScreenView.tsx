@@ -5,7 +5,7 @@ import type { AndroidWebViewProps, WebViewErrorEvent, WebViewMessageEvent } from
 import { useTheme } from "../theme/ThemeProvider";
 import type { HandoffState } from "./use-web-handoff";
 import { decideNavigation, isExpiredLanding, isWebSignedOut, parseBackReply } from "./policy";
-import { SHELL_CAPTURE_JS, createShellAssembler, parseShellChunk } from "./shell-document";
+import { SHELL_CAPTURE_JS, SHELL_WARM_JS, createShellAssembler, parseShellChunk } from "./shell-document";
 
 // The package types intersect the iOS, Android and Windows props, which makes literal props (false, "never") unassignable;
 // the app is Android only, so the component is typed by its Android props.
@@ -41,6 +41,8 @@ type Props = {
   readShell?: (url: string) => string | null;
   /** a confirmed paint posted its document; kept on the device for the next offline open */
   onShellDocument?: (url: string, html: string) => void;
+  /** NetInfo says the phone cannot reach the internet: tab taps must hard-navigate to the saved copy */
+  deviceOffline?: boolean;
 };
 
 const MESSAGE: Partial<Record<HandoffState["kind"], { title: string; body?: string }>> = {
@@ -69,7 +71,7 @@ function Message({ copy, onRetry }: { copy: { title: string; body?: string }; on
  * only the back call, when the button is pressed, and the shell capture after a confirmed paint.
  * No file access, no mixed content, no extra windows.
  */
-export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, onExternal, onPair, onNative, onLoginLanding, onSignedOut, onNavigate, onCanGoBack, onBackReply, readShell, onShellDocument }: Props) {
+export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, onExternal, onPair, onNative, onLoginLanding, onSignedOut, onNavigate, onCanGoBack, onBackReply, readShell, onShellDocument, deviceOffline = false }: Props) {
   const { colors } = useTheme();
   // the page failed to load (no network): the WebView stays mounted underneath, so its history survives the retry
   const [loadFailed, setLoadFailed] = useState(false);
@@ -82,6 +84,7 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
   const navOk = useRef(false);
   // a shell page has painted in this WebView at least once (a later failed nav goes back instead of a fatal screen)
   const painted = useRef(false);
+  const warmed = useRef(false);
   const softFailTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const paintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const paintGen = useRef(0);
@@ -137,6 +140,14 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
   }, []);
   const redrawSoonRef = useRef(redrawSoon);
   redrawSoonRef.current = redrawSoon;
+  const markOffline = () => {
+    webRef?.current?.injectJavaScript?.(`window.__KIZUNA_OFFLINE__=${deviceOffline ? "true" : "false"};true;`);
+  };
+  const markOfflineRef = useRef(markOffline);
+  markOfflineRef.current = markOffline;
+  useEffect(() => {
+    markOfflineRef.current();
+  }, [deviceOffline]);
   useEffect(() => {
     const app = AppState.addEventListener("change", (next) => {
       if (next === "active") redrawSoonRef.current();
@@ -279,6 +290,11 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
             navOk.current = true;
             setLoadFailed(false);
             webRef?.current?.injectJavaScript?.(SHELL_CAPTURE_JS);
+            markOfflineRef.current();
+            if (!warmed.current && !offlineBoot) {
+              warmed.current = true;
+              webRef?.current?.injectJavaScript?.(SHELL_WARM_JS);
+            }
             redrawSoon();
           }, PAINT_CONFIRM_MS);
         }}

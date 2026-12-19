@@ -1,13 +1,11 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, test } from 'vitest'
-import ResumenLoading from '@/app/(app)/resumen/loading'
 import HabitosLoading from '@/app/(app)/habitos/loading'
 
 const html = (c: () => React.JSX.Element) => renderToStaticMarkup(createElement(c))
 
 describe.each([
-  ['resumen', ResumenLoading],
   ['habitos', HabitosLoading],
 ])('%s/loading.tsx', (_name, Loading) => {
   const out = html(Loading)

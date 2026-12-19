@@ -20,6 +20,14 @@ let mockView: Record<string, any> = {};
 let mockHandoff: unknown = { ok: true, url: "https://kizuna.example/auth/native-handoff?token_hash=a&next=%2F" };
 
 jest.mock("expo-router", () => ({ useRouter: () => ({ replace: mockReplace, back: mockRouterBack, canGoBack: () => mockCanRouterBack }) }));
+let mockConnected = true;
+jest.mock("@react-native-community/netinfo", () => ({
+  __esModule: true,
+  default: {
+    fetch: async () => ({ isConnected: mockConnected }),
+    addEventListener: () => () => undefined,
+  },
+}));
 jest.mock("expo-constants", () => ({ __esModule: true, default: { expoConfig: { version: "1.1.4" } } }));
 jest.mock("../auth/use-logout", () => ({ useLogout: () => mockLogout }));
 jest.mock("../auth/session", () => ({ useSession: () => ({ session: { user: { id: "u1" } } }) }));
@@ -38,11 +46,16 @@ const backHandlers: (() => boolean)[] = [];
 beforeEach(() => {
   jest.clearAllMocks();
   clearWebLinked();
+  mockConnected = true;
   mockHandoff = { ok: true, url: "https://kizuna.example/auth/native-handoff?token_hash=a&next=%2F" };
   backHandlers.length = 0;
   jest.spyOn(BackHandler, "addEventListener").mockImplementation(((_: string, h: () => boolean) => { backHandlers.push(h); return { remove: jest.fn() }; }) as never);
 });
-const mount = async (path = "/") => { await render(<WebScreen path={path} />); await act(async () => undefined); };
+const mount = async (path = "/") => {
+  await render(<WebScreen path={path} />);
+  await act(async () => undefined);
+  await act(async () => undefined);
+};
 const back = () => backHandlers[backHandlers.length - 1]();
 
 describe("WebScreen (the whole app in one WebView)", () => {
@@ -113,21 +126,46 @@ describe("WebScreen (the whole app in one WebView)", () => {
     await mount();
     expect(mockReplace).toHaveBeenCalledWith("/login");
   });
-  it("offline with a prior web session and no remembered path opens Hoy (not Sin conexión)", async () => {
+  it("offline with a prior web session opens the tab that was asked for", async () => {
     markWebLinked("u1");
     clearWebLinkedMemory(); // cold start: memory empty, disk still has this user
+    mockConnected = false;
     mockHandoff = { ok: false, reason: "offline" };
     await mount("/retos");
-    expect(mockView.state).toEqual({ kind: "ready", url: "https://kizuna.example/", offline: true });
+    expect(mockView.state).toEqual({ kind: "ready", url: "https://kizuna.example/retos", offline: true });
+    expect(mockView.deviceOffline).toBe(true);
     expect(mockReplace).not.toHaveBeenCalledWith("/login");
   });
-  it("offline cold start opens the last shell path visited, not always Hoy", async () => {
+  it("offline with a live web session still opens the saved tab, without asking the network", async () => {
+    markWebLinked("u1");
+    mockConnected = false;
+    await mount("/perfil");
+    expect(mockView.state).toEqual({ kind: "ready", url: "https://kizuna.example/perfil", offline: true });
+    expect(mockView.deviceOffline).toBe(true);
+  });
+  it("offline cold start still opens the requested tab, not the last one visited", async () => {
     markWebLinked("u1");
     rememberLastShellUrl("https://kizuna.example/mapa", "https://kizuna.example");
     clearWebLinkedMemory();
+    mockConnected = false;
     mockHandoff = { ok: false, reason: "offline" };
-    await mount("/retos");
-    expect(mockView.state).toEqual({ kind: "ready", url: "https://kizuna.example/mapa", offline: true });
+    await mount("/perfil");
+    expect(mockView.state).toEqual({ kind: "ready", url: "https://kizuna.example/perfil", offline: true });
+  });
+  it("tapping Hoy from another tab while offline returns to native Hoy", async () => {
+    markWebLinked("u1");
+    mockConnected = false;
+    await mount("/resumen");
+    await act(async () => mockView.onNavigate("https://kizuna.example/"));
+    await act(async () => undefined);
+    expect(mockReplace).toHaveBeenCalledWith("/");
+  });
+  it("tapping Hoy from another tab while online stays in the web", async () => {
+    markWebLinked("u1");
+    await mount("/resumen");
+    await act(async () => mockView.onNavigate("https://kizuna.example/"));
+    await act(async () => undefined);
+    expect(mockReplace).not.toHaveBeenCalledWith("/");
   });
   it("onNavigate persists a clean shell path and ignores handoff/login", async () => {
     await mount();
@@ -139,6 +177,7 @@ describe("WebScreen (the whole app in one WebView)", () => {
     expect(lastShellPath()).toBe("/perfil/ajustes");
   });
   it("offline without a prior web session on this phone shows Sin conexión", async () => {
+    mockConnected = false;
     mockHandoff = { ok: false, reason: "offline" };
     await mount();
     expect(mockView.state).toEqual({ kind: "offline" });

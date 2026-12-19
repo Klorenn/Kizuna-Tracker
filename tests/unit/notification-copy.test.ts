@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { notificationView } from '@/lib/notification-copy'
+import { friendRequestNotice, notificationView } from '@/lib/notification-copy'
 
 describe('notificationView', () => {
   it('new_debt is neutral: no amount on the lock screen', () => {
@@ -62,6 +62,27 @@ describe('checkin_reaction', () => {
       'Ana reaccionó a tu Leer',
     )
     expect(notificationView('checkin_reaction', {}).title).toBe('Alguien reaccionó a tu hábito')
+  })
+})
+
+describe('friend_request', () => {
+  it('opens Amigos on the requests, not the prefetched tab copy', () => {
+    const v = notificationView('friend_request', { from_name: 'Ana', from_username: 'ana' })
+    expect(v.title).toBe('Ana quiere ser tu amigo')
+    expect(v.body).toBe('@ana')
+    expect(v.url).toBe('/amigos?solicitudes=1')
+    expect(notificationView('friend_request', {}).url).toBe('/amigos?solicitudes=1')
+  })
+
+  it('says when the request is already accepted or gone, so Amigos is not a dead end', () => {
+    const payload = { from_name: 'Ana', from_username: 'ana' }
+    expect(friendRequestNotice(payload, 'accepted')).toEqual({
+      title: 'Ya son amigos con Ana',
+      body: '@ana',
+      url: '/@ana',
+    })
+    expect(friendRequestNotice(payload, 'gone').body).toBe('No hay nada que aceptar o rechazar.')
+    expect(friendRequestNotice(payload, 'pending').url).toBe('/amigos?solicitudes=1')
   })
 })
 

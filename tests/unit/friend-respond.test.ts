@@ -9,7 +9,7 @@ const rpc = vi.fn()
 
 function chain(call: Call, key: string) {
   const c: Record<string, unknown> = {}
-  for (const m of ['eq', 'or', 'select', 'in', 'is', 'gt', 'lt', 'order', 'limit']) {
+  for (const m of ['eq', 'or', 'select', 'in', 'is', 'gt', 'lt', 'order', 'limit', 'contains', 'filter']) {
     c[m] = (col: string, v: unknown) => {
       if (m === 'eq') call.filters.push([col, v])
       return c

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   handleOfflineShellClick,
   handleOfflineTabClick,
+  isShellOnline,
   offlineShellAssignUrl,
   shouldHardNavigateOffline,
 } from '@/lib/offline-nav'
@@ -10,6 +11,23 @@ describe('shouldHardNavigateOffline', () => {
   it('is true only when offline', () => {
     expect(shouldHardNavigateOffline(false)).toBe(true)
     expect(shouldHardNavigateOffline(true)).toBe(false)
+  })
+})
+
+describe('isShellOnline', () => {
+  it('follows navigator.onLine when the native shell did not mark the phone offline', () => {
+    expect(isShellOnline(true)).toBe(true)
+    expect(isShellOnline(false)).toBe(false)
+  })
+
+  it('is offline when the native WebView marked the phone offline even if navigator.onLine is true', () => {
+    const g = globalThis as { __KIZUNA_OFFLINE__?: boolean }
+    g.__KIZUNA_OFFLINE__ = true
+    try {
+      expect(isShellOnline(true)).toBe(false)
+    } finally {
+      delete g.__KIZUNA_OFFLINE__
+    }
   })
 })
 

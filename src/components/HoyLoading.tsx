@@ -6,8 +6,8 @@ import {
   SkeletonTitle,
 } from "@/components/ui/Skeleton";
 
-/** Shown at once on any tab tap while the page's data loads. Routes with their own loading file override it. */
-export default function Loading() {
+/** Hoy-shaped placeholder, used when leaving the camera so the destination is not a blank wait. */
+export function HoyLoading() {
   return (
     <SkeletonPage>
       <SkeletonTitle />

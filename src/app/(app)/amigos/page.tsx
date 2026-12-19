@@ -7,6 +7,8 @@ import { FriendRequestRow } from "@/components/FriendRequestRow";
 import { LoadFailed } from "@/components/LoadFailed";
 import { ActivityFeed } from "@/components/friends/ActivityFeed";
 import { AmigosTabs } from "@/components/friends/AmigosTabs";
+import { RefreshAmigos } from "@/components/friends/RefreshAmigos";
+import { ScrollToSolicitudes } from "@/components/friends/ScrollToSolicitudes";
 import { ShareProfileButton } from "@/components/ShareProfileButton";
 import { Avatar } from "@/components/ui/Avatar";
 import { Card } from "@/components/ui/Card";
@@ -72,9 +74,10 @@ function PersonLink({
 export default async function AmigosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; amigo?: string }>;
+  searchParams: Promise<{ q?: string; amigo?: string; solicitudes?: string }>;
 }) {
-  const { q = "", amigo } = await searchParams;
+  const { q = "", amigo, solicitudes } = await searchParams;
+  const openRequests = solicitudes === "1";
   // the inline result card moved to Explorar: an old /amigos?q=x link lands there
   if (typeof q === "string" && q.trim()) redirect(`/amigos/explorar?q=${encodeURIComponent(q)}`);
   const justAdded = amigo && /^[a-z0-9_]{3,20}$/.test(amigo) ? amigo : null;
@@ -252,6 +255,13 @@ export default async function AmigosPage({
         </p>
       ) : null}
 
+      <RefreshAmigos />
+      {openRequests && incoming.length === 0 ? (
+        <p role="status" className="rounded-md bg-accent-soft px-4 py-3 text-small text-ink">
+          No tienes solicitudes nuevas para responder.
+        </p>
+      ) : null}
+      {openRequests && incoming.length > 0 ? <ScrollToSolicitudes /> : null}
       <AmigosTabs amigos={amigosTab} invitar={invitarTab} />
     </main>
   );

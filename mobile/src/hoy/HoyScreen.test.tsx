@@ -194,11 +194,19 @@ describe("HoyScreen", () => {
     expect(readOutbox(USER)?.ops).toEqual([expect.objectContaining({ kind: "quantity", op: "add", habitId: "h3", entryId: ENTRY })]);
   });
 
-  it("without a connection, Amigos stays native and does not open the web", async () => {
+  it("without a connection, Amigos, Retos, Resumen and Perfil open the saved web screen", async () => {
     await renderHoy();
-    await fireEvent.press(screen.getByText("Amigos"));
-    expect(screen.getByText("Sin señal puedes marcar hábitos, sumar cantidad, marcar pasos y tomar fotos en Hoy.")).toBeTruthy();
-    expect(mockReplace).not.toHaveBeenCalled();
+    for (const [label, path] of [
+      ["Amigos", "/amigos"],
+      ["Retos", "/retos"],
+      ["Resumen", "/resumen"],
+      ["Perfil", "/perfil"],
+    ] as const) {
+      mockReplace.mockClear();
+      await fireEvent.press(screen.getByText(label));
+      expect(mockReplace).toHaveBeenCalled();
+      expect(decodeURIComponent(String(mockReplace.mock.calls[0][0]))).toContain(path);
+    }
   });
 
   it("with a connection, Amigos opens the web on that path", async () => {

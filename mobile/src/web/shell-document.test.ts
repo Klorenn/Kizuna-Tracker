@@ -2,6 +2,7 @@ import {
   SHELL_CAPTURE_JS,
   SHELL_CHUNK_CHARS,
   SHELL_TYPE,
+  SHELL_WARM_JS,
   createShellAssembler,
   isKizunaDocument,
   parseShellChunk,
@@ -47,7 +48,8 @@ describe("shell document", () => {
 
   it("parses one exact chunk from our origin and drops anything else", () => {
     expect(parseShellChunk(piece("ab", 0, 1), `${O}/`, O)).toEqual({ url: `${O}/`, index: 0, total: 1, chunk: "ab" });
-    expect(parseShellChunk(piece("ab", 0, 1), `${O}/retos`, O)).toBeNull();
+    expect(parseShellChunk(piece("ab", 0, 1, `${O}/perfil`), `${O}/`, O)).toEqual({ url: `${O}/perfil`, index: 0, total: 1, chunk: "ab" });
+    expect(parseShellChunk(piece("ab", 0, 1), `${O}/login`, O)).toBeNull();
     expect(parseShellChunk(piece("ab", 0, 1, "https://evil.com/"), "https://evil.com/", O)).toBeNull();
     expect(parseShellChunk(JSON.stringify({ t: SHELL_TYPE, i: 0, n: 1, u: `${O}/`, c: "ab", x: 1 }), `${O}/`, O)).toBeNull();
     expect(parseShellChunk(JSON.stringify({ t: "kizuna.back", id: 1, handled: true }), `${O}/`, O)).toBeNull();
@@ -81,5 +83,9 @@ describe("shell document", () => {
     expect(SHELL_CAPTURE_JS).toContain("data-theme=");
     expect(SHELL_CAPTURE_JS).toContain("net::ERR_");
     expect(SHELL_CAPTURE_JS.endsWith("true;")).toBe(true);
+    expect(SHELL_WARM_JS).toContain("/perfil");
+    expect(SHELL_WARM_JS).toContain("/retos");
+    expect(SHELL_WARM_JS).toContain("/resumen");
+    expect(SHELL_WARM_JS.endsWith("true;")).toBe(true);
   });
 });

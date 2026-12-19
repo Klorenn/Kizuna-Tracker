@@ -26,6 +26,10 @@ export function useWebHandoff(
     offline?: () => string | null;
     /** the direct load landed on /login: the web cookies are gone */
     onStale?: () => void;
+    /** NetInfo has not decided yet: stay on the spinner and do not mint a handoff */
+    hold?: boolean;
+    /** the phone has no usable link: open the saved copy of `path` without asking the network */
+    offlineNow?: boolean;
   },
 ) {
   const [state, setState] = useState<HandoffState>({ kind: "loading" });
@@ -54,10 +58,28 @@ export function useWebHandoff(
     else setState({ kind: r.reason === "unauthorized" ? "unauthenticated" : r.reason === "offline" ? "offline" : "failed" });
   }, [path]);
 
+  const hold = deps.hold === true;
+  const offlineNow = deps.offlineNow === true;
+
   useEffect(() => {
     alive.current = true;
     links.current = 0;
     offlineTried.current = false;
+    if (hold) {
+      setState({ kind: "loading" });
+      return () => {
+        alive.current = false;
+      };
+    }
+    if (offlineNow) {
+      const saved = depsRef.current.offline?.() ?? null;
+      direct.current = saved !== null;
+      offlineTried.current = true;
+      setState(saved ? { kind: "ready", url: saved, offline: true } : { kind: "offline" });
+      return () => {
+        alive.current = false;
+      };
+    }
     const url = depsRef.current.direct?.() ?? null;
     direct.current = url !== null;
     if (url) setState({ kind: "ready", url });
@@ -65,7 +87,7 @@ export function useWebHandoff(
     return () => {
       alive.current = false;
     };
-  }, [fetchLink]);
+  }, [fetchLink, hold, offlineNow]);
 
   const staleDirect = () => {
     direct.current = false;

@@ -28,7 +28,6 @@ const OTHER_DAY = "Estos datos son de otro día";
 const OTHER_DAY_EMPTY = "No hay hábitos de hoy en este teléfono. Vuelve con conexión para actualizar.";
 const PHOTO_SAVED = "Guardada · se envía sola";
 const CAMERA_OPEN = "Abriendo la cámara…";
-const OFFLINE_TAB = "Sin señal puedes marcar hábitos, sumar cantidad, marcar pasos y tomar fotos en Hoy.";
 const OFFLINE_BANNER =
   "Sin conexión. Puedes mirar lo ya abierto; marcas, pasos, sumas y fotos se guardan y se envían solas.";
 
@@ -141,7 +140,6 @@ export function HoyScreen() {
   const userId = useSession().session?.user.id ?? null;
   const [rev, setRev] = useState(0);
   const [online, setOnline] = useState(false);
-  const [tab, setTab] = useState<(typeof TABS)[number]["href"]>("/");
   const [notice, setNotice] = useState<string | null>(null);
   const [takingPhoto, setTakingPhoto] = useState(false);
 
@@ -277,30 +275,15 @@ export function HoyScreen() {
   }
 
   function onTab(href: (typeof TABS)[number]["href"]) {
-    if (href === "/") {
-      setTab("/");
-      return;
-    }
-    if (online) {
-      openWeb(href);
-      return;
-    }
-    setTab(href);
+    if (href === "/") return;
+    // Online or offline: the web tab opens from the copy saved on this phone.
+    openWeb(href);
   }
-
-  const offline = TABS.find((item) => item.href === tab && item.href !== "/");
 
   return (
     <SafeTop testID="hoy-screen">
       <View style={styles.column}>
         <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
-          {offline ? (
-            <View style={styles.empty}>
-              <Text style={[styles.pageTitle, { color: colors.ink }]}>{offline.label}</Text>
-              <Text style={[styles.body, { color: colors.muted }]}>{OFFLINE_TAB}</Text>
-            </View>
-          ) : (
-            <>
               <Text style={[styles.pageTitle, { color: colors.ink }]}>Hoy</Text>
               <Text style={[styles.date, { color: colors.muted }]}>{dateLabel}</Text>
               {!online ? <Text style={[styles.status, { color: colors.muted }]}>{OFFLINE_BANNER}</Text> : null}
@@ -357,12 +340,10 @@ export function HoyScreen() {
                   ) : null}
                 </>
               )}
-            </>
-          )}
         </ScrollView>
         <View style={[styles.nav, { borderTopColor: colors.line, backgroundColor: colors.paper }]}>
           {TABS.map((item) => {
-            const active = item.href === tab;
+            const active = item.href === "/";
             return (
               <Pressable key={item.href} accessibilityRole="button" onPress={() => onTab(item.href)} style={styles.tab}>
                 <View style={[styles.icon, { borderRadius: radius.full, backgroundColor: active ? colors.accentSoft : "transparent" }]}>
