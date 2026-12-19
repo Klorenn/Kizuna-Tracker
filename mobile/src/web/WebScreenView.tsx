@@ -94,18 +94,9 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
   const [instance, setInstance] = useState(0);
   // Android can keep a stale WebView surface after a client navigation: the page is right, the top of Hoy is not painted.
   const [surface, setSurface] = useState(0);
-  // Hiding the WebView for a frame forces Android to composite the top of Hoy again.
-  const [cover, setCover] = useState(false);
   const redrawTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const coverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const redraw = () => {
     setSurface((n) => n + 1);
-    setCover(true);
-    if (coverTimer.current) clearTimeout(coverTimer.current);
-    coverTimer.current = setTimeout(() => {
-      coverTimer.current = null;
-      setCover(false);
-    }, 48);
     webRef?.current?.injectJavaScript?.(
       "document.documentElement.style.transform='translateZ(0)';requestAnimationFrame(function(){document.documentElement.style.transform='';window.dispatchEvent(new Event('resize'));});true;",
     );
@@ -136,7 +127,6 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
     clearSoftFail();
     clearPaint();
     for (const timer of redrawTimers.current) clearTimeout(timer);
-    if (coverTimer.current) clearTimeout(coverTimer.current);
   }, []);
   const redrawSoonRef = useRef(redrawSoon);
   redrawSoonRef.current = redrawSoon;
@@ -154,12 +144,6 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
     });
     return () => app.remove();
   }, []);
-  // Fast Refresh can drop the uncover timer and leave the WebView invisible.
-  useEffect(() => {
-    if (!cover) return;
-    const failsafe = setTimeout(() => setCover(false), 200);
-    return () => clearTimeout(failsafe);
-  }, [cover]);
   // offline cold start: open the saved document directly, so the WebView never requests the network and never shows its error page
   const doc = useMemo(() => {
     if (fallback) return fallback;
@@ -298,7 +282,7 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
             redrawSoon();
           }, PAINT_CONFIRM_MS);
         }}
-        style={{ flex: 1, backgroundColor: colors.bg, opacity: cover ? 0 : surface % 2 === 0 ? 1 : 0.99, marginTop: surface % 2 === 0 ? 0 : 1 }}
+        style={{ flex: 1, backgroundColor: colors.bg, opacity: surface % 2 === 0 ? 1 : 0.99, marginTop: surface % 2 === 0 ? 0 : 1 }}
       />
       {loadFailed ? (
         <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: colors.bg }]}>

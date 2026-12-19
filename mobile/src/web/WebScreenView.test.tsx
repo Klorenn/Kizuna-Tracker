@@ -208,6 +208,21 @@ describe("WebScreenView", () => {
     await render(<WebScreenView {...base} state={ready} />);
     expect([props().style].flat(2).reduce((a: object, x: object) => ({ ...a, ...x }), {})).toMatchObject({ backgroundColor: "#fafafa" });
   });
+  it("a tab navigation keeps the WebView visible, including the later redraws", async () => {
+    jest.useFakeTimers();
+    await render(<WebScreenView {...base} state={ready} />);
+    const opacity = () => ([props().style].flat(2).reduce((a: object, x: object) => ({ ...a, ...x }), {}) as { opacity?: number }).opacity;
+    expect(opacity()).not.toBe(0);
+    await act(async () => props().onNavigationStateChange({ url: `${O}/amigos` }));
+    expect(opacity()).not.toBe(0);
+    for (const ms of [48, 72, 120, 280, 400, 600, 1000, 1000, 2000, 4000]) {
+      await act(async () => {
+        jest.advanceTimersByTime(ms);
+      });
+      expect(opacity()).not.toBe(0);
+    }
+    jest.useRealTimers();
+  });
   it("the pairing intent opens the widget setup, a kizuna://app link opens the path in the WebView", async () => {
     await render(<WebScreenView {...base} state={ready} />);
     expect(props().onShouldStartLoadWithRequest({ url: "intent://widget/pair?code=ABCD1234#Intent;scheme=kizuna;end" })).toBe(false);
@@ -217,11 +232,11 @@ describe("WebScreenView", () => {
   });
   it("reports the login landing (expired handoff) and the web sign-out", async () => {
     await render(<WebScreenView {...base} state={ready} />);
-    props().onNavigationStateChange({ url: `${O}/login` });
+    await act(async () => props().onNavigationStateChange({ url: `${O}/login` }));
     expect(base.onLoginLanding).toHaveBeenCalledTimes(1);
-    props().onNavigationStateChange({ url: `${O}/bienvenida` });
+    await act(async () => props().onNavigationStateChange({ url: `${O}/bienvenida` }));
     expect(base.onSignedOut).toHaveBeenCalledTimes(1);
-    props().onNavigationStateChange({ url: `${O}/retos` });
+    await act(async () => props().onNavigationStateChange({ url: `${O}/retos` }));
     expect(base.onLoginLanding).toHaveBeenCalledTimes(1);
   });
   it("an expired session shows the message with no WebView and a retry", async () => {

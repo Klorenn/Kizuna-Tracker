@@ -38,6 +38,18 @@ export const CHANGE_TYPE_LABEL: Readonly<Record<ChangeType, string>> = {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.0.17',
+    date: '2026-12-19',
+    kind: 'mini',
+    title: 'La pantalla ya no se apaga al cambiar de pestaña',
+    changes: [
+      { type: 'fixed', text: 'Al cambiar de pestaña, la app ya no se pone negra un momento.' },
+    ],
+    internal: [
+      'Nativo 1.1.14 (versionCode 20): el WebView ya no baja a opacidad 0 en el redibujado de Android.',
+    ],
+  },
+  {
     version: '0.0.16',
     date: '2026-12-19',
     kind: 'version',
