@@ -208,18 +208,25 @@ describe("WebScreenView", () => {
     await render(<WebScreenView {...base} state={ready} />);
     expect([props().style].flat(2).reduce((a: object, x: object) => ({ ...a, ...x }), {})).toMatchObject({ backgroundColor: "#fafafa" });
   });
-  it("a tab navigation keeps the WebView visible, including the later redraws", async () => {
+  it("a tab navigation keeps the WebView visible and does not nudge its layout", async () => {
     jest.useFakeTimers();
     await render(<WebScreenView {...base} state={ready} />);
-    const opacity = () => ([props().style].flat(2).reduce((a: object, x: object) => ({ ...a, ...x }), {}) as { opacity?: number }).opacity;
-    expect(opacity()).not.toBe(0);
+    const box = () => {
+      const style = [props().style].flat(2).reduce((a: object, x: object) => ({ ...a, ...x }), {}) as {
+        opacity?: number;
+        marginTop?: number;
+      };
+      const parent = screen.getByTestId("webview").parent?.props.style as { paddingTop?: number };
+      return { opacity: style.opacity ?? 1, marginTop: style.marginTop ?? 0, paddingTop: parent?.paddingTop ?? 0 };
+    };
+    expect(box()).toEqual({ opacity: 1, marginTop: 0, paddingTop: 0 });
     await act(async () => props().onNavigationStateChange({ url: `${O}/amigos` }));
-    expect(opacity()).not.toBe(0);
+    expect(box()).toEqual({ opacity: 1, marginTop: 0, paddingTop: 0 });
     for (const ms of [48, 72, 120, 280, 400, 600, 1000, 1000, 2000, 4000]) {
       await act(async () => {
         jest.advanceTimersByTime(ms);
       });
-      expect(opacity()).not.toBe(0);
+      expect(box()).toEqual({ opacity: 1, marginTop: 0, paddingTop: 0 });
     }
     jest.useRealTimers();
   });

@@ -38,6 +38,20 @@ export const CHANGE_TYPE_LABEL: Readonly<Record<ChangeType, string>> = {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.0.18',
+    date: '2026-12-20',
+    kind: 'mini',
+    title: 'Pestañas más rápidas',
+    changes: [
+      { type: 'improved', text: 'Al cambiar de pestaña, la app responde más rápido.' },
+      { type: 'fixed', text: 'En la app, al llegar arriba del todo ya no aparece el rebote de recarga.' },
+    ],
+    internal: [
+      'Nativo 1.1.15 (versionCode 21): se quitó el redibujado que movía el WebView al cambiar de pestaña.',
+      'Web: prefetch de las cinco pestañas, staleTimes 180, data-native sin overscroll, y ShellWarmup espera 1800 ms.',
+    ],
+  },
+  {
     version: '0.0.17',
     date: '2026-12-19',
     kind: 'mini',

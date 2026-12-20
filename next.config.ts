@@ -12,10 +12,10 @@ const nextConfig: NextConfig = {
   turbopack: { root: process.cwd() },
   experimental: {
     optimizePackageImports: ["@phosphor-icons/react"],
-    // Client Router Cache: revisiting a tab within 30 s reuses the loaded RSC payload (instant, no ~150-200 ms round trip to
-    // Oregon). `static` (180 s) applies to links with prefetch={true}. Server actions that call revalidatePath/revalidateTag
-    // or cookies.set clear this cache, and router.refresh() bypasses it, so writes still show up.
-    staleTimes: { dynamic: 30, static: 180 },
+    // Client Router Cache: revisiting a tab reuses the loaded RSC payload (instant, no round trip to Oregon).
+    // Server actions that call revalidatePath/revalidateTag or cookies.set clear this cache, and router.refresh()
+    // bypasses it, so writes still show up.
+    staleTimes: { dynamic: 180, static: 180 },
   },
   // The route folder cannot start with "@" (Next treats it as a parallel slot).
   async rewrites() {

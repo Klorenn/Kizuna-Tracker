@@ -28,14 +28,20 @@ export function ShellWarmup() {
       // ready can resolve before this page is controlled; an uncontrolled fetch never lands in kizuna-shell
       if (navigator.serviceWorker.controller) warm();
     };
-    navigator.serviceWorker.addEventListener("controllerchange", onReady);
-    void navigator.serviceWorker.ready.then(onReady);
-    onReady();
-    window.addEventListener("online", onReady);
+    // Let the first tab paint and the bottom-nav prefetch finish before pulling five full documents.
+    const later = () => {
+      timers.push(window.setTimeout(onReady, 1800));
+    };
+    const timers: number[] = [];
+    later();
+    navigator.serviceWorker.addEventListener("controllerchange", later);
+    void navigator.serviceWorker.ready.then(later);
+    window.addEventListener("online", later);
     return () => {
       cancelled = true;
-      navigator.serviceWorker.removeEventListener("controllerchange", onReady);
-      window.removeEventListener("online", onReady);
+      for (const timer of timers) window.clearTimeout(timer);
+      navigator.serviceWorker.removeEventListener("controllerchange", later);
+      window.removeEventListener("online", later);
     };
   }, []);
   return null;

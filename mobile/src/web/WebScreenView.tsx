@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType, type Ref, type RefObject } from "react";
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { WebView } from "react-native-webview";
 import type { AndroidWebViewProps, WebViewErrorEvent, WebViewMessageEvent } from "react-native-webview/lib/WebViewTypes";
 import { useTheme } from "../theme/ThemeProvider";
@@ -92,20 +92,6 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
   // the page the user is on, and a key that remounts the WebView when its renderer died (a dead one never recovers by itself)
   const lastUrl = useRef<string | null>(null);
   const [instance, setInstance] = useState(0);
-  // Android can keep a stale WebView surface after a client navigation: the page is right, the top of Hoy is not painted.
-  const [surface, setSurface] = useState(0);
-  const redrawTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const redraw = () => {
-    setSurface((n) => n + 1);
-    webRef?.current?.injectJavaScript?.(
-      "document.documentElement.style.transform='translateZ(0)';requestAnimationFrame(function(){document.documentElement.style.transform='';window.dispatchEvent(new Event('resize'));});true;",
-    );
-  };
-  const redrawSoon = () => {
-    redraw();
-    for (const timer of redrawTimers.current) clearTimeout(timer);
-    redrawTimers.current = [120, 400, 1000, 2000, 4000].map((ms) => setTimeout(redraw, ms));
-  };
   const handoffUrl = state.kind === "ready" ? state.url : null;
   const offlineBoot = state.kind === "ready" && state.offline === true;
   // handoff needs the native header; a direct / offline load must not send it — extra headers on Android
@@ -126,10 +112,7 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
   useEffect(() => () => {
     clearSoftFail();
     clearPaint();
-    for (const timer of redrawTimers.current) clearTimeout(timer);
   }, []);
-  const redrawSoonRef = useRef(redrawSoon);
-  redrawSoonRef.current = redrawSoon;
   const markOffline = () => {
     webRef?.current?.injectJavaScript?.(`window.__KIZUNA_OFFLINE__=${deviceOffline ? "true" : "false"};true;`);
   };
@@ -138,12 +121,6 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
   useEffect(() => {
     markOfflineRef.current();
   }, [deviceOffline]);
-  useEffect(() => {
-    const app = AppState.addEventListener("change", (next) => {
-      if (next === "active") redrawSoonRef.current();
-    });
-    return () => app.remove();
-  }, []);
   // offline cold start: open the saved document directly, so the WebView never requests the network and never shows its error page
   const doc = useMemo(() => {
     if (fallback) return fallback;
@@ -165,7 +142,7 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
 
   if (state.kind === "ready") {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: surface % 2 === 0 ? 0 : 1 }}>
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <AppWebView
         key={instance}
         ref={webRef}
@@ -216,7 +193,6 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
           else if (isWebSignedOut(nav.url, origin)) onSignedOut();
           else onNavigate?.(nav.url);
           onCanGoBack?.(Boolean((nav as { canGoBack?: boolean }).canGoBack));
-          redrawSoon();
         }}
         onLoadStart={() => {
           httpFailed.current = false;
@@ -279,10 +255,9 @@ export function WebScreenView({ state, origin, userAgentName, webRef, onRetry, o
               warmed.current = true;
               webRef?.current?.injectJavaScript?.(SHELL_WARM_JS);
             }
-            redrawSoon();
           }, PAINT_CONFIRM_MS);
         }}
-        style={{ flex: 1, backgroundColor: colors.bg, opacity: surface % 2 === 0 ? 1 : 0.99, marginTop: surface % 2 === 0 ? 0 : 1 }}
+        style={{ flex: 1, backgroundColor: colors.bg }}
       />
       {loadFailed ? (
         <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: colors.bg }]}>

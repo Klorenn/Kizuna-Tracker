@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { BackgroundPhoto } from "@/components/BackgroundPhoto";
 import { ErrorReporter } from "@/components/ErrorReporter";
 import { RestoreLook } from "@/components/RestoreLook";
@@ -18,6 +18,7 @@ import {
 } from "@/lib/background";
 import { CUSTOM_COLOR, CUSTOM_COLOR_COOKIE, paletteFrom, parseHexColor } from "@/lib/custom-color";
 import { COLOR_COOKIE, THEME_COOKIE, appleStatusBarStyle, parseColor, parseTheme, themeColorFor } from "@/lib/theme";
+import { isNativeUA } from "@/lib/native-shell";
 import { resolveSiteUrl } from "@/lib/site-metadata-url";
 import "./globals.css";
 
@@ -78,10 +79,12 @@ export default async function RootLayout({
   // a custom colour (Plus) carries its own palette as inline variables; the named one stays the fallback
   const custom = parseHexColor(jar.get(CUSTOM_COLOR_COOKIE)?.value);
   const surface = parseSurfaceLevel(jar.get(SURFACE_COOKIE)?.value);
+  const native = isNativeUA((await headers()).get("user-agent"));
   return (
     <html
       lang="es"
       data-theme={theme}
+      data-native={native ? "" : undefined}
       data-color={custom ? CUSTOM_COLOR : color}
       style={{ ...(custom ? paletteFrom(custom) : null), ...surfaceVars(surface), ...backgroundVars(parseBackgroundLevel(jar.get(BACKGROUND_STRENGTH_COOKIE)?.value)) } as React.CSSProperties}
       data-bg={background}
