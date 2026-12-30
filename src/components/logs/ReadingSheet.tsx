@@ -9,23 +9,13 @@ import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
-import { MAX_PAGES, pagesLabel, pagesRead } from "@/domain/logs";
+import { pagesLabel, pagesRead } from "@/domain/logs";
 import { announceReading, clearReading, holdCelebrations } from "@/lib/celebration-bus";
 import type { PickerBook } from "@/lib/reading-books";
 import { BookPicker } from "./BookPicker";
+import { BOOK_PAGES_ERROR, readingEntry, readingTitle, toInt, type ReadingSheetMode } from "./reading-form";
 
-export type ReadingSheetMode =
-  /** Hoy: "Guardar" checks the habit in and saves the reading; "Solo marcar" only checks it in. */
-  | { kind: "checkin"; habitId: string }
-  /** Any day with a check-in: add, edit or delete its reading. Never touches the check-in. */
-  | { kind: "edit"; checkinId: string; entry: { bookId: string; fromPage: number; toPage: number } | null };
-
-const toInt = (s: string): number | null => (/^\d+$/.test(s.trim()) ? Number(s.trim()) : null);
-
-export function readingTitle(mode: ReadingSheetMode): string {
-  if (mode.kind === "checkin") return "¿Qué leíste hoy?";
-  return mode.entry ? "Editar lectura" : "Añadir lectura";
-}
+export { readingTitle, type ReadingSheetMode };
 
 /**
  * "¿Qué leíste hoy?" as a sheet. The close button never checks anything. Render it only while
@@ -98,7 +88,7 @@ export function ReadingForm({
 
   function addTotal() {
     const n = toInt(totalDraft);
-    if (!book || n === null) return setError(`Las páginas del libro van de 1 a ${MAX_PAGES}.`);
+    if (!book || n === null) return setError(BOOK_PAGES_ERROR);
     const id = book.id;
     setError(null);
     start(async () => {
@@ -119,15 +109,8 @@ export function ReadingForm({
     setError(null);
   }
 
-  function entryOrError() {
-    if (!book) return { error: "Elige un libro o agrega uno nuevo." };
-    if (fromN === null || toN === null) return { error: "Escribe las páginas con números enteros." };
-    if (book.totalPages !== null && toN > book.totalPages) return { error: `El libro tiene ${book.totalPages} páginas.` };
-    return { entry: { bookId: book.id, fromPage: fromN, toPage: toN, finished } };
-  }
-
   function save() {
-    const r = entryOrError();
+    const r = readingEntry(book, fromN, toN, finished);
     if (!r.entry) return setError(r.error);
     const entry = r.entry;
     const finishedTitle = entry.finished ? book!.title : null;

@@ -4,28 +4,19 @@ import { OfflineLink } from "@/components/OfflineLink";
 import { redirect } from "next/navigation";
 import { addTripStop } from "@/app/(app)/mapa/actions";
 import { LoadFailed } from "@/components/LoadFailed";
+import { rangeText } from "@/components/map/map-view";
 import { OutingForm } from "@/components/map/OutingForm";
 import { TripLink } from "@/components/map/TripLink";
 import { ListCard } from "@/components/ui/ListRow";
 import { localDate } from "@/domain/dates";
-import { monthLabel, monthStartOf } from "@/domain/outings";
+import { monthStartOf } from "@/domain/outings";
 import { tripSpan } from "@/domain/trips";
-import type { LocalDate } from "@/domain/types";
 import type { Rpc } from "@/lib/outings-data";
 import { loadMyTrips } from "@/lib/trips-data";
 import { createServerClient } from "@/lib/supabase/server";
 import { getViewer, viewerMissingDestination } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Viaje" };
-
-function dayText(day: LocalDate): string {
-  const n = Number(day.slice(8, 10));
-  return `${n} de ${monthLabel(day).toLowerCase()}`;
-}
-
-function rangeText(startsOn: LocalDate, endsOn: LocalDate): string {
-  return startsOn === endsOn ? dayText(startsOn) : `${dayText(startsOn)} – ${dayText(endsOn)}`;
-}
 
 export default async function TripPage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await getViewer();

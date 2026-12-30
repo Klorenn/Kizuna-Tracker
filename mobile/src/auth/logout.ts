@@ -1,14 +1,14 @@
 export type LogoutDeps = {
   /** DELETE /api/m/push-token: needs the session, so it goes first */
   unregisterPush(): Promise<void>;
+  /** the background sync: it must not run for an account that left */
+  stopBackground(): Promise<void>;
   /** Notifications scheduled on this device */
   cancelScheduled(): Promise<void>;
-  /** revokes the web sessions the handoffs created (global), then this device (local) */
+  /** every session of the account (global), then this device (local) */
   signOut(): Promise<void>;
   clearPersisted(): void;
   clearAuthStore(): Promise<void>;
-  /** the WebView's cookies: no web page stays reachable authenticated */
-  wipeWebSession(): Promise<void>;
   goToLogin(): void;
 };
 
@@ -27,12 +27,12 @@ export function createLogout(d: LogoutDeps): () => Promise<void> {
   };
   return () =>
     (running ??= (async () => {
+      await attempt(d.stopBackground);
       await attempt(d.unregisterPush);
       await attempt(d.cancelScheduled);
       await attempt(d.signOut);
       await attempt(d.clearPersisted);
       await attempt(d.clearAuthStore);
-      await attempt(d.wipeWebSession);
       d.goToLogin();
       running = null;
     })());
@@ -41,8 +41,8 @@ export function createLogout(d: LogoutDeps): () => Promise<void> {
 type AuthLike = { signOut(opts: { scope: "global" | "local" }): Promise<{ error: unknown }> };
 
 /**
- * Every handoff mints a web session, so a local sign-out would leave them alive server side. Global revokes them all (and the
- * account's other devices, which is the price of a robust logout); if that fails (offline) this device is still cleared locally.
+ * Global: also ends the web sessions that older versions of the app opened, and the account's other devices. If that fails
+ * (offline) this device is still cleared locally.
  */
 export async function signOutEverywhere(auth: AuthLike): Promise<void> {
   try {

@@ -1,14 +1,15 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { useColorScheme } from "react-native";
-import { resolveTheme, type Theme, type ThemeMode } from "./theme";
-import type { AccentName } from "./tokens.generated";
+import { useLook } from "../look/store";
+import { resolveTheme, type Theme } from "./theme";
 
 const ThemeContext = createContext<Theme | null>(null);
 
-/** Accent and mode come from per-device preferences (defaults: indigo, follow the system), as on the web. */
-export function ThemeProvider({ accent = "indigo", mode = "system", children }: { accent?: AccentName; mode?: ThemeMode; children: ReactNode }) {
+/** The look of this phone (src/look/store), following the system's light or dark when it says so. */
+export function ThemeProvider({ children }: { children: ReactNode }) {
   const systemScheme = useColorScheme();
-  const theme = useMemo(() => resolveTheme({ accent, mode, systemScheme }), [accent, mode, systemScheme]);
+  const { theme: mode, color: accent, customHex, background, strength, surface } = useLook();
+  const theme = useMemo(() => resolveTheme({ accent, mode, systemScheme, customHex, background, strength, surface }), [accent, mode, systemScheme, customHex, background, strength, surface]);
   return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
 }
 

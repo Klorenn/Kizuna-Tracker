@@ -1,4 +1,4 @@
-import type { GoalView } from "@/components/GoalCard";
+import type { GoalView } from "@/lib/goal-view";
 import { goalProgressFromCount, goalWindow, type Goal } from "@/domain/goals";
 import { toHabitColor } from "@/domain/habit-colors";
 import { loadCheckinDates } from "@/lib/checkin-dates";

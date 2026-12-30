@@ -4,6 +4,7 @@ import { Warning } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createMedia, deleteMedia, setMediaFinished, updateMedia } from "@/app/(app)/registros/watch-actions";
+import { mediaNumbers } from "@/components/logs/watch-form";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Segmented } from "@/components/ui/Segmented";
@@ -11,9 +12,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import type { LocalDate } from "@/domain/types";
 import { MAX_MEDIA_TITLE, type MediaKind } from "@/domain/watch";
 import { mediaDeleteCopy } from "./media-data";
-import type { MediaView } from "./SeriesView";
-
-const toInt = (s: string): number | null => (/^\d+$/.test(s.trim()) ? Number(s.trim()) : null);
+import type { MediaView } from "./media-views-data";
 
 function ErrorLine({ error }: { error: string | null }) {
   return error ? (
@@ -47,12 +46,9 @@ export function MediaFormSheet({
   const [pending, start] = useTransition();
 
   function save() {
-    const fields = kind === "movie" ? [runtime] : [seasons, episodes];
-    if (fields.some((f) => f.trim() !== "" && toInt(f) === null)) return setError("Escribe números enteros.");
-    const input =
-      kind === "movie"
-        ? { title, totalSeasons: null, totalEpisodes: null, runtimeMin: toInt(runtime) }
-        : { title, totalSeasons: toInt(seasons), totalEpisodes: toInt(episodes), runtimeMin: null };
+    const n = mediaNumbers(kind, { seasons, episodes, runtime });
+    if ("error" in n) return setError(n.error);
+    const input = { title, ...n.totals };
     setError(null);
     start(async () => {
       const r = item ? await updateMedia(item.id, input) : await createMedia({ ...input, kind });

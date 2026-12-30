@@ -4,23 +4,18 @@ import { Minus, Plus, Receipt, Warning } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { updateChallenge } from "@/app/(app)/retos/actions";
-import { formatCLP } from "@/domain/ledger";
 import type { Frequency } from "@/domain/types";
 import {
-  MAX_FINE,
   MAX_WEEKS,
   STAKE_CATEGORIES,
-  STAKE_NOTE_PRESET,
-  stakeFromCategory,
   validateChallengeTerms,
   type StakeCategory,
 } from "@/lib/challenge-form";
 import { assertOnline } from "@/lib/offline-copy";
+import { editStakeLine, fineText, noteFor, stakeView, typedFine } from "./challenge-form-logic";
 import { Button } from "./ui/Button";
 import { Input } from "./ui/Input";
 import { Segmented } from "./ui/Segmented";
-
-const WRITTEN: readonly StakeCategory[] = ["exercise", "food", "favor", "other"];
 
 function Stepper({
   label,
@@ -89,8 +84,8 @@ export function ChallengeEditForm({
   const [busy, start] = useTransition();
   const router = useRouter();
 
-  const typedFine = category === "money" && fine ? Number(fine) : 0;
-  const fields = stakeFromCategory(category, typedFine, note);
+  const stake = stakeView(category, fine, note);
+  const { fields, written, preset, noteLabel } = stake;
   const nextFrequency = type === "daily" ? ({ type: "daily" } as const) : ({ type: "weekly", target } as const);
   const valid = validateChallengeTerms({
     frequency: nextFrequency,
@@ -100,18 +95,12 @@ export function ChallengeEditForm({
     stake: fields.stake,
   }).ok;
   const who = otherName.split(" ")[0] || "tu amigo";
-  const fineShown = fields.fineAmount > 0 ? formatCLP(fields.fineAmount) : "la multa";
-  const consequence = note.trim() || "la consecuencia";
-  const written = WRITTEN.includes(category);
-  const preset = STAKE_NOTE_PRESET[category];
   const floor = Math.min(MAX_WEEKS, Math.max(1, minWeeks));
 
   function chooseStake(next: StakeCategory) {
     if (next === category) return;
     setCategory(next);
-    const starter = STAKE_NOTE_PRESET[next];
-    if (starter) setNote(starter);
-    else if (next === "other") setNote("");
+    setNote(noteFor(next, note));
   }
 
   function submit() {
@@ -180,17 +169,14 @@ export function ChallengeEditForm({
             inputMode="numeric"
             autoComplete="off"
             placeholder="2.500"
-            value={fine ? new Intl.NumberFormat("es-CL").format(Number(fine)) : ""}
-            onChange={(e) => {
-              const digits = e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 8);
-              setFine(Number(digits) > MAX_FINE ? fine : digits);
-            }}
-            helper={fields.fineAmount > 0 ? `Si no cumples, le debes ${fineShown} a ${who}.` : undefined}
+            value={fineText(fine)}
+            onChange={(e) => setFine(typedFine(e.target.value, fine))}
+            helper={fields.fineAmount > 0 ? `Si no cumples, le debes ${stake.fineShown} a ${who}.` : undefined}
           />
         ) : null}
         {written ? (
           <Input
-            label={category === "other" ? "Consecuencia" : (STAKE_CATEGORIES.find((c) => c.value === category)?.label ?? "Consecuencia")}
+            label={noteLabel}
             name="stake"
             autoComplete="off"
             maxLength={80}
@@ -205,11 +191,7 @@ export function ChallengeEditForm({
       <div className="flex items-start gap-3 rounded-md bg-field px-4 py-3">
         <Receipt size={20} weight="light" className="shrink-0 text-ink" aria-hidden />
         <p className="flex-1 text-small text-ink">
-          {category === "none"
-            ? "Nadie debe plata."
-            : written
-              ? `La consecuencia es: ${consequence}.`
-              : `La multa es ${fineShown}. Si fallan los dos, se compensa.`}{" "}
+          {editStakeLine(category, stake)}{" "}
           Las deudas ya anotadas se quedan como están. Esto vale para lo que todavía no se cerró. La app solo lo anota; no cobra ni paga.
         </p>
       </div>

@@ -108,4 +108,13 @@ describe("hoy outbox", () => {
     expect(queuedPhoto([photo, checkOp], "h1", undefined, TODAY)?.uri).toBe("file:///a.jpg");
     expect(dropPhoto([photo, checkOp], "h1", undefined, TODAY)).toEqual({ ops: [checkOp], dropped: photo });
   });
+
+  it("the opposite of an op that already left the phone goes after it, and a third tap cancels that one", () => {
+    const sent = { ...check("h1", "check"), tried: true } as Op;
+    const undone = enqueue([sent], check("h1", "undo"));
+    expect(undone).toEqual([sent, check("h1", "undo")]);
+    expect(enqueue(undone, check("h1", "check"))).toEqual([sent]);
+    const sum = { ...qty("e", "add"), tried: true } as Op;
+    expect(enqueue([sum], qty("e", "remove"))).toEqual([sum, qty("e", "remove")]);
+  });
 });

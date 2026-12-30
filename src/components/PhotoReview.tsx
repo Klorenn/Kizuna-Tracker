@@ -3,12 +3,12 @@
 import { ArrowsClockwise, CaretLeft, Check, Clock, Warning } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { PHOTO_TARGET_MB, type PhotoCheckinResult } from "@/lib/checkins";
-import { safeTimeZone } from "@/domain/dates";
 import {
   PHOTO_CHECKIN_INITIAL_QUALITY,
   PHOTO_CHECKIN_MAX_EDGE,
   PHOTO_SEND_FAILED,
 } from "@/lib/photo-copy";
+import { photoStamp } from "./photo-checkin-copy";
 
 /** Review screen (Figma 07). Compresses to JPEG (re-encoding drops EXIF) and posts to the server. */
 export function PhotoReview({
@@ -30,13 +30,7 @@ export function PhotoReview({
   useEffect(() => () => URL.revokeObjectURL(url), [url]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const stamp = useMemo(() => {
-    const d = new Date();
-    const zone = safeTimeZone(timeZone);
-    const day = new Intl.DateTimeFormat("es-CL", { weekday: "short", day: "numeric", month: "short", timeZone: zone }).format(d);
-    const hour = new Intl.DateTimeFormat("es-CL", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: zone }).format(d);
-    return `${day.replace(/\./g, "")} · ${hour}`;
-  }, [timeZone]);
+  const stamp = useMemo(() => photoStamp(new Date(), timeZone), [timeZone]);
 
   async function send() {
     setBusy(true);

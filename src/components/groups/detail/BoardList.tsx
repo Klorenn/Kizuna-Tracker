@@ -15,8 +15,7 @@ import { LoadFailed } from "@/components/LoadFailed";
 import { Card } from "@/components/ui/Card";
 import { toHabitColor } from "@/domain/habit-colors";
 import type { GroupBoardRow, GroupRetoEntry } from "@/lib/groups-contract";
-import { unitWord } from "../list/format";
-import { isComplied, sortBoard } from "./group-logic";
+import { cantidadUnit, isComplied, sortBoard } from "./group-logic";
 import { Mono, PersonLink } from "./parts";
 
 /** Progress in the group colour, one segment per time of the target (at most 7); empty ones stay neutral. */
@@ -28,12 +27,6 @@ function Segments({ done, target }: { done: number; target: number }) {
       ))}
     </div>
   );
-}
-
-function cantidadUnit(row: GroupBoardRow, retos: readonly GroupRetoEntry[] | undefined): string {
-  const reto = retos?.find((r) => r.id === row.retoId);
-  if (reto?.kind === "cantidad") return unitWord(reto.quantity.unit, row.target, reto.quantity.label);
-  return "";
 }
 
 function countLine(row: GroupBoardRow, retos: readonly GroupRetoEntry[] | undefined) {

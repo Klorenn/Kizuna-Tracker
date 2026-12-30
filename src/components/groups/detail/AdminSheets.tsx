@@ -20,28 +20,11 @@ import { toHabitColor } from "@/domain/habit-colors";
 import { GROUP_LIMITS, type GroupBoardRow, type GroupCommitment, type GroupReto, type GroupVisibility } from "@/lib/groups-contract";
 import { Stepper } from "../create/Stepper";
 import { toGroupIcon } from "../list/format";
-import {
-  iconKeyOf,
-  validateCommitment,
-  validateEdit,
-  type CopyOutcome,
-  type GroupEditFields,
-} from "./group-logic";
+import { iconKeyOf, type CopyOutcome, type GroupEditFields } from "./group-logic";
 import { ErrorLine, Mono } from "./parts";
+import { asCantidad, asMarca, FINE_RETO_COPY, prepareCommitment, prepareEdit, stepTarget } from "./reto-form";
 
-export const FINE_RETO_COPY =
-  "La multa ahora pide todos los retos. Puedes dejar la multa desde el próximo lunes.";
-
-const MARCA: GroupReto = { kind: "marca", name: "", icon: "target", targetPerWeek: 3, requiresPhoto: false, approvalsNeeded: 1 };
-const CANTIDAD_Q = { unit: "times" as const, label: null, target: 1, step: 1, display: "base" as const, glassMl: 250 };
-
-function asMarca(reto: GroupReto): Extract<GroupReto, { kind: "marca" }> {
-  return reto.kind === "marca" ? reto : { kind: "marca", name: reto.name, icon: reto.icon, targetPerWeek: 3, requiresPhoto: false, approvalsNeeded: 1 };
-}
-
-function asCantidad(reto: GroupReto): Extract<GroupReto, { kind: "cantidad" }> {
-  return reto.kind === "cantidad" ? reto : { kind: "cantidad", name: reto.name, icon: reto.icon, quantity: CANTIDAD_Q };
-}
+export { FINE_RETO_COPY, prepareCommitment, prepareEdit, stepTarget };
 
 export function prepareReto(r: GroupReto): { ok: true; reto: GroupReto } | { ok: false; error: string } {
   return validateReto(r);
@@ -130,11 +113,6 @@ export function InviteView({
 }
 
 /* ----------------------------------- edit group ----------------------------------- */
-
-export function prepareEdit(f: GroupEditFields): { ok: true; fields: GroupEditFields } | { ok: false; error: string } {
-  const error = validateEdit(f);
-  return error ? { ok: false, error } : { ok: true, fields: { ...f, name: f.name.trim(), description: f.description.trim() } };
-}
 
 export function EditGroupForm({
   initial,
@@ -240,16 +218,6 @@ export function VisibilitySwitch({
 }
 
 /* --------------------------------- change commitment --------------------------------- */
-
-export const stepTarget = (n: number, delta: number): number =>
-  Math.min(GROUP_LIMITS.targetMax, Math.max(GROUP_LIMITS.targetMin, n + delta));
-
-export function prepareCommitment(
-  c: GroupCommitment,
-): { ok: true; commitment: GroupCommitment } | { ok: false; error: string } {
-  const error = validateCommitment(c);
-  return error ? { ok: false, error } : { ok: true, commitment: { ...c, name: c.name.trim() } };
-}
 
 export function CommitmentForm({
   initial,

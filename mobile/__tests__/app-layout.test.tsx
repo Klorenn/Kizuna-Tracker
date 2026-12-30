@@ -3,11 +3,14 @@ import AppLayout from "../app/(app)/_layout";
 
 jest.mock("expo-router", () => {
   const { Text: T } = jest.requireActual("react-native");
-  return { Redirect: () => null, Slot: () => <T>slot</T> };
+  return { Redirect: () => null, Stack: () => <T>slot</T> };
 });
 jest.mock("../src/auth/session", () => ({ useSession: () => ({ state: { status: "signedIn" } }) }));
+jest.mock("../src/data/fresh-on-focus", () => ({ useFreshOnFocus: () => ({}) }));
+jest.mock("../src/shell/AppNotices", () => ({ AppNotices: ({ children }: { children: unknown }) => children }));
 jest.mock("../src/push/PushBridge", () => ({ PushBridge: () => null }));
 jest.mock("../src/hoy/sync", () => ({ HoySync: () => null }));
+jest.mock("../src/background/task", () => ({ registerBackgroundSync: jest.fn(async () => undefined) }));
 jest.mock("../src/push/PushPrompt", () => {
   const { Text: T } = jest.requireActual("react-native");
   return { PushPrompt: () => <T>prompt</T> };
@@ -21,7 +24,7 @@ describe("(app) layout", () => {
     const frame = screen.getByTestId("app-frame");
     expect(flat(frame.props.style).flex).toBe(1);
     const kids = frame.children as { props?: { style?: unknown }; children?: unknown[] }[];
-    // banner first, then the web content; in-flow (no absolute positioning), so it never covers the WebView
+    // banner first, then the screens; in-flow (no absolute positioning), so it never covers them
     expect(screen.getByText("prompt")).toBeTruthy();
     expect(screen.getByText("slot")).toBeTruthy();
     for (const k of kids) expect(flat(k.props?.style).position).toBeUndefined();

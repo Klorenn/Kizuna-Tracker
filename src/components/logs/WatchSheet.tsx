@@ -18,7 +18,6 @@ import { Minus, Plus, Warning } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { checkInWithWatch, deleteWatch, saveWatch } from "@/app/(app)/registros/watch-actions";
-import type { WatchInput } from "@/lib/watch-copy";
 import type { PickerMedia } from "@/app/(app)/series/media-data";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -26,33 +25,19 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
 import { formatDuration } from "@/domain/time";
-import { validateWatchInput } from "@/domain/watch";
 import { holdCelebrations } from "@/lib/celebration-bus";
 import { MediaPicker } from "./MediaPicker";
+import {
+  stepEpisodes,
+  watchEntry,
+  watchRefusal,
+  watchSuggestion,
+  watchTitle,
+  type WatchEntryValues,
+  type WatchSheetMode,
+} from "./watch-form";
 
-export type WatchEntryValues = {
-  mediaId: string;
-  episodes: number | null;
-  season: number | null;
-  episodeTo: number | null;
-  minutes: number | null;
-  completed: boolean;
-};
-
-export type WatchSheetMode =
-  /** Hoy: "Guardar" checks the habit in and saves the entry; "Solo marcar" only checks it in. */
-  | { kind: "checkin"; habitId: string }
-  /** Any day with a check-in: add, edit or delete its entry. Never touches the check-in. */
-  | { kind: "edit"; checkinId: string; entry: WatchEntryValues | null };
-
-const toInt = (s: string): number | null => (/^\d+$/.test(s.trim()) ? Number(s.trim()) : null);
-const WATCH_LOST_HEAD = "Marcamos el hábito, pero no guardamos lo que viste.";
-const WATCH_LOST = `${WATCH_LOST_HEAD} Inténtalo de nuevo.`;
-
-export function watchTitle(mode: WatchSheetMode): string {
-  if (mode.kind === "checkin") return "¿Qué viste hoy?";
-  return mode.entry ? "Editar registro" : "Añadir registro";
-}
+export { watchTitle, type WatchEntryValues, type WatchSheetMode };
 
 export function WatchSheet({
   open,
@@ -113,12 +98,9 @@ export function WatchForm({
   useEffect(() => (holdsHoy ? holdCelebrations() : undefined), [holdsHoy]);
 
   const isMovie = item?.kind === "movie";
-  const episodesN = toInt(episodes);
-  const suggestedSeason = item?.hintSeason != null ? String(item.hintSeason) : "";
-  const suggestedTo =
-    item?.hintEpisodeTo != null && episodesN !== null ? String(item.hintEpisodeTo + episodesN) : "";
-  const seasonShown = season ?? suggestedSeason;
-  const toShown = episodeTo ?? suggestedTo;
+  const suggested = watchSuggestion(item, episodes);
+  const seasonShown = season ?? suggested.season;
+  const toShown = episodeTo ?? suggested.episodeTo;
 
   function pick(id: string) {
     setMediaId(id);
@@ -130,47 +112,8 @@ export function WatchForm({
     setError(null);
   }
 
-  function step(delta: number) {
-    const next = Math.min(200, Math.max(1, (episodesN ?? 1) + delta));
-    setEpisodes(String(next));
-  }
-
-  function entryOrError(): { error: string } | { entry: WatchInput } {
-    if (!item) return { error: "Elige un título o agrega uno nuevo." };
-    const optional = (s: string) => (s.trim() === "" ? null : toInt(s));
-    const raw = isMovie
-      ? { episodes: null, season: null, episodeTo: null, minutes: completed ? null : optional(minutes), completed }
-      : {
-          episodes: episodesN,
-          season: optional(seasonShown),
-          episodeTo: optional(toShown),
-          minutes: optional(minutes),
-          completed: false,
-        };
-    const numbers = isMovie ? [minutes] : [seasonShown, toShown, minutes];
-    if ((!isMovie && episodesN === null) || numbers.some((s) => s.trim() !== "" && toInt(s) === null)) {
-      return { error: "Escribe números enteros." };
-    }
-    const valid = validateWatchInput(
-      item.kind,
-      raw,
-      {
-        id: item.id,
-        title: item.title,
-        kind: item.kind,
-        totalSeasons: item.totalSeasons,
-        totalEpisodes: item.totalEpisodes,
-        runtimeMin: item.runtimeMin,
-        status: "watching",
-        finishedOn: null,
-      },
-    );
-    if (!valid.ok) return { error: valid.error };
-    return { entry: { mediaId: item.id, ...raw, finished: isMovie ? false : finished } };
-  }
-
   function save() {
-    const r = entryOrError();
+    const r = watchEntry(item, { episodes, season: seasonShown, episodeTo: toShown, minutes, completed, finished });
     if (!("entry" in r)) return setError(r.error);
     const entry = r.entry;
     setError(null);
@@ -178,7 +121,7 @@ export function WatchForm({
       if (mode.kind === "checkin") {
         const res = await checkInWithWatch(mode.habitId, entry);
         if (!res.ok) {
-          setError(res.checkedIn && res.error !== WATCH_LOST ? `${WATCH_LOST_HEAD} ${res.error}` : res.error);
+          setError(watchRefusal(res));
           if (res.checkedIn) router.refresh();
           return;
         }
@@ -232,7 +175,7 @@ export function WatchForm({
       {item && !isMovie ? (
         <>
           <div className="flex items-end gap-2">
-            <IconButton label="Un episodio menos" className="border border-outline-strong" onClick={() => step(-1)}>
+            <IconButton label="Un episodio menos" className="border border-outline-strong" onClick={() => setEpisodes(stepEpisodes(episodes, -1))}>
               <Minus size={20} weight="light" aria-hidden />
             </IconButton>
             <Input
@@ -243,7 +186,7 @@ export function WatchForm({
               className="font-mono"
               onChange={(e) => setEpisodes(e.target.value)}
             />
-            <IconButton label="Un episodio más" className="border border-outline-strong" onClick={() => step(1)}>
+            <IconButton label="Un episodio más" className="border border-outline-strong" onClick={() => setEpisodes(stepEpisodes(episodes, 1))}>
               <Plus size={20} weight="light" aria-hidden />
             </IconButton>
           </div>

@@ -24,7 +24,6 @@ import {
 import { checkinDateAllowed } from "@/domain/checkin-window";
 import { addDays, localDate, safeTimeZone } from "@/domain/dates";
 import { toHabitColor } from "@/domain/habit-colors";
-import { LOG_TYPES, type LogType } from "@/domain/logs";
 import { habitStreaks } from "@/domain/streaks";
 import { frequencyFromRow } from "@/domain/weekdays";
 import { FreezeCard } from "@/components/FreezeCard";
@@ -33,21 +32,6 @@ import type { Frequency, LocalDate } from "@/domain/types";
 import { loadFirstCheckinDate, loadMonthDays, loadMonthWeights } from "@/lib/calendar-data";
 import { monthOverview } from "@/lib/calendar-days";
 import { monthGuess, prefetchMonth } from "@/lib/month-prefetch";
-import { buildLogCards } from "@/lib/log-cards";
-import {
-  loadCardioData,
-  loadQuantityForHabits,
-  loadReadingData,
-  loadTimeData,
-  loadVisitDates,
-  loadWatchData,
-  loadWeightsAndLatest,
-  loadWorkoutData,
-  logWindowStart,
-  quantityConfigOf,
-  type QuantityColumns,
-} from "@/lib/logs-data";
-import { fetchAll } from "@/lib/paginate";
 import {
   ALL_HABITS,
   monthlyCounts,
@@ -56,16 +40,13 @@ import {
   stackRows,
   weeklyCounts,
 } from "@/lib/stats";
-import { readRows } from "@/lib/read";
 import { createServerClient } from "@/lib/supabase/server";
 import { loadPlusAccess } from "@/lib/subscription-access";
 import { getSessionUser, getViewerProfile } from "@/lib/viewer";
+import { loadHistory, loadLogCards, loadResumenHabits, unitLabel } from "./resumen-data";
 
 export const metadata: Metadata = { title: "Resumen" };
 
-/** Free keeps one year of detail; Plus extends the history to three years. */
-const FREE_HISTORY_DAYS = 366;
-const PLUS_HISTORY_DAYS = 1096;
 /** `?vista=meses` shows the month-by-month view instead of the calendar. */
 const MONTHS_VIEW = "meses";
 
@@ -98,72 +79,13 @@ function StreakCards({
   );
 }
 
-const unitLabel = (n: number, unit: "days" | "weeks") =>
-  unit === "days" ? (n === 1 ? "día" : "días") : n === 1 ? "semana" : "semanas";
-
-type HabitForCards = { id: string; name: string; logType: LogType } & QuantityColumns;
-
-/**
- * REGISTROS of this month (reading, gym, time, series, quantity, distance and the private
- * weight; each card opens its detail). Reads only what exists, all at once: the data of a
- * kind only when there is a habit of that kind, ONE query for every quantity habit (grouped
- * here), weights always (they do not depend on habits; own Resumen only).
- */
-async function loadRegistros(
-  supabase: Awaited<ReturnType<typeof createServerClient>>,
-  userId: string,
-  today: LocalDate,
-  habits: HabitForCards[],
-): Promise<ReactNode> {
-  const windowStart = logWindowStart(today);
-  const has = (t: LogType) => habits.some((h) => h.logType === t);
-  const hasReading = has("reading");
-  const hasWorkout = has("workout");
-  // the first three quantity habits (creation order) get a card
-  const quantityHabits = habits
-    .filter((h) => h.logType === "quantity")
-    .flatMap((h) => {
-      const config = quantityConfigOf(h);
-      return config ? [{ habitId: h.id, name: h.name, config }] : [];
-    })
-    .slice(0, 3);
-  const [readingData, workoutData, visits, weights, time, watch, quantityData, cardio] = await Promise.all([
-    hasReading ? loadReadingData(supabase, userId, windowStart) : null,
-    hasWorkout ? loadWorkoutData(supabase, userId, windowStart) : null,
-    hasWorkout ? loadVisitDates(supabase, userId, windowStart) : null,
-    loadWeightsAndLatest(supabase, userId, windowStart),
-    has("time") ? loadTimeData(supabase, userId, windowStart) : null,
-    has("watch") ? loadWatchData(supabase, userId, windowStart) : null,
-    quantityHabits.length > 0
-      ? loadQuantityForHabits(supabase, userId, quantityHabits.map((h) => h.habitId), windowStart)
-      : null,
-    has("cardio") ? loadCardioData(supabase, userId, windowStart) : null,
-  ]);
-  // the newest weigh-in may be older than the window: still shown, with its date
-  const { entries: weightEntries, latest: latestWeight } = weights;
-  const month = monthOf(today);
-  const cards = buildLogCards({
-    month,
-    reading: readingData,
-    workout: workoutData,
-    visits,
-    weights: weightEntries,
-    latestWeight,
-    time,
-    watch,
-    quantity: quantityData
-      ? quantityHabits.map((h) => ({
-          ...h,
-          entries: quantityData.get(h.habitId)?.entries ?? [],
-          doneDates: quantityData.get(h.habitId)?.doneDates ?? [],
-        }))
-      : null,
-    cardio,
-  });
+/** REGISTROS of this month; nothing without cards. */
+async function loadRegistros(...args: Parameters<typeof loadLogCards>): Promise<ReactNode> {
+  const cards = await loadLogCards(...args);
   if (cards.length === 0) return null;
   return (
     <>
-      <SectionHeader label={`Registros · ${monthTitle(month).name}`} />
+      <SectionHeader label={`Registros · ${monthTitle(monthOf(args[2])).name}`} />
       <LogMonthCards cards={cards} />
     </>
   );
@@ -178,17 +100,9 @@ export default async function ResumenPage({
   const supabase = await createServerClient();
   const user = await getSessionUser();
   if (!user) redirect("/bienvenida");
-  const [profile, habitsRes, plus, freezes] = await Promise.all([
+  const [profile, habitRows, plus, freezes] = await Promise.all([
     getViewerProfile(),
-    supabase
-      .from("habits")
-      .select(
-        "id,name,icon,color,frequency_type,target_per_week,weekdays,created_at,log_type,requires_photo,quantity_unit,quantity_label,quantity_target,quantity_step,quantity_display,glass_ml",
-      )
-      .eq("user_id", user.id)
-      .is("archived_at", null)
-      .order("position").order("created_at")
-      .order("id"),
+    loadResumenHabits(supabase, user.id),
     loadPlusAccess(supabase),
     // applies pending streak freezes before any streak below is counted; null = none shown
     claimFreezes(supabase),
@@ -196,12 +110,10 @@ export default async function ResumenPage({
   if (!profile) redirect("/login?error=perfil");
   const frozenOf = (id: string): LocalDate[] => freezes?.byHabit.get(id) ?? [];
   const hasPlus = plus.hasPlus;
-  const habits = readRows(habitsRes).map((x) => ({
+  const habits = habitRows.map((x) => ({
     ...x,
     frozen: freezes?.byHabit.get(x.id) ?? [],
     schedule: freezes?.schedules.get(x.id),
-    color: toHabitColor(x.color),
-    logType: ((LOG_TYPES as readonly string[]).includes(x.log_type) ? x.log_type : "none") as LogType,
   }));
 
   if (habits.length === 0) {
@@ -234,7 +146,6 @@ export default async function ResumenPage({
   const selected = showAll ? habits : [habit];
   const now = new Date();
   const today = localDate(now, tz);
-  const historyDays = hasPlus ? PLUS_HISTORY_DAYS : FREE_HISTORY_DAYS;
   const yesterdayOpen = checkinDateAllowed(now, tz, addDays(today, -1));
   const since = (x: { created_at: string }): LocalDate => localDate(new Date(x.created_at), tz);
 
@@ -254,27 +165,11 @@ export default async function ResumenPage({
           loadMonthWeights(supabase, user.id, m),
         ]),
       );
-  const [firstCheckin, historyRows, registros] = await Promise.all([
+  const [firstCheckin, datesByHabit, registros] = await Promise.all([
     loadFirstCheckinDate(supabase, user.id, selectedIds),
-    fetchAll<{ habit_id: string; local_date: LocalDate }>((a, b) =>
-      supabase
-        .from("checkins")
-        .select("habit_id,local_date")
-        .in("habit_id", selectedIds)
-        .is("rejected_at", null)
-        .gte("local_date", addDays(today, -historyDays))
-        .order("local_date")
-        .order("id")
-        .range(a, b),
-    ),
+    loadHistory(supabase, selectedIds, today, hasPlus),
     loadRegistros(supabase, user.id, today, habits),
   ]);
-  const datesByHabit = new Map<string, LocalDate[]>();
-  for (const r of historyRows) {
-    const list = datesByHabit.get(r.habit_id);
-    if (list) list.push(r.local_date);
-    else datesByHabit.set(r.habit_id, [r.local_date]);
-  }
 
   // Month in the URL (?mes=YYYY-MM), clamped between the first record and this month.
   const earliest = earliestMonth([firstCheckin, ...selected.map(since)], current);
@@ -294,7 +189,7 @@ export default async function ResumenPage({
     />
   );
 
-  const history = selected.map((x) => ({ ...x, dates: datesByHabit.get(x.id) ?? [] }));
+  const history = selected.map((x) => ({ ...x, dates: datesByHabit[x.id] ?? [] }));
 
   // Calendar for the visible month only, or the month-by-month view from the year of history.
   const calendarHabits = selected.map((x) => ({

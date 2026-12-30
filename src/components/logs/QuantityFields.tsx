@@ -3,12 +3,9 @@
 import { useRef, useState } from "react";
 import { Chip } from "@/components/ui/Chip";
 import { Input } from "@/components/ui/Input";
-import { goalIssue, parseTypedAmount, parseTypedAmountResult, resolveTarget, type GoalIssue } from "@/lib/quantity-queue";
-import {
-  MAX_QUANTITY_LABEL,
-  validateQuantityConfig,
-  type QuantityConfig,
-} from "@/domain/quantity";
+import { goalIssue, parseTypedAmount, resolveTarget, type GoalIssue } from "@/lib/quantity-queue";
+import { MAX_QUANTITY_LABEL, type QuantityConfig } from "@/domain/quantity";
+import { UNITS, fieldText, quantityFieldErrors, unitConfig, unitKeyOf, type UnitKey } from "./quantity-fields";
 
 /**
  * Form fields of a quantity habit: unit, label (custom unit), daily goal, glass size and quick-add.
@@ -33,37 +30,19 @@ export function QuantityFields({
   /** Why the goal cannot be saved (not a number, or below the locked value); null when it can. */
   onGoalIssue?: (issue: GoalIssue) => void;
 }) {
-  type UnitKey = "ml" | "glasses" | "steps" | "km" | "times" | "minutes" | "custom";
-  const unitKey: UnitKey = value.unit === "ml" && value.display === "glasses" ? "glasses" : value.unit;
+  const unitKey = unitKeyOf(value);
   const locked = Boolean(lockedReason);
   const minTarget = useRef(value.target).current;
   const lockedMin = locked ? minTarget : null;
 
-  const fieldText = (n: number, c: QuantityConfig) =>
-    String(c.display === "glasses" ? Math.round((n / c.glassMl) * 100) / 100 : n).replace(".", ",");
   const [target, setTarget] = useState(fieldText(value.target, value));
   const [step, setStep] = useState(fieldText(value.step, value));
   const [glass, setGlass] = useState(String(value.glassMl));
 
-  const UNITS: { key: UnitKey; label: string; make: () => Partial<QuantityConfig> & Pick<QuantityConfig, "unit" | "target" | "step"> }[] = [
-    { key: "ml", label: "ml", make: () => ({ unit: "ml", target: 2000, step: 250, display: "base" }) },
-    { key: "glasses", label: "Vasos", make: () => ({ unit: "ml", target: 2000, step: 250, display: "glasses", glassMl: 250 }) },
-    { key: "steps", label: "Pasos", make: () => ({ unit: "steps", target: 8000, step: 1000, display: "base" }) },
-    { key: "km", label: "km", make: () => ({ unit: "km", target: 5, step: 1, display: "base" }) },
-    { key: "times", label: "Veces", make: () => ({ unit: "times", target: 3, step: 1, display: "base" }) },
-    { key: "minutes", label: "Minutos", make: () => ({ unit: "minutes", target: 30, step: 10, display: "base" }) },
-    { key: "custom", label: "Otra", make: () => ({ unit: "custom", target: 10, step: 1, display: "base" }) },
-  ];
-
   function pickUnit(key: UnitKey) {
-    const u = UNITS.find((x) => x.key === key);
-    if (!u || locked || key === unitKey) return;
-    const next: QuantityConfig = {
-      label: u.key === "custom" ? "" : null,
-      glassMl: 250,
-      display: "base",
-      ...u.make(),
-    } as QuantityConfig;
+    if (locked || key === unitKey) return;
+    const next = unitConfig(key);
+    if (!next) return;
     setTarget(fieldText(next.target, next));
     setStep(fieldText(next.step, next));
     setGlass(String(next.glassMl));
@@ -95,16 +74,7 @@ export function QuantityFields({
     });
   };
 
-  const checked = validateQuantityConfig(value);
-  const typedTarget = parseTypedAmount(target, value);
-  const targetParse = parseTypedAmountResult(target, value);
-  const stepParse = parseTypedAmountResult(step, value);
-  // the lock reason only for a valid number below the locked value; text that is not a number gets the invalid-number message
-  const belowLock = locked && typedTarget !== null && typedTarget < minTarget;
-  const targetError = !targetParse.ok ? targetParse.error : belowLock ? (lockedReason ?? null) : !checked.ok && /meta debe|meta no/i.test(checked.error) ? checked.error : null;
-  const stepError = !stepParse.ok ? stepParse.error : !checked.ok && /suma rápida/i.test(checked.error) ? checked.error : null;
-  const glassError = !checked.ok && /vaso/i.test(checked.error) && value.display === "glasses" ? checked.error : null;
-  const labelError = !checked.ok && /unidad/i.test(checked.error) && value.unit === "custom" ? checked.error : null;
+  const errors = quantityFieldErrors(value, target, step, minTarget, lockedReason);
 
   const inGlasses = value.display === "glasses";
   const unitWord = inGlasses ? "vasos" : value.unit === "custom" ? "" : undefined;
@@ -136,7 +106,7 @@ export function QuantityFields({
           disabled={locked}
           value={value.label ?? ""}
           onChange={(e) => emit({ label: e.target.value })}
-          error={labelError}
+          error={errors.label}
           helper="Hasta 12 caracteres, por ejemplo «páginas»."
         />
       ) : null}
@@ -149,7 +119,7 @@ export function QuantityFields({
         className="font-mono"
         value={target}
         onChange={(e) => editTarget(e.target.value)}
-        error={targetError}
+        error={errors.target}
       />
 
       {inGlasses ? (
@@ -161,7 +131,7 @@ export function QuantityFields({
           className="font-mono"
           value={glass}
           onChange={(e) => editGlass(e.target.value)}
-          error={glassError}
+          error={errors.glass}
         />
       ) : null}
 
@@ -173,7 +143,7 @@ export function QuantityFields({
         className="font-mono"
         value={step}
         onChange={(e) => editStep(e.target.value)}
-        error={stepError}
+        error={errors.step}
       />
 
       {locked ? <p className="text-small text-pretty text-muted">{lockedReason}</p> : null}

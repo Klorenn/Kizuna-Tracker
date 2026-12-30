@@ -93,6 +93,18 @@ export function participationLine(
   return a.myBoundFrom ? `Participas desde el ${mondayLabel(a.myBoundFrom)}` : "Participas";
 }
 
+/** The two questions of the active fine. */
+export const CONFIRM = {
+  stepOut: {
+    title: "Dejar de participar",
+    message: "Dejas de participar desde el próximo lunes. Las multas ya registradas se mantienen.",
+  },
+  end: {
+    title: "Terminar multa",
+    message: "La multa termina el próximo lunes. Las deudas ya registradas se mantienen.",
+  },
+} as const;
+
 /* ------------------------------------ debts ------------------------------------ */
 
 export const debtWeekLine = (d: Pick<GroupFundDebt, "weekStart" | "amount">): string =>

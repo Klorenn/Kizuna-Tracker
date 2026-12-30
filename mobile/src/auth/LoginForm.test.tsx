@@ -38,7 +38,7 @@ describe("LoginForm", () => {
     await fireEvent.press(screen.getByText("Iniciar sesión"));
     expect(onSubmit).not.toHaveBeenCalled();
   });
-  it("Crear cuenta opens the registration (the web /registro in the WebView)", async () => {
+  it("Crea una opens the registration", async () => {
     const onCreateAccount = jest.fn();
     await render(<LoginForm onSubmit={jest.fn()} onCreateAccount={onCreateAccount} />);
     await fireEvent.press(screen.getByText("Crea una"));

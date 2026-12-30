@@ -4,17 +4,12 @@ import { useRef, useState, useTransition } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { eligibleGroupHabits, eligibleOptsForReto, type GroupHabitCandidate } from "@/domain/group-habits";
-import type { GroupHabitChoice, GroupPublicPreview, GroupRetoEntry, GroupRetoHabitChoice, GroupResult } from "@/lib/groups-contract";
+import type { GroupHabitChoice, GroupPublicPreview, GroupRetoHabitChoice, GroupResult } from "@/lib/groups-contract";
 import { assertOnline } from "@/lib/offline-copy";
 import { HabitChoice } from "../create/HabitChoice";
-import { CONSENT_LINE } from "../join/InvitePreviewView";
-import { JOIN_ERRORS } from "../join/logic";
+import { CONSENT_LINE, defaultLinks, JOIN_ERRORS } from "../join/logic";
 import { memberCountLabel, retoLine } from "../list/format";
 import { ErrorLine, GroupIconTile, NumText } from "../list/parts";
-
-function defaultLinks(retos: GroupRetoEntry[]): GroupRetoHabitChoice[] {
-  return retos.map((r) => ({ retoId: r.id, habit: { kind: "create" } }));
-}
 
 export function PublicPreviewView({
   preview,

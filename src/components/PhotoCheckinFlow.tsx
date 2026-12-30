@@ -12,6 +12,7 @@ import { celebrationFor } from "@/lib/checkins";
 import type { LogType } from "@/domain/logs";
 import type { PresetKey } from "@/domain/presets";
 import { CameraCapture } from "./CameraCapture";
+import { workoutDoneCopy } from "./photo-checkin-copy";
 import { PhotoReview } from "./PhotoReview";
 import { WorkoutDoneSheet } from "./WorkoutDoneSheet";
 
@@ -75,15 +76,7 @@ export function PhotoCheckinFlow({
             // once per habit and local day per session
             if (!celebrateKeyAndClaim("workout", habitId, localDate(new Date(), timeZone))) return leave();
             const info = await habitStreak(habitId);
-            let streakLabel: string | null = null;
-            if (info.ok) {
-              if (info.streak > 0) streakLabel = `Racha de ${info.streak} ${info.unit}`;
-              else if (info.weekly) streakLabel = `${info.weekly.count} de ${info.weekly.target} esta semana`;
-            }
-            const note = info.ok && info.weekly
-              ? `Hecho. Vas ${info.weekly.count} de ${info.weekly.target} esta semana.`
-              : "Hecho. Mañana toca de nuevo.";
-            setCelebrate({ streakLabel, note });
+            setCelebrate(workoutDoneCopy(info));
           }}
         />
       ) : (

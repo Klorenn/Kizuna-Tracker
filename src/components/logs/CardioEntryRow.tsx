@@ -1,28 +1,14 @@
 import { PencilSimple, Trash } from "@phosphor-icons/react/dist/ssr";
-import { CARDIO_KIND_LABEL, formatDistance, formatPace, paceSeconds, type CardioKind } from "@/domain/cardio";
-import { formatHms } from "@/domain/time";
 import { IconButton } from "@/components/ui/IconButton";
+import { cardioRowDetail, cardioRowText, type CardioRowEntry } from "./cardio-fields";
+
+export { cardioRowText, type CardioRowEntry };
 
 /**
  * One outing of a day: "Trote · 5,2 km · 29:40 · 5:42 /km" (swimming has no pace per km), with
  * the effort and note under it. Props: the outing plus `onEdit` / `onDelete` (both optional: without
  * them the row is read-only).
  */
-export type CardioRowEntry = {
-  id: string;
-  kind: CardioKind;
-  distanceM: number;
-  durationS: number;
-  effort: number | null;
-  note: string | null;
-};
-
-export function cardioRowText(e: Pick<CardioRowEntry, "kind" | "distanceM" | "durationS">): string {
-  const parts = [CARDIO_KIND_LABEL[e.kind], formatDistance(e.distanceM, e.kind), formatHms(e.durationS)];
-  if (e.kind !== "swim") parts.push(formatPace(paceSeconds(e.distanceM, e.durationS)));
-  return parts.join(" · ");
-}
-
 export function CardioEntryRow({
   entry,
   onEdit,
@@ -34,7 +20,7 @@ export function CardioEntryRow({
   onDelete?: () => void;
   disabled?: boolean;
 }) {
-  const detail = [entry.effort !== null ? `Esfuerzo ${entry.effort} de 5` : null, entry.note].filter(Boolean).join(" · ");
+  const detail = cardioRowDetail(entry);
   return (
     <li className="flex items-center gap-2 py-1">
       <div className="min-w-0 flex-1">

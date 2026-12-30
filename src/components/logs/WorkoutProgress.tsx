@@ -1,6 +1,7 @@
 import { Barbell, CaretRight } from "@phosphor-icons/react/dist/ssr";
 import { OfflineLink } from "@/components/OfflineLink";
 import { logEntryHref } from "@/components/logs/DayLogDetail";
+import { topExercises } from "@/components/logs/progress-view";
 import { ProgressStat, TodayEntryLink, progressLink } from "@/components/logs/ReadingProgress";
 import { Card } from "@/components/ui/Card";
 import { dayLabel, monthTitle, shiftMonth, type MonthKey } from "@/domain/calendar";
@@ -13,26 +14,6 @@ import {
   type WorkoutSet,
 } from "@/domain/logs";
 import type { LocalDate } from "@/domain/types";
-
-/** The `n` exercises trained on the most sessions (ties: heavier first), with their best kg. */
-export function topExercises(
-  sets: WorkoutSet[],
-  exercises: ExerciseRef[],
-  n: number,
-): { id: string; name: string; sessions: number; bestKg: number }[] {
-  const names = new Map(exercises.map((e) => [e.id, e.name]));
-  const stats = new Map<string, { sessions: Set<string>; bestKg: number }>();
-  for (const s of sets) {
-    const st = stats.get(s.exerciseId) ?? { sessions: new Set<string>(), bestKg: 0 };
-    st.sessions.add(s.sessionId);
-    st.bestKg = Math.max(st.bestKg, s.kg);
-    stats.set(s.exerciseId, st);
-  }
-  return [...stats.entries()]
-    .map(([id, st]) => ({ id, name: names.get(id) ?? "Ejercicio", sessions: st.sessions.size, bestKg: st.bestKg }))
-    .sort((a, b) => b.sessions - a.sessions || b.bestKg - a.bestKg || a.name.localeCompare(b.name, "es"))
-    .slice(0, n);
-}
 
 /** Habit detail > PROGRESO for a workout habit: visits, last workout, top exercises, links. */
 export function WorkoutProgress({

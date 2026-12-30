@@ -3,7 +3,6 @@ import * as Notifications from "expo-notifications";
 import { createMMKV } from "react-native-mmkv";
 import { env } from "../lib/env";
 import { supabase } from "../lib/supabase";
-import { nativeUserAgentName } from "../web/policy";
 import { pushTokenStatus } from "./push-api";
 import { createPushRegistrar } from "./registrar";
 import { createPushReporter } from "./report-error";
@@ -64,6 +63,12 @@ export const pushRegistrar = createPushRegistrar({
   projectId: (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ?? "",
   report: (stage, error) => void reporter()(stage, error),
 });
+
+/** How the app names itself to the server's error reports: KizunaNative/<major of the app version>. */
+function nativeUserAgentName(version: string | undefined): string {
+  const major = Number.parseInt(version ?? "", 10);
+  return `KizunaNative/${Number.isFinite(major) && major > 0 ? major : 1}`;
+}
 
 let lazyReporter: ReturnType<typeof createPushReporter> | null = null;
 function reporter() {

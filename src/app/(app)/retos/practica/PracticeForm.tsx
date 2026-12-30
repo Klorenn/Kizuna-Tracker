@@ -5,18 +5,14 @@ import { useRouter } from "next/navigation";
 import { validatePracticeInput } from "@/domain/personal-challenge";
 import { formatCLP } from "@/domain/ledger";
 import {
-  MAX_FINE,
   STAKE_CATEGORIES,
-  STAKE_NOTE_PRESET,
-  stakeFromCategory,
   type StakeCategory,
 } from "@/lib/challenge-form";
+import { fineText, noteFor, stakeView, typedFine } from "@/components/challenge-form-logic";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Segmented } from "@/components/ui/Segmented";
 import { cancelPractice, startPractice } from "./actions";
-
-const WRITTEN: readonly StakeCategory[] = ["exercise", "food", "favor", "other"];
 
 export function PracticeForm({ habits }: { habits: { id: string; name: string }[] }) {
   const router = useRouter();
@@ -29,10 +25,7 @@ export function PracticeForm({ habits }: { habits: { id: string; name: string }[
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  const typedFine = stakeCategory === "money" && fine ? Number(fine) : 0;
-  const fields = stakeFromCategory(stakeCategory, typedFine, note);
-  const written = WRITTEN.includes(stakeCategory);
-  const preset = STAKE_NOTE_PRESET[stakeCategory];
+  const { fields, written, preset, noteLabel } = stakeView(stakeCategory, fine, note);
   const ready = validatePracticeInput({
     habitId,
     target: Number(target),
@@ -45,9 +38,7 @@ export function PracticeForm({ habits }: { habits: { id: string; name: string }[
   function chooseStake(next: StakeCategory) {
     if (next === stakeCategory) return;
     setStakeCategory(next);
-    const starter = STAKE_NOTE_PRESET[next];
-    if (starter) setNote(starter);
-    else if (next === "other") setNote("");
+    setNote(noteFor(next, note));
   }
 
   function submit(e: React.FormEvent) {
@@ -104,17 +95,14 @@ export function PracticeForm({ habits }: { habits: { id: string; name: string }[
             inputMode="numeric"
             autoComplete="off"
             placeholder="1.000"
-            value={fine ? new Intl.NumberFormat("es-CL").format(Number(fine)) : ""}
-            onChange={(e) => {
-              const digits = e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 8);
-              setFine(Number(digits) > MAX_FINE ? fine : digits);
-            }}
+            value={fineText(fine)}
+            onChange={(e) => setFine(typedFine(e.target.value, fine))}
             helper={fields.fineAmount > 0 ? `Si no llegas, anotas ${formatCLP(fields.fineAmount)}. No entra en Deudas.` : undefined}
           />
         ) : null}
         {written ? (
           <Input
-            label={stakeCategory === "other" ? "Consecuencia" : (STAKE_CATEGORIES.find((c) => c.value === stakeCategory)?.label ?? "Consecuencia")}
+            label={noteLabel}
             name="stake"
             autoComplete="off"
             maxLength={80}

@@ -6,25 +6,25 @@ import { isStaleTap } from "@/lib/stale-day";
 import { CANNOT_UNDO, ERRORS, NO_CHECKIN_TODAY } from "@/lib/tracking-copy";
 import { supabase } from "../lib/supabase";
 import { forgetPhoto, sendPhoto } from "./photo";
-import { hoyGeneration, readOutbox, writeOutbox } from "./store";
+import { applyOp } from "./outbox";
+import { currentSnapshot } from "./rollover";
+import { addRefusal, hoyGeneration, readOutbox, writeOutbox, writeSnapshot } from "./store";
 import { sendCheckOn, sendItemCheck, sendItemUncheck, sendQuantityAdd, sendQuantityRemove, sendTodayCheck, sendUndo, type Client, type RpcReply } from "./send";
 import type { Op, PhotoOp } from "./types";
 
 /**
- * One flight: a second `flush` waits on the same promise. Photos, then items, then checks, then quantities.
+ * One flight per account: a second `flush` waits on the same promise. Ops go in the order they were made.
+ * An op is marked `tried` on disk before it leaves, and a saved one is written into the snapshot as it leaves the queue,
+ * so Hoy never flips back between the answer and the next read. A refusal or an expired day leaves a notice.
  * The last checked step creates the day's check-in on the server (`check_item` → `complete_day_from_items`).
  * A throw, a dropped network or `retry` keeps that op and sends nothing after it. The entryId stays.
  * A final refusal is dropped and the flush continues. `not_authenticated` keeps the op and stops. No sign-out.
  */
 
-const FINAL_CODES = ["photo_required", "habit_has_items", "quantity_habit", "habit_not_found", "item_not_found", "date_locked"];
+/** Every refusal the database can give. Only a missing session is worth waiting for: the rest would block the queue forever. */
+const FINAL_CODES = Object.keys(ERRORS).filter((code) => code !== "not_authenticated");
 const FINAL_TEXT = new Set<string>([
-  ERRORS.photo_required,
-  ERRORS.habit_has_items,
-  ERRORS.quantity_habit,
-  ERRORS.habit_not_found,
-  ERRORS.item_not_found,
-  ERRORS.date_locked,
+  ...FINAL_CODES.map((code) => ERRORS[code]),
   CANNOT_UNDO,
   NO_CHECKIN_TODAY,
   "Ayer no hay un registro que deshacer.",
@@ -48,7 +48,11 @@ const NETWORK = /fetch|network|failed to fetch|econn|timeout|load failed/i;
 export type FlushResult = { finished: boolean };
 export type FlushDeps = { now?: Date; client?: Client; sendPhoto?: (op: PhotoOp) => Promise<RpcReply> };
 
-let flight: Promise<FlushResult> | null = null;
+let flight: { userId: string; promise: Promise<FlushResult> } | null = null;
+
+/** Undoing what is already undone is what the person wanted: no notice. */
+const ALREADY_UNDONE = new Set<string>([NO_CHECKIN_TODAY, "Ayer no hay un registro que deshacer."]);
+export const DAY_OVER = "El día terminó antes de poder enviarlo.";
 
 function isAuth(error: string): boolean {
   return error.includes("not_authenticated") || error === ERRORS.not_authenticated;
@@ -98,50 +102,76 @@ function sameOp(a: Op, b: Op): boolean {
   if (a.kind === "check" && b.kind === "check") return a.habitId === b.habitId;
   if (a.kind === "item" && b.kind === "item") return a.itemId === b.itemId;
   if (a.kind === "quantity" && b.kind === "quantity") return a.entryId === b.entryId;
-  if (a.kind === "photo" && b.kind === "photo") return a.habitId === b.habitId && (a.itemId ?? "") === (b.itemId ?? "");
+  if (a.kind === "photo" && b.kind === "photo") return a.habitId === b.habitId && (a.itemId ?? "") === (b.itemId ?? "") && a.uri === b.uri;
   return false;
 }
 
-function dropOp(userId: string, op: Op, gen: number) {
-  if (hoyGeneration() !== gen) return;
-  const current = readOutbox(userId);
-  if (!current) return;
-  writeOutbox({ userId, ops: current.ops.filter((item) => !sameOp(item, op)) });
+/** Marks the op as sent on disk. False when it is no longer queued (the person undid it before its turn). */
+function markTried(userId: string, op: Op): boolean {
+  const ops = readOutbox(userId)?.ops ?? [];
+  const at = ops.findIndex((item) => sameOp(item, op));
+  if (at === -1) return false;
+  if (!ops[at].tried) writeOutbox({ userId, ops: ops.map((item, i) => (i === at ? { ...item, tried: true as const } : item)) });
+  return true;
+}
+
+function removeOp(userId: string, op: Op) {
+  const ops = readOutbox(userId)?.ops ?? [];
+  const at = ops.findIndex((item) => sameOp(item, op));
+  if (at !== -1) writeOutbox({ userId, ops: ops.filter((_, i) => i !== at) });
   if (op.kind === "photo") void forgetPhoto(op.uri);
+}
+
+function saved(userId: string, op: Op, now: Date) {
+  const snapshot = currentSnapshot(userId, now);
+  if (snapshot) writeSnapshot(applyOp(snapshot, op));
+  removeOp(userId, op);
+}
+
+function refused(userId: string, op: Op, reason: string, now: Date) {
+  const name = currentSnapshot(userId, now)?.habits.find((habit) => habit.id === op.habitId)?.name ?? "Un hábito";
+  const target = op.kind === "item" ? op.itemId : op.kind === "quantity" ? op.entryId : op.kind;
+  addRefusal(userId, { id: `${op.habitId}:${target}:${op.day}`, habitId: op.habitId, name, reason, at: now.toISOString() });
+  removeOp(userId, op);
+}
+
+/** Refusals written for a person pass through; a raw server code becomes its Spanish copy. */
+function reasonOf(error: string): string {
+  const code = FINAL_CODES.find((c) => error.includes(c));
+  return code ? ERRORS[code] : error;
 }
 
 async function run(userId: string, client: Client, now: Date, upload: (op: PhotoOp) => Promise<RpcReply>): Promise<FlushResult> {
   const gen = hoyGeneration();
-  const initial = readOutbox(userId)?.ops ?? [];
-  for (const kind of ["photo", "item", "check", "quantity"] as const) {
-    for (const op of initial) {
-      if (op.kind !== kind) continue;
-      if (hoyGeneration() !== gen) return { finished: false };
-      if (discard(op, now)) {
-        dropOp(userId, op, gen);
-        continue;
-      }
-      let reply: RpcReply;
-      try {
-        reply = await replyFor(client, userId, op, now, upload);
-      } catch {
-        return { finished: false };
-      }
-      if (settle(reply) === "stop") return { finished: false };
-      dropOp(userId, op, gen);
+  for (const op of readOutbox(userId)?.ops ?? []) {
+    if (hoyGeneration() !== gen) return { finished: false };
+    if (discard(op, now)) {
+      refused(userId, op, DAY_OVER, now);
+      continue;
     }
+    if (!markTried(userId, op)) continue;
+    let reply: RpcReply;
+    try {
+      reply = await replyFor(client, userId, op, now, upload);
+    } catch {
+      return { finished: false };
+    }
+    if (settle(reply) === "stop") return { finished: false };
+    if (hoyGeneration() !== gen) return { finished: false };
+    if (reply.ok) saved(userId, op, now);
+    else if (op.op === "undo" && ALREADY_UNDONE.has(reply.error)) removeOp(userId, op);
+    else refused(userId, op, reasonOf(reply.error), now);
   }
   if (hoyGeneration() !== gen) return { finished: false };
   return { finished: (readOutbox(userId)?.ops.length ?? 0) === 0 };
 }
 
 export function flush(userId: string, deps: FlushDeps = {}): Promise<FlushResult> {
-  if (flight) return flight;
+  if (flight?.userId === userId) return flight.promise;
   const now = deps.now ?? new Date();
-  const client = deps.client ?? supabase();
-  const upload = deps.sendPhoto ?? sendPhoto;
-  flight = run(userId, client, now, upload).finally(() => {
-    flight = null;
+  const promise = run(userId, deps.client ?? supabase(), now, deps.sendPhoto ?? sendPhoto).finally(() => {
+    if (flight?.promise === promise) flight = null;
   });
-  return flight;
+  flight = { userId, promise };
+  return promise;
 }

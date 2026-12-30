@@ -4,13 +4,9 @@ import { ArrowRight, Lock, Minus, Plus, Receipt, Warning } from "@phosphor-icons
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { addChallengeItem, proposeChallenge } from "@/app/(app)/retos/actions";
-import { formatCLP } from "@/domain/ledger";
 import type { IconKey } from "@/domain/presets";
 import {
-  MAX_FINE,
   STAKE_CATEGORIES,
-  STAKE_NOTE_PRESET,
-  stakeFromCategory,
   termsSummary,
   validateAddItemInput,
   validateChallengeInput,
@@ -18,6 +14,7 @@ import {
   type StakeCategory,
 } from "@/lib/challenge-form";
 import { assertOnline } from "@/lib/offline-copy";
+import { fineText, newStakeLine, noteFor, stakeView, subRetoOptions, typedFine } from "./challenge-form-logic";
 import { ExistingChallengeNotice } from "./ExistingChallengeNotice";
 import { HabitIcon } from "./habit-icon";
 import { Button } from "./ui/Button";
@@ -29,8 +26,6 @@ export type HabitOption = { id: string; name: string; icon: string; requiresPhot
 
 const SELECT =
   "h-11 w-full rounded-md border border-outline-strong bg-paper px-3 text-body text-ink outline-none focus:border-accent focus:shadow-[inset_0_0_0_1px_var(--color-accent)]";
-
-const WRITTEN: readonly StakeCategory[] = ["exercise", "food", "favor", "other"];
 
 function Stepper({
   label,
@@ -142,16 +137,7 @@ export function ChallengeForm({
   const [busy, start] = useTransition();
   const router = useRouter();
 
-  const subOptions = Object.entries(openTerms).map(([id, terms]) => {
-    const friend = friends.find((f) => f.id === id);
-    return {
-      id: terms.id,
-      name: terms.title ?? friend?.name ?? "Tu amigo",
-      username: friend?.username ?? "",
-      friendName: friend?.name ?? "",
-      terms,
-    };
-  });
+  const subOptions = subRetoOptions(openTerms, friends);
   const selectedSub = subOptions.find((o) => o.id === subId) ?? null;
   const adding = createMode === "sub" && selectedSub?.terms.canAdd === true;
 
@@ -165,8 +151,8 @@ export function ChallengeForm({
   const habitChoices = habits.filter((h) => !blockedHabits.has(h.id));
   const chosenHabitId = blockedHabits.has(habitId) ? "" : habitId;
   const habit = habits.find((h) => h.id === chosenHabitId);
-  const typedFine = stakeCategory === "money" && fine ? Number(fine) : 0;
-  const fields = stakeFromCategory(stakeCategory, typedFine, note);
+  const stake = stakeView(stakeCategory, fine, note);
+  const { fields, written, preset, noteLabel } = stake;
   const frequency = type === "daily" ? ({ type: "daily" } as const) : ({ type: "weekly", target } as const);
   const valid = validateChallengeInput({
     rivalId,
@@ -177,13 +163,9 @@ export function ChallengeForm({
     stakeNote: fields.stakeNote,
     stake: fields.stake,
   }).ok;
-  const fineShown = fields.fineAmount > 0 ? formatCLP(fields.fineAmount) : "la multa";
-  const consequence = note.trim() || "la consecuencia";
   const who = rival?.name.split(" ")[0] ?? "tu amigo";
   const subName = selectedSub?.friendName ? selectedSub.friendName.split(" ")[0] : null;
   const habitWho = createMode === "sub" ? (subName ?? "tu amigo") : who;
-  const written = WRITTEN.includes(stakeCategory);
-  const preset = STAKE_NOTE_PRESET[stakeCategory];
 
   const addTarget = selectedSub?.terms.frequency.type === "weekly" ? subTarget : null;
   const addValid =
@@ -197,9 +179,7 @@ export function ChallengeForm({
   function chooseStake(next: StakeCategory) {
     if (next === stakeCategory) return;
     setStakeCategory(next);
-    const starter = STAKE_NOTE_PRESET[next];
-    if (starter) setNote(starter);
-    else if (next === "other") setNote("");
+    setNote(noteFor(next, note));
   }
 
   function pickChallenge(id: string) {
@@ -353,17 +333,14 @@ export function ChallengeForm({
                 inputMode="numeric"
                 autoComplete="off"
                 placeholder="2.500"
-                value={fine ? new Intl.NumberFormat("es-CL").format(Number(fine)) : ""}
-                onChange={(e) => {
-                  const digits = e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 8);
-                  setFine(Number(digits) > MAX_FINE ? fine : digits);
-                }}
-                helper={fields.fineAmount > 0 ? `Si no cumples, le debes ${fineShown} a ${who}.` : undefined}
+                value={fineText(fine)}
+                onChange={(e) => setFine(typedFine(e.target.value, fine))}
+                helper={fields.fineAmount > 0 ? `Si no cumples, le debes ${stake.fineShown} a ${who}.` : undefined}
               />
             ) : null}
             {written ? (
               <Input
-                label={stakeCategory === "other" ? "Consecuencia" : (STAKE_CATEGORIES.find((c) => c.value === stakeCategory)?.label ?? "Consecuencia")}
+                label={noteLabel}
                 name="stake"
                 autoComplete="off"
                 maxLength={80}
@@ -382,18 +359,7 @@ export function ChallengeForm({
           <div className="flex items-start gap-3 rounded-md bg-field px-4 py-3">
             <Receipt size={20} weight="light" className="shrink-0 text-ink" aria-hidden />
             <p className="flex-1 text-small text-ink">
-              {stakeCategory === "none"
-                ? type === "weekly"
-                  ? `Cada semana que alguien no llegue a ${target}, queda anotado, pero nadie debe plata.`
-                  : "Cada día que alguien no cumpla, queda anotado, pero nadie debe plata."
-                : written
-                  ? type === "weekly"
-                    ? `Cada semana que alguien no llegue a ${target}, la consecuencia es: ${consequence}.`
-                    : `Cada día que alguien no cumpla, la consecuencia es: ${consequence}.`
-                  : type === "weekly"
-                    ? `Cada semana que alguien no llegue a ${target}, le debe ${fineShown} al otro. Si fallan los dos, se compensa.`
-                    : `Cada día que alguien no cumpla, le debe ${fineShown} al otro. Si fallan los dos, se compensa.`}{" "}
-              La app solo lo anota; no cobra ni paga.
+              {newStakeLine(stakeCategory, stake, type, target)} La app solo lo anota; no cobra ni paga.
             </p>
           </div>
             </>

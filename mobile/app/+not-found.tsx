@@ -1,8 +1,9 @@
 import { Redirect, usePathname } from "expo-router";
-import { mapWebPath } from "../src/push/map-web-path";
+import { routeFor } from "../src/nav/routes";
 
-/** A web path the app has no screen for opens in the WebView; anything that is not a safe internal path goes home. */
+/** A path with another spelling of a screen (/@ana, a trailing slash) opens it; anything else goes home. */
 export default function NotFound() {
   const pathname = usePathname();
-  return <Redirect href={(mapWebPath(pathname) ?? "/") as never} />;
+  const target = routeFor(pathname);
+  return <Redirect href={(target && target !== pathname ? target : "/") as never} />;
 }

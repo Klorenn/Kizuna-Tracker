@@ -4,27 +4,27 @@ function make(fail: string[] = []) {
   const calls: string[] = [];
   const step = (name: string) => jest.fn(async () => { calls.push(name); if (fail.includes(name)) throw new Error(name); });
   const deps = {
+    stopBackground: step("background"),
     unregisterPush: step("push"),
     cancelScheduled: step("scheduled"),
     signOut: step("signOut"),
     clearPersisted: jest.fn(() => { calls.push("persisted"); }),
     clearAuthStore: step("authStore"),
-    wipeWebSession: step("web"),
     goToLogin: jest.fn(() => { calls.push("login"); }),
   };
   return { logout: createLogout(deps), calls, deps };
 }
 
 describe("logout", () => {
-  it("runs the sequence in order: push token first (needs the session), then the session, caches, WebView cookies, login", async () => {
+  it("runs the sequence in order: push token first (needs the session), then the session, caches, login", async () => {
     const { logout, calls } = make();
     await logout();
-    expect(calls).toEqual(["push", "scheduled", "signOut", "persisted", "authStore", "web", "login"]);
+    expect(calls).toEqual(["background", "push", "scheduled", "signOut", "persisted", "authStore", "login"]);
   });
   it("a failing step never stops the rest: the user always ends on the login screen", async () => {
-    const { logout, calls } = make(["push", "signOut", "web"]);
+    const { logout, calls } = make(["push", "signOut"]);
     await logout();
-    expect(calls).toEqual(["push", "scheduled", "signOut", "persisted", "authStore", "web", "login"]);
+    expect(calls).toEqual(["background", "push", "scheduled", "signOut", "persisted", "authStore", "login"]);
   });
   it("signs out locally only (this device, not the other sessions of the account)", async () => {
     const { logout, deps } = make();
@@ -40,7 +40,7 @@ describe("logout", () => {
 });
 
 describe("signOutEverywhere", () => {
-  it("revokes the account's sessions server side (the handoff web sessions too), then clears this device", async () => {
+  it("revokes the account's sessions server side (those of the web too), then clears this device", async () => {
     const calls: string[] = [];
     const auth = { signOut: jest.fn(async ({ scope }: { scope: "global" | "local" }) => { calls.push(scope); return { error: null }; }) };
     await signOutEverywhere(auth);

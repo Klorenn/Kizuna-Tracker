@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { flush } from "./flush";
-import { clearHoy, readOutbox, readSnapshot, writeOutbox, writeSnapshot } from "./store";
+import { enqueue, overlayToday } from "./outbox";
+import { clearHoy, readOutbox, readRefusals, readSnapshot, writeOutbox, writeSnapshot } from "./store";
 import type { HoySnapshot, Op, PhotoOp } from "./types";
 
 jest.mock("./photo", () => ({
@@ -145,7 +146,7 @@ describe("hoy flush", () => {
     expect(readOutbox(USER)?.ops).toEqual([]);
   });
 
-  it("with an item and a check queued, check_item happens before create_checkin", async () => {
+  it("ops are sent in the order they were made", async () => {
     const names: string[] = [];
     const rpc = jest.fn(async (name: string) => {
       names.push(name);
@@ -154,7 +155,7 @@ describe("hoy flush", () => {
     });
     writeOutbox({ userId: USER, ops: [check("h1"), item(TODAY)] });
     await flush(USER, { client: client(rpc), now: NOW });
-    expect(names).toEqual(["check_item", "create_checkin"]);
+    expect(names).toEqual(["create_checkin", "check_item"]);
   });
 
   it("a flush aborted by the network does not replace the snapshot", async () => {
@@ -188,5 +189,52 @@ describe("hoy flush", () => {
     expect(upload).toHaveBeenCalledTimes(1);
     expect(rpc).toHaveBeenCalledWith("create_checkin", { p_habit_id: "h2" });
     expect(readOutbox(USER)?.ops).toEqual([]);
+  });
+
+  const HABIT = { id: "h1", name: "Caminar", icon: "target", visibility: "private", requires_photo: false, frequency_type: "daily", target_per_week: null };
+
+  it("an undo made while the check is on its way is sent after it, not lost", async () => {
+    writeSnapshot({ ...snap(), habits: [HABIT] });
+    const names: string[] = [];
+    const rpc = jest.fn(async (name: string) => {
+      names.push(name);
+      if (names.length === 1) writeOutbox({ userId: USER, ops: enqueue(readOutbox(USER)!.ops, { ...check("h1"), op: "undo" } as Op) });
+      return { data: [{ checkin_id: "c", created: true }], error: null };
+    });
+    writeOutbox({ userId: USER, ops: [check("h1")] });
+    const result = await flush(USER, { client: client(rpc), now: NOW });
+    expect(names).toEqual(["create_checkin"]);
+    expect(result.finished).toBe(false);
+    expect(readOutbox(USER)?.ops).toEqual([expect.objectContaining({ habitId: "h1", op: "undo" })]);
+  });
+
+  it("a saved check stays done when it leaves the queue, before any new read", async () => {
+    writeSnapshot({ ...snap(), habits: [HABIT] });
+    writeOutbox({ userId: USER, ops: [check("h1")] });
+    await flush(USER, { client: client(jest.fn(async () => ({ data: [{ checkin_id: "c", created: true }], error: null }))), now: NOW });
+    expect(overlayToday(readSnapshot(USER)!, readOutbox(USER)!.ops).rows[0].done).toBe(true);
+  });
+
+  it("a refusal and an expired day leave a notice with the habit; a network failure does not", async () => {
+    writeSnapshot({ ...snap(), habits: [HABIT] });
+    writeOutbox({ userId: USER, ops: [check("h1")] });
+    await flush(USER, { client: client(jest.fn(async () => { throw new Error("network"); })), now: NOW });
+    expect(readRefusals(USER)).toEqual([]);
+    await flush(USER, { client: client(jest.fn(async () => ({ data: null, error: { message: "photo_required" } }))), now: NOW });
+    expect(readRefusals(USER)).toEqual([expect.objectContaining({ habitId: "h1", name: "Caminar" })]);
+    expect(readRefusals(USER)[0].reason).not.toContain("photo_required");
+    writeOutbox({ userId: USER, ops: [item("2026-12-17")] });
+    await flush(USER, { client: client(jest.fn()), now: NOW });
+    expect(readRefusals(USER)[0].reason).toBe("El día terminó antes de poder enviarlo.");
+    expect(readRefusals("someone-else")).toEqual([]);
+  });
+
+  it("a day already closed in a reto is a refusal: it does not block what comes after", async () => {
+    const rpc = jest.fn(async (_n: string, args: { p_habit_id: string }) =>
+      args.p_habit_id === "h1" ? { data: null, error: { message: "period_closed" } } : { data: [{ checkin_id: "c", created: true }], error: null },
+    );
+    writeOutbox({ userId: USER, ops: [check("h1"), check("h2")] });
+    expect((await flush(USER, { client: client(rpc), now: NOW })).finished).toBe(true);
+    expect(readRefusals(USER)).toHaveLength(1);
   });
 });

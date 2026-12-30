@@ -10,20 +10,13 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Toast, useToast } from "@/components/ui/Toast";
 import type { LocalDate } from "@/domain/types";
-import type { MediaItem } from "@/domain/watch";
+import { splitByStatus } from "../libros/books-data";
+import type { MediaView } from "./media-views-data";
 
 // sheets are not visible on first paint: their code loads when one opens
 const MediaFormSheet = dynamic(() => import("./SeriesSheets").then((m) => m.MediaFormSheet));
 const FinishSheet = dynamic(() => import("./SeriesSheets").then((m) => m.FinishSheet));
 const DeleteSheet = dynamic(() => import("./SeriesSheets").then((m) => m.DeleteSheet));
-
-export type MediaView = MediaItem & {
-  /** "3 de 26 episodios · T1 E3", "2 h 35 min" */
-  summary: string;
-  records: number;
-  episodes: number;
-  minutes: number;
-};
 
 type Panel = { kind: "new" } | { kind: "edit" | "finish" | "delete"; item: MediaView };
 
@@ -33,10 +26,7 @@ const shortDate = (d: LocalDate) => format(new Date(`${d}T12:00:00`), "d MMM yyy
 export function SeriesView({ media, today }: { media: MediaView[]; today: LocalDate }) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [toast, showToast] = useToast();
-  const watching = media.filter((m) => m.status === "watching");
-  const finished = media
-    .filter((m) => m.status === "finished")
-    .sort((a, b) => ((a.finishedOn ?? "") > (b.finishedOn ?? "") ? -1 : 1));
+  const { open: watching, finished } = splitByStatus(media);
   const close = () => setPanel(null);
   const done = (message: string) => {
     setPanel(null);

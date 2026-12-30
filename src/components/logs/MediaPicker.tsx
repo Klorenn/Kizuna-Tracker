@@ -9,8 +9,7 @@ import { Chip } from "@/components/ui/Chip";
 import { Input } from "@/components/ui/Input";
 import { Segmented } from "@/components/ui/Segmented";
 import { MAX_MEDIA_TITLE, type MediaKind } from "@/domain/watch";
-
-const toInt = (s: string): number | null => (/^\d+$/.test(s.trim()) ? Number(s.trim()) : null);
+import { mediaNumbers } from "./watch-form";
 
 /**
  * Chips of the titles you are watching (last used first) plus "Nuevo título", which opens an inline
@@ -38,12 +37,9 @@ export function MediaPicker({
   const [pending, start] = useTransition();
 
   function add() {
-    const fields = kind === "movie" ? [runtime] : [seasons, episodes];
-    if (fields.some((f) => f.trim() !== "" && toInt(f) === null)) return setError("Escribe números enteros.");
-    const input =
-      kind === "movie"
-        ? { title, kind, totalSeasons: null, totalEpisodes: null, runtimeMin: toInt(runtime) }
-        : { title, kind, totalSeasons: toInt(seasons), totalEpisodes: toInt(episodes), runtimeMin: null };
+    const n = mediaNumbers(kind, { seasons, episodes, runtime });
+    if ("error" in n) return setError(n.error);
+    const input = { title, kind, ...n.totals };
     setError(null);
     start(async () => {
       const r = await createMedia(input);

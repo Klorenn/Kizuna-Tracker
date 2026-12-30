@@ -3,8 +3,9 @@
 import { OfflineLink } from "@/components/OfflineLink";
 import { Sheet } from "@/components/ui/Sheet";
 import type { Routine } from "@/domain/routines";
+import { routineCountLabel } from "./workout-view";
 
-export const routineCountLabel = (n: number) => `${n} ${n === 1 ? "ejercicio" : "ejercicios"}`;
+export { routineCountLabel };
 
 /** Body of the picker (the Sheet portals after mount, so this is what tests render). */
 export function RoutineList({

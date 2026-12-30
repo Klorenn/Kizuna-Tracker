@@ -5,23 +5,23 @@ import { radioKeyTarget } from "@/lib/radio-keys";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition } from "react";
 import { createHabit, updateHabit } from "@/app/(app)/habitos/actions";
-import {
-  MAX_ITEMS,
-  PRESETS,
-  PRESET_KEYS,
-  customDraft,
-  photoTogglePatch,
-  presetDraft,
-  validateHabitDraft,
-  type HabitDraft,
-  type PresetKey,
-} from "@/domain/presets";
-import { startsOnError } from "@/domain/habit-start";
-import { LOG_TYPES, LOG_TYPE_LABEL, type LogType } from "@/domain/logs";
-import type { QuantityConfig } from "@/domain/quantity";
-import { draftExtraError } from "@/lib/habit-draft-checks";
+import { MAX_ITEMS, PRESETS, PRESET_KEYS, photoTogglePatch, type HabitDraft, type PresetKey } from "@/domain/presets";
+import type { LogType } from "@/domain/logs";
 import { assertOnline } from "@/lib/offline-copy";
-import { TYPED_AMOUNT_COPY, type GoalIssue } from "@/lib/quantity-queue";
+import type { GoalIssue } from "@/lib/quantity-queue";
+import {
+  CHIP_LABEL,
+  DEFAULT_DAYS,
+  DEFAULT_QUANTITY,
+  FREQUENCY,
+  LOG_TYPE_OPTIONS,
+  PHOTO_DROPS_LOG,
+  STEPS_HELP,
+  habitFormError,
+  logTypeHint,
+  logTypeOff as typeOff,
+  pickPreset,
+} from "./habit-form-logic";
 import { ColorPicker } from "./ColorPicker";
 import { IconPicker } from "./IconPicker";
 import { VisibilityPicker } from "./VisibilityPicker";
@@ -35,36 +35,6 @@ import { QuantityFields } from "./logs/QuantityFields";
 import { ReminderTimeField } from "./ReminderTimeField";
 import { StartDateField } from "./StartDateField";
 import { WeekdayPicker } from "./WeekdayPicker";
-import type { Weekday } from "@/domain/types";
-
-const CHIP_LABEL: Partial<Record<PresetKey, string>> = { gym: "Gym" };
-const FREQUENCY = [
-  { value: "daily", label: "Diaria" },
-  { value: "days", label: "Días fijos" },
-  { value: "weekly", label: "Por semana" },
-] as const;
-/** A new "días fijos" habit starts on weekdays (Monday to Friday). */
-const DEFAULT_DAYS: Weekday[] = [1, 2, 3, 4, 5];
-const LOG_TYPE_OPTIONS = LOG_TYPES.map((value) => ({ value, label: LOG_TYPE_LABEL[value] }));
-const DEFAULT_QUANTITY: QuantityConfig = {
-  unit: "ml",
-  label: null,
-  target: 2000,
-  step: 250,
-  display: "glasses",
-  glassMl: 250,
-};
-const STEPS_NO_LOG = "Un hábito con pasos no lleva registro detallado.";
-const PHOTO_NO_LOG = "Un hábito con foto no lleva tiempo ni cantidad.";
-const LOG_TYPE_HINT: Record<LogType, string> = {
-  none: "Solo marcas si lo hiciste.",
-  reading: "Anotas el libro y las páginas de cada día.",
-  workout: "Anotas el tipo de día, los ejercicios y los pesos.",
-  time: "Anotas cuánto rato le dedicaste.",
-  watch: "Anotas qué viste.",
-  quantity: "Sumas hasta llegar a la meta diaria.",
-  cardio: "Anotas distancia y tiempo.",
-};
 
 /** Create (with preset chips) or edit a habit. */
 export function HabitForm({
@@ -106,20 +76,12 @@ export function HabitForm({
   }
   function pick(key: PresetKey | "other") {
     setChosen(key);
-    // a picked reminder time survives switching presets
-    setDraft((d) => ({
-      ...(key === "other" ? customDraft() : presetDraft(key)),
-      reminderTime: d.reminderTime ?? null,
-      startsOn: d.startsOn ?? null,
-    }));
+    setDraft((d) => pickPreset(d, key));
     setError(null);
   }
   // a locked quantity habit keeps its type (the database refuses leaving it)
   const lockedType = quantityLockedReason !== null && initial.logType === "quantity";
-  // what the database refuses: steps with any log; a photo with time or quantity
-  const logTypeOff = (t: LogType) =>
-    (lockedType && t !== "quantity") ||
-    (t !== "none" && (hasItems || (draft.requiresPhoto && (t === "time" || t === "quantity"))));
+  const logTypeOff = (t: LogType) => typeOff(draft, t, lockedType);
   function pickLogType(logType: LogType) {
     if (logTypeOff(logType)) return;
     patch({ logType, quantity: logType === "quantity" ? (draft.quantity ?? DEFAULT_QUANTITY) : draft.quantity });
@@ -130,19 +92,8 @@ export function HabitForm({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!assertOnline(setError)) return;
-    // an unusable goal arrives as NaN: the lock reason only when it is a valid number below the lock;
-    // an empty or non-numeric goal gets the invalid-number message
-    if (quantityLockedReason && draft.logType === "quantity" && draft.quantity && !Number.isFinite(draft.quantity.target)) {
-      const issue = goalIssue.current;
-      return setError(issue?.kind === "below" ? quantityLockedReason : issue?.kind === "invalid" ? issue.error : TYPED_AMOUNT_COPY.invalid);
-    }
-    const valid = validateHabitDraft(draft);
-    if (!valid.ok) return setError(valid.error);
-    const extra = draftExtraError(draft);
-    if (extra) return setError(extra);
-    const canSchedule = !editing || scheduled;
-    const startError = canSchedule ? startsOnError(draft.startsOn, today) : null;
-    if (startError) return setError(startError);
+    const problem = habitFormError(draft, { quantityLockedReason, goalIssue: goalIssue.current, canSchedule: !editing || scheduled, today });
+    if (problem) return setError(problem);
     setError(null);
     start(async () => {
       const result = editing ? await updateHabit(habitId, draft) : await createHabit(draft);
@@ -274,7 +225,7 @@ export function HabitForm({
       )}
       {editing && draft.requiresPhoto && draft.logType === "none" && (initial.logType === "time" || initial.logType === "quantity") ? (
         <p className="text-small text-pretty text-muted">
-          Al pedir foto se quita el registro de tiempo o de cantidad. El día se marca con la foto.
+          {PHOTO_DROPS_LOG}
         </p>
       ) : null}
 
@@ -297,9 +248,7 @@ export function HabitForm({
         </div>
         {stepsHelp ? (
           <p id={stepsHelpId} className="text-small text-pretty text-muted">
-            Son las partes en las que divides tu día para este hábito: por ejemplo, en &quot;Comer bien&quot;: Desayuno, Almuerzo, Once y Cena. Cada día marcas los pasos que hiciste, y el hábito cuenta como
-            cumplido cuando están todos los que dejaste escritos. Si tu hábito es una sola acción (leer, salir
-            a caminar), déjalo vacío.
+            {STEPS_HELP}
           </p>
         ) : null}
         <div className="flex flex-col rounded-lg border border-line bg-surface px-4">
@@ -391,7 +340,7 @@ export function HabitForm({
           })}
         </div>
         <p id={logHintId} className="text-small text-muted">
-          {hasItems ? STEPS_NO_LOG : draft.requiresPhoto ? `${PHOTO_NO_LOG} ${LOG_TYPE_HINT[draft.logType]}` : LOG_TYPE_HINT[draft.logType]}
+          {logTypeHint(draft)}
         </p>
         {draft.logType === "quantity" ? (
           <QuantityFields

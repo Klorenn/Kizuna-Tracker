@@ -38,6 +38,23 @@ export const CHANGE_TYPE_LABEL: Readonly<Record<ChangeType, string>> = {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.0.19',
+    date: '2026-12-29',
+    kind: 'version',
+    title: 'La app de Android, ahora nativa',
+    changes: [
+      { type: 'new', text: 'Todas las pantallas de la app de Android son nativas: abren al instante con lo último que viste y se actualizan solas por detrás.' },
+      { type: 'new', text: 'Marca tus hábitos, pasos, cantidades y fotos sin conexión. Se envían solos cuando vuelve internet, incluso con la app cerrada.' },
+      { type: 'improved', text: 'El teclado, los calendarios, la cámara y el mapa son los del teléfono.' },
+    ],
+    internal: [
+      'La app ya no lleva WebView. Lee directo de Supabase y escribe por /api/m/action, que ejecuta las mismas server actions de la web con el JWT de la persona.',
+      'Orden de salida: primero desplegar la web con las rutas /api/m/* nuevas, después publicar el APK.',
+      'El tema, el color y el fondo se guardaban en el WebView: en la app hay que elegirlos otra vez.',
+      'Los registros con detalle (tiempo, lectura, salidas, entrenamiento) siguen necesitando internet.',
+    ],
+  },
+  {
     version: '0.0.18',
     date: '2026-12-20',
     kind: 'mini',

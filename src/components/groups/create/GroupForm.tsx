@@ -17,17 +17,7 @@ import { ErrorLine } from "../list/parts";
 import { HabitChoice } from "./HabitChoice";
 import { habitChoiceIfEligible, runCreate, validateGroupDraft, type GroupDraftErrors } from "./logic";
 import { Stepper } from "./Stepper";
-
-const MARCA: GroupReto = { kind: "marca", name: "", icon: "target", targetPerWeek: 3, requiresPhoto: false, approvalsNeeded: 1 };
-const CANTIDAD_Q = { unit: "times" as const, label: null, target: 1, step: 1, display: "base" as const, glassMl: 250 };
-
-function asMarca(reto: GroupDraft["reto"]): Extract<GroupReto, { kind: "marca" }> {
-  return reto.kind === "marca" ? reto : { kind: "marca", name: reto.name, icon: reto.icon, targetPerWeek: 3, requiresPhoto: false, approvalsNeeded: 1 };
-}
-
-function asCantidad(reto: GroupDraft["reto"]): Extract<GroupReto, { kind: "cantidad" }> {
-  return reto.kind === "cantidad" ? reto : { kind: "cantidad", name: reto.name, icon: reto.icon, quantity: CANTIDAD_Q };
-}
+import { asCantidad, asMarca, EMPTY_MARCA } from "../detail/reto-form";
 
 /**
  * Props:
@@ -213,7 +203,7 @@ const EMPTY_DRAFT: GroupDraft = {
   icon: "target",
   color: DEFAULT_HABIT_COLOR,
   description: "",
-  reto: MARCA,
+  reto: EMPTY_MARCA,
   habit: { kind: "create" },
   visibility: "private",
 };

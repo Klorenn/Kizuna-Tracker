@@ -46,19 +46,23 @@ export function dropPhoto(ops: readonly Op[], habitId: string, itemId: string | 
   return { ops: ops.filter((op) => op !== dropped), dropped };
 }
 
+/** The last op that matches, from the end: after a sent op, only the newest one can still be fused. */
+function lastOf(ops: readonly Op[], match: (op: Op) => boolean): Op | null {
+  for (let i = ops.length - 1; i >= 0; i -= 1) if (match(ops[i])) return ops[i];
+  return null;
+}
+
+/** Same intent twice stays one; the opposite of an op that never left the phone cancels it; otherwise it goes after. */
+function fuse(ops: readonly Op[], op: CheckOp | ItemOp, match: (op: Op) => boolean): Op[] {
+  const last = lastOf(ops, match);
+  if (!last) return [...ops, op];
+  if (last.op === op.op) return [...ops];
+  return last.tried ? [...ops, op] : ops.filter((e) => e !== last);
+}
+
 export function enqueue(ops: readonly Op[], op: Op): Op[] {
-  if (isCheck(op)) {
-    const existing = ops.find((e) => isCheck(e) && e.habitId === op.habitId && e.day === op.day);
-    const rest = ops.filter((e) => e !== existing);
-    if (existing && isCheck(existing) && existing.op !== op.op) return rest;
-    return [...rest, op];
-  }
-  if (isItem(op)) {
-    const existing = ops.find((e) => isItem(e) && e.itemId === op.itemId && e.day === op.day);
-    const rest = ops.filter((e) => e !== existing);
-    if (existing && isItem(existing) && existing.op !== op.op) return rest;
-    return [...rest, op];
-  }
+  if (isCheck(op)) return fuse(ops, op, (e) => isCheck(e) && e.habitId === op.habitId && e.day === op.day);
+  if (isItem(op)) return fuse(ops, op, (e) => isItem(e) && e.itemId === op.itemId && e.day === op.day);
   if (isPhoto(op)) {
     const rest = ops.filter((e) => !(isPhoto(e) && samePhoto(e, op)));
     return [...rest, op];
@@ -66,43 +70,56 @@ export function enqueue(ops: readonly Op[], op: Op): Op[] {
   if (!isQuantity(op)) return [...ops];
   if (op.op === "add") return [...ops, op];
   const pending = ops.find((e) => isQuantity(e) && e.op === "add" && e.entryId === op.entryId);
-  if (pending) return ops.filter((e) => e !== pending);
+  if (pending && !pending.tried) return ops.filter((e) => e !== pending);
   if (ops.some((e) => isQuantity(e) && e.op === "remove" && e.entryId === op.entryId)) return [...ops];
   return [...ops, op];
 }
 
-/** Snapshot plus today's queued ops, through the same math as the server. Ops from another day are not painted. */
+const DAY_MS = 86_400_000;
+const isYesterday = (day: string, today: string) => Date.parse(today) - Date.parse(day) === DAY_MS;
+
+/**
+ * One op on a snapshot, through the same reducers as the server's math. A check of yesterday changes only the history
+ * (the streak); any other op of another day changes nothing.
+ */
+export function applyOp(snapshot: HoySnapshot, op: Op): HoySnapshot {
+  if (op.day !== snapshot.today) {
+    if (!isCheck(op) || !isYesterday(op.day, snapshot.today)) return snapshot;
+    const rest = snapshot.checkins.filter((c) => !(c.habit_id === op.habitId && c.local_date === op.day));
+    return { ...snapshot, checkins: op.op === "check" ? [...rest, { habit_id: op.habitId, local_date: op.day }] : rest };
+  }
+  const { logs, quantity, ...rest } = snapshot;
+  const at = op.at ?? snapshot.savedAt;
+  let state: OptimisticState = { ...rest, todayLogs: { logs, quantity } };
+  if (isCheck(op)) state = op.op === "check" ? applyCheckin(state, op.habitId, `optimistic-${op.habitId}`) : removeCheckin(state, op.habitId);
+  else if (isItem(op)) state = op.op === "check" ? applyItem(state, op.itemId, at) : removeItem(state, op.itemId);
+  else if (isQuantity(op)) {
+    state = op.op === "add" ? applyQuantityEntry(state, op.habitId, op.entryId, op.amount, at) : removeQuantityEntry(state, op.entryId);
+  } else state = op.itemId ? applyItem(state, op.itemId, at) : applyCheckin(state, op.habitId, `optimistic-photo-${op.habitId}`);
+  return {
+    ...snapshot,
+    itemChecks: state.itemChecks,
+    todayCheckins: state.todayCheckins,
+    checkins: state.checkins,
+    logs: state.todayLogs?.logs ?? logs,
+    quantity: state.todayLogs?.quantity ?? quantity,
+  };
+}
+
+/** Snapshot plus the queued ops, as rows. */
 export function overlayToday(
   snapshot: HoySnapshot,
   ops: readonly Op[],
 ): { rows: TodayRow[]; doneCount: number; total: number; bestDailyStreak: number } {
-  let state: OptimisticState = {
-    today: snapshot.today,
-    habits: snapshot.habits,
-    items: snapshot.items,
-    itemChecks: snapshot.itemChecks,
-    todayCheckins: snapshot.todayCheckins,
-    checkins: snapshot.checkins,
-    todayLogs: { logs: snapshot.logs, quantity: snapshot.quantity },
-  };
-  for (const op of ops) {
-    if (op.day !== snapshot.today) continue;
-    if (isCheck(op)) state = op.op === "check" ? applyCheckin(state, op.habitId, `optimistic-${op.habitId}`) : removeCheckin(state, op.habitId);
-    else if (isItem(op)) state = op.op === "check" ? applyItem(state, op.itemId, snapshot.savedAt) : removeItem(state, op.itemId);
-    else if (isQuantity(op)) {
-      state = op.op === "add" ? applyQuantityEntry(state, op.habitId, op.entryId, op.amount, snapshot.savedAt) : removeQuantityEntry(state, op.entryId);
-    } else if (isPhoto(op)) {
-      state = op.itemId ? applyItem(state, op.itemId, snapshot.savedAt) : applyCheckin(state, op.habitId, `optimistic-photo-${op.habitId}`);
-    }
-  }
+  const state = ops.reduce(applyOp, snapshot);
   const freezes = snapshot.freezes;
   return buildToday({
     habits: state.habits,
     items: state.items,
     checkins: state.checkins,
     itemChecks: state.itemChecks,
-    logs: state.todayLogs?.logs,
-    quantity: state.todayLogs?.quantity,
+    logs: state.logs,
+    quantity: state.quantity,
     frozen: new Map(Object.entries(freezes?.byHabit ?? {})),
     schedules: new Map(Object.entries(freezes?.schedules ?? {})),
     today: snapshot.today,

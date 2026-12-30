@@ -1,32 +1,14 @@
 import { BookOpen, CaretRight, PencilSimple, Plus } from "@phosphor-icons/react/dist/ssr";
 import { OfflineLink } from "@/components/OfflineLink";
 import { logEntryHref } from "@/components/logs/DayLogDetail";
+import { bookPageHint, currentBook } from "@/components/logs/progress-view";
 import { Card } from "@/components/ui/Card";
 import { monthTitle, shiftMonth, type MonthKey } from "@/domain/calendar";
-import { bookProgress, monthlyReading, nextFromPage, type Book, type ReadingEntry } from "@/domain/logs";
+import { monthlyReading, type Book, type ReadingEntry } from "@/domain/logs";
 import type { LocalDate } from "@/domain/types";
 import { VALUE_BASE, valueSizeClass } from "@/lib/value-size";
 
-/** The book being read: the "leyendo" one with the latest entry, else the newest "leyendo". */
-export function currentBook(books: Book[], entries: ReadingEntry[]): Book | null {
-  const reading = books.filter((b) => b.status === "reading");
-  if (reading.length === 0) return null;
-  const last = new Map<string, string>();
-  for (const e of entries) if ((last.get(e.bookId) ?? "") < e.date) last.set(e.bookId, e.date);
-  return [...reading].sort((a, b) => (last.get(b.id) ?? "").localeCompare(last.get(a.id) ?? ""))[0];
-}
-
-/**
- * Where the reader is in the book: the last page of the windowed entries, else `knownPage`
- * (the last entry ever, read separately), else nothing: never "Página 0" for a book that was
- * read before the window.
- */
-export function bookPageHint(book: Book, entries: ReadingEntry[], knownPage: number | null): string | null {
-  const inWindow = entries.some((e) => e.bookId === book.id);
-  const page = inWindow ? nextFromPage(entries, book.id) : knownPage;
-  // one format everywhere: "página 40 de 412 · 10 %", "página 40", "412 páginas"
-  return bookProgress(page, book.totalPages);
-}
+export { bookPageHint, currentBook };
 
 export function ProgressStat({ label, value, caption }: { label: string; value: number | string; caption: string }) {
   return (

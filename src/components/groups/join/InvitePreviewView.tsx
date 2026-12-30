@@ -11,29 +11,9 @@ import { HabitChoice } from "../create/HabitChoice";
 import { commitmentLine, memberCountLabel, retoLine } from "../list/format";
 import { ErrorLine, GroupIconTile, NumText } from "../list/parts";
 import { assertOnline } from "@/lib/offline-copy";
-import { JOIN_ERRORS, runJoin } from "./logic";
+import { CONSENT_LINE, defaultLinks, JOIN_ERRORS, retosOfPreview, runJoin } from "./logic";
 
-export const CONSENT_LINE = "Los miembros verán tus registros de estos hábitos, y las fotos de los que pidan foto.";
-
-function retosOfPreview(preview: GroupInvitePreview): GroupRetoEntry[] {
-  if (preview.retos?.length) return preview.retos;
-  return [
-    {
-      id: "00000000-0000-4000-8000-000000000001",
-      kind: "marca",
-      name: preview.commitment.name,
-      icon: preview.commitment.icon,
-      targetPerWeek: preview.commitment.targetPerWeek,
-      requiresPhoto: preview.commitment.requiresPhoto,
-      sortOrder: 0,
-      next: null,
-    },
-  ];
-}
-
-function defaultLinks(retos: GroupRetoEntry[]): GroupRetoHabitChoice[] {
-  return retos.map((r) => ({ retoId: r.id, habit: { kind: "create" } }));
-}
+export { CONSENT_LINE };
 
 /**
  * Body of the join step: one habit choice per live reto, the consent line, "Unirme" and a reserved error slot.

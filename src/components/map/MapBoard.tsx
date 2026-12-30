@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { cancelOutingFromForm } from "@/app/(app)/mapa/actions";
 import { Sheet } from "@/components/ui/Sheet";
 import type { CityZone } from "@/domain/map-zone";
-import { monthStartOf, upcomingMonthStarts, type PlacePick } from "@/domain/outings";
-import type { LocalDate } from "@/domain/types";
+import { monthStartOf } from "@/domain/outings";
+import { asPlace, planMonths, type PlaceCardData } from "@/components/map/map-view";
 import { OutingForm } from "@/components/map/OutingForm";
 import { OutingMapLazy } from "@/components/map/OutingMapLazy";
 import { OutingPhotoUpload } from "@/components/map/OutingPhotoUpload";
@@ -17,27 +17,6 @@ export type MapPinInput = {
   title: string;
   visited: boolean;
   address?: string | null;
-};
-
-export type PlaceCardData = {
-  id: string;
-  title: string;
-  address: string | null;
-  lat: number;
-  lng: number;
-  when: string;
-  photo: string | null;
-  owner: boolean;
-  canPhoto: boolean;
-  memory: boolean;
-  placeName: string;
-  placeKey?: string;
-  placeDetail?: string | null;
-  startsOn: LocalDate;
-  endsOn: LocalDate;
-  note: string | null;
-  rememberedOn: string;
-  today: LocalDate;
 };
 
 export function MapBoard({
@@ -127,17 +106,4 @@ function PlaceSheet({ card, onClose }: { card: PlaceCardData | null; onClose: ()
       </div>
     </Sheet>
   );
-}
-
-function asPlace(row: PlaceCardData): PlacePick | null {
-  if (!row.placeKey) return null;
-  return { name: row.placeName, detail: row.placeDetail ?? null, placeKey: row.placeKey, lat: row.lat, lng: row.lng };
-}
-
-function planMonths(today: LocalDate, startsOn: LocalDate): LocalDate[] {
-  const months = upcomingMonthStarts(today);
-  const start = monthStartOf(startsOn);
-  const oldest = `${Number(today.slice(0, 4)) - 30}-01-01`;
-  if (start >= oldest && !months.includes(start)) months.push(start);
-  return months;
 }

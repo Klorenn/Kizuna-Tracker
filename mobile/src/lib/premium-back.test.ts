@@ -1,16 +1,15 @@
 import { leavePremium, PREMIUM_RETURN_PATH } from "./premium-back";
 
-// The web opens Plus with router.replace("/premium") (WebScreen onNative): under the root Slot there is no
-// history, so router.back() did nothing and "‹ Perfil" looked dead (beta report, Android WebView).
+// A push or a link can open Plus first: with no history router.back() does nothing and "‹ Perfil" looked dead.
 function fakeRouter(canGoBack: boolean) {
   return { canGoBack: jest.fn(() => canGoBack), back: jest.fn(), replace: jest.fn() };
 }
 
-test("with no history it returns to the web settings screen", () => {
+test("with no history it returns to the settings screen", () => {
   const router = fakeRouter(false);
-  leavePremium(router, 42);
+  leavePremium(router);
   expect(router.back).not.toHaveBeenCalled();
-  expect(router.replace).toHaveBeenCalledWith(`/?path=${encodeURIComponent(PREMIUM_RETURN_PATH)}&n=42`);
+  expect(router.replace).toHaveBeenCalledWith(PREMIUM_RETURN_PATH);
   expect(PREMIUM_RETURN_PATH).toBe("/perfil/ajustes");
 });
 

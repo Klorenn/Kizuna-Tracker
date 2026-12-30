@@ -9,18 +9,19 @@ const FORBIDDEN = [
   /^next(\/.*)?$/,
   /^server-only$/,
   /^@\/lib\/supabase\/(server|admin|middleware|env\.server)$/,
-  /^@\/app(\/.*)?$/,
+  /^@\/app\/(?!.*-data$).*$/, // pages and server actions stay out; a loader beside a page (body-data) may be shared
   /^node:/,
   /^web-push$/,
 ];
 const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)['"]([^'"]+)['"]/g;
-const SKIP_DIRS = new Set(["node_modules", ".expo", "android", "ios", "__tests__", "scripts", "coverage"]);
+const SKIP_DIRS = new Set(["node_modules", ".expo", "android", "ios", "__tests__", "scripts", "coverage", "testing"]);
 const APP_DIRS = ["app", "src"];
 const SOURCE = /\.(?:[cm]?[jt]sx?)$/;
 
 /** @param {string} source @returns {string[]} the forbidden module specifiers, in order, once each */
 function findForbiddenImports(source) {
   const found = [];
+  source = source.replace(/^\s*import\s+type\s[^;]*?from\s*['"][^'"]+['"];?/gm, ""); // types never reach the bundle
   for (const m of source.matchAll(SPECIFIER)) if (FORBIDDEN.some((re) => re.test(m[1])) && !found.includes(m[1])) found.push(m[1]);
   return found;
 }

@@ -6,8 +6,9 @@ import { createBook } from "@/app/(app)/registros/actions";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { Input } from "@/components/ui/Input";
-import { MAX_BOOK_TITLE, MAX_PAGES } from "@/domain/logs";
+import { MAX_BOOK_TITLE } from "@/domain/logs";
 import type { PickerBook } from "@/lib/reading-books";
+import { BOOK_PAGES_ERROR, optionalTotal } from "./reading-form";
 
 /**
  * Chips of the books you are reading (last used first) plus "Nuevo libro", which opens an inline
@@ -31,9 +32,8 @@ export function BookPicker({
   const [pending, start] = useTransition();
 
   function add() {
-    const t = total.trim();
-    if (t !== "" && !/^\d+$/.test(t)) return setError(`Las páginas del libro van de 1 a ${MAX_PAGES}.`);
-    const totalPages = t === "" ? null : Number(t);
+    const totalPages = optionalTotal(total);
+    if (totalPages === undefined) return setError(BOOK_PAGES_ERROR);
     setError(null);
     start(async () => {
       const r = await createBook({ title, author: null, totalPages });

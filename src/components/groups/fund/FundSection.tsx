@@ -32,7 +32,7 @@ import type { GroupFineActions, GroupFineState, GroupFund, GroupFundDebt } from 
 import { ConfirmBody } from "../detail/AdminSheets";
 import { createRunner } from "../detail/group-logic";
 import { ActiveFineCard } from "./ActiveFineCard";
-import { applyDebtPaid, canMarkPaid, createFineHandlers, fineUpdating, RULE_LINE, UPDATE_TIMEOUT_MS } from "./fund-logic";
+import { applyDebtPaid, canMarkPaid, CONFIRM, createFineHandlers, fineUpdating, RULE_LINE, UPDATE_TIMEOUT_MS } from "./fund-logic";
 import { FundDebtRow } from "./FundDebtRow";
 import { FundPeople } from "./FundPeople";
 import { FundTotals } from "./FundTotals";
@@ -45,17 +45,6 @@ export type FundActions = Pick<
   GroupFineActions,
   "propose" | "vote" | "acceptActive" | "stepOut" | "end" | "setDebtPaid"
 >;
-
-const CONFIRM = {
-  stepOut: {
-    title: "Dejar de participar",
-    message: "Dejas de participar desde el próximo lunes. Las multas ya registradas se mantienen.",
-  },
-  end: {
-    title: "Terminar multa",
-    message: "La multa termina el próximo lunes. Las deudas ya registradas se mantienen.",
-  },
-} as const;
 
 const subLabel = "section-label flex h-6 items-center pt-1 text-muted";
 

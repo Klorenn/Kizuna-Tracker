@@ -32,7 +32,6 @@ import type {
   GroupDate,
   GroupDetail,
   GroupResult,
-  GroupReto,
   GroupRetoEntry,
   GroupRole,
   GroupVisibility,
@@ -51,20 +50,7 @@ import {
 } from "./AdminSheets";
 import { copyLink, createRunner, uniqueMembers, type CopyOutcome, type GroupEditFields } from "./group-logic";
 import { PersonLink } from "./parts";
-
-const EMPTY_MARCA: GroupReto = { kind: "marca", name: "", icon: "target", targetPerWeek: 3, requiresPhoto: false, approvalsNeeded: 1 };
-
-function retoOf(entry: GroupRetoEntry): GroupReto {
-  if (entry.kind === "cantidad") return { kind: "cantidad", name: entry.name, icon: entry.icon, quantity: entry.quantity };
-  return {
-    kind: "marca",
-    name: entry.name,
-    icon: entry.icon,
-    targetPerWeek: entry.targetPerWeek,
-    requiresPhoto: entry.requiresPhoto,
-    approvalsNeeded: entry.approvalsNeeded,
-  };
-}
+import { EMPTY_MARCA, retoOf } from "./reto-form";
 
 type Runner = ReturnType<typeof createRunner>;
 /** `null`: another action was already running and this call was ignored. */

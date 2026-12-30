@@ -6,36 +6,24 @@ import { OfflineLink } from "@/components/OfflineLink";
 import { redirect } from "next/navigation";
 import { LoadFailed } from "@/components/LoadFailed";
 import { InviteCompanion } from "@/components/map/InviteCompanion";
-import { MapBoard, type PlaceCardData } from "@/components/map/MapBoard";
+import { MapBoard } from "@/components/map/MapBoard";
+import { boardMarks, bondLines, dayText, outingLine, ownOutings, photoIds, placeCards, placeLabels, rangeText } from "@/components/map/map-view";
 import { OutingForm } from "@/components/map/OutingForm";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ListCard } from "@/components/ui/ListRow";
 import { localDate } from "@/domain/dates";
-import { mapMarks } from "@/domain/map-marks";
-import { canMarkWent, mapScreen, monthIndexLabel, monthLabel, planLine, upcomingMonthStarts, visitCounts, visitLabel } from "@/domain/outings";
-import type { LocalDate } from "@/domain/types";
+import { canMarkWent, mapScreen, monthIndexLabel, monthLabel, planLine, upcomingMonthStarts } from "@/domain/outings";
 import { CreateTrip } from "@/components/map/CreateTrip";
 import { RepeatOuting } from "@/components/map/RepeatOuting";
-import { bondStat, distinctPlaces } from "@/domain/outing-memory";
 import { markOutingWentFromForm, respondInviteFromForm } from "@/app/(app)/mapa/actions";
-import { loadMyMap, loadMyMonth, loadMyOutingInvite, type MapPinView, type OutingInviteView, type Rpc, type UpcomingPlan } from "@/lib/outings-data";
-import { signOutingPhotos } from "@/lib/outing-photo-urls";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { loadMyMap, loadMyMonth, loadMyOutingInvite, type OutingInviteView, type Rpc, type UpcomingPlan } from "@/lib/outings-data";
+import { signedOutingPhotos } from "@/lib/outing-photo-server";
 import { createServerClient } from "@/lib/supabase/server";
 import { loadMyMonthIndex, loadMyTrips } from "@/lib/trips-data";
 import { getViewer, viewerMissingDestination } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Mapa" };
-
-function dayText(day: LocalDate): string {
-  const n = Number(day.slice(8, 10));
-  return `${n} de ${monthLabel(day).toLowerCase()}`;
-}
-
-function rangeText(startsOn: LocalDate, endsOn: LocalDate): string {
-  return startsOn === endsOn ? dayText(startsOn) : `${dayText(startsOn)} – ${dayText(endsOn)}`;
-}
 
 function UpcomingPlans({ plans }: { plans: UpcomingPlan[] }) {
   if (plans.length === 0) return null;
@@ -56,57 +44,6 @@ function UpcomingPlans({ plans }: { plans: UpcomingPlan[] }) {
         ))}
       </ListCard>
     </section>
-  );
-}
-
-function placeLabels(pins: MapPinView[]): string[] {
-  const keyed = pins.flatMap((pin) => (pin.placeKey ? [{ placeKey: pin.placeKey, placeName: pin.placeName }] : []));
-  const counts = visitCounts(keyed);
-  const seen = new Set<string>();
-  const labels: string[] = [];
-  for (const pin of keyed) {
-    if (seen.has(pin.placeKey)) continue;
-    seen.add(pin.placeKey);
-    const row = counts.get(pin.placeKey);
-    if (!row || row.times < 1) continue;
-    labels.push(visitLabel(row.placeName, row.times));
-  }
-  return labels;
-}
-
-function bondLines(pins: MapPinView[]): string[] {
-  const byCompanion = new Map<string, { name: string; rows: { placeKey: string; status: "went"; companionId: string }[] }>();
-  for (const pin of pins) {
-    if (!pin.placeKey || !pin.companionId || !pin.companionName) continue;
-    const group = byCompanion.get(pin.companionId) ?? { name: pin.companionName, rows: [] };
-    group.rows.push({ placeKey: pin.placeKey, status: "went", companionId: pin.companionId });
-    byCompanion.set(pin.companionId, group);
-  }
-  const lines: string[] = [];
-  for (const [companionId, group] of byCompanion) {
-    const line = bondStat(group.name, distinctPlaces(group.rows, companionId));
-    if (line) lines.push(line);
-  }
-  return lines;
-}
-
-async function signedPhotos(
-  supabase: Awaited<ReturnType<typeof createServerClient>>,
-  ids: string[],
-): Promise<Map<string, string>> {
-  return signOutingPhotos(
-    {
-      photoPath: async (id) => {
-        const { data, error } = await supabase.rpc("outing_photo_path", { p_id: id });
-        return error || typeof data !== "string" ? null : data;
-      },
-      signMany: async (paths) => {
-        const { data, error } = await createAdminClient().storage.from("outing-photos").createSignedUrls(paths, 300);
-        if (error) throw error;
-        return (data ?? []).map((row) => ({ path: row.path, signedUrl: row.error ? null : row.signedUrl }));
-      },
-    },
-    ids,
   );
 }
 
@@ -196,17 +133,6 @@ export default async function MapaPage({
     pinCount: map.ok ? map.data.pins.length : 0,
   });
   const today = localDate(new Date(), viewer.timezone);
-  const ownOutings = new Map<string, string>();
-  if (month.ok) {
-    for (const outing of month.data.outings) {
-      if (outing.isOwner) ownOutings.set(outing.id, outing.placeName);
-    }
-  }
-  if (map.ok) {
-    for (const pin of [...map.data.pins, ...map.data.plans]) {
-      if (pin.isOwner) ownOutings.set(pin.id, pin.placeName);
-    }
-  }
   if (!month.ok || !map.ok || screen.kind === "error") {
     return (
       <Shell>
@@ -216,102 +142,11 @@ export default async function MapaPage({
     );
   }
 
-  const photos = await signedPhotos(supabase, [
-    ...map.data.pins.map((pin) => pin.id),
-    ...map.data.plans.map((plan) => plan.id),
-    ...map.data.upcoming.map((plan) => plan.id),
-    ...month.data.outings.filter((outing) => outing.isOwner || outing.inviteStatus === "accepted").map((outing) => outing.id),
-  ]);
+  const photos = await signedOutingPhotos(supabase, photoIds(month.data, map.data));
   const monthEmpty = screen.kind === "empty" || (screen.kind === "ready" && screen.showMonthEmptyCopy);
-  const marks = mapMarks({
-    visited: map.data.pins.map((pin) => ({
-      id: pin.id,
-      lat: pin.lat,
-      lng: pin.lng,
-      title: pin.placeName,
-      address: pin.placeDetail ?? null,
-    })),
-    planned: [
-      ...map.data.plans.map((plan) => ({ id: plan.id, lat: plan.lat, lng: plan.lng, title: plan.placeName })),
-      ...month.data.outings
-        .filter((outing) => outing.status === "planned")
-        .map((outing) => ({ id: outing.id, lat: outing.lat, lng: outing.lng, title: outing.placeName })),
-      ...map.data.upcoming.map((plan) => ({ id: plan.id, lat: plan.lat, lng: plan.lng, title: plan.placeName })),
-    ],
-  });
+  const marks = boardMarks(month.data, map.data);
   const showPlaces = screen.kind === "ready" || marks.length > 0;
-  const cards: Record<string, PlaceCardData> = {};
-  for (const pin of map.data.pins) {
-    cards[pin.id] = {
-      id: pin.id,
-      title: pin.placeName,
-      address: pin.placeDetail ?? null,
-      lat: pin.lat,
-      lng: pin.lng,
-      when: pin.wentOn ? `${dayText(pin.wentOn)} de ${pin.wentOn.slice(0, 4)}` : "Sin fecha",
-      photo: photos.get(pin.id) ?? null,
-      owner: pin.isOwner !== false,
-      canPhoto: true,
-      memory: true,
-      placeName: pin.placeName,
-      placeKey: pin.placeKey,
-      placeDetail: pin.placeDetail,
-      startsOn: pin.wentOn ?? today,
-      endsOn: pin.wentOn ?? today,
-      note: pin.note ?? null,
-      rememberedOn: pin.wentOn ?? "",
-      today,
-    };
-  }
-  for (const outing of month.data.outings) {
-    if (cards[outing.id]) continue;
-    const withName = outing.companionName && outing.inviteStatus !== null ? outing.companionName : outing.guestName;
-    cards[outing.id] = {
-      id: outing.id,
-      title: planLine(outing.placeName, withName),
-      address: outing.placeDetail,
-      lat: outing.lat,
-      lng: outing.lng,
-      when: rangeText(outing.startsOn, outing.endsOn),
-      photo: photos.get(outing.id) ?? null,
-      owner: outing.isOwner,
-      canPhoto: outing.isOwner || outing.inviteStatus === "accepted",
-      memory: outing.status === "went",
-      placeName: outing.placeName,
-      placeKey: outing.placeKey,
-      placeDetail: outing.placeDetail,
-      startsOn: outing.startsOn,
-      endsOn: outing.endsOn,
-      note: outing.note,
-      rememberedOn: outing.wentOn ?? "",
-      today,
-    };
-  }
-  for (const plan of [...map.data.plans, ...map.data.upcoming]) {
-    if (cards[plan.id]) continue;
-    const startsOn = plan.startsOn ?? today;
-    const endsOn = plan.endsOn ?? startsOn;
-    cards[plan.id] = {
-      id: plan.id,
-      title: plan.placeName,
-      address: plan.placeDetail ?? null,
-      lat: plan.lat,
-      lng: plan.lng,
-      when: plan.startsOn && plan.endsOn ? rangeText(plan.startsOn, plan.endsOn) : "Planeado",
-      photo: photos.get(plan.id) ?? null,
-      owner: plan.isOwner !== false,
-      canPhoto: plan.isOwner !== false,
-      memory: false,
-      placeName: plan.placeName,
-      placeKey: plan.placeKey,
-      placeDetail: plan.placeDetail,
-      startsOn,
-      endsOn,
-      note: plan.note ?? null,
-      rememberedOn: "",
-      today,
-    };
-  }
+  const cards = placeCards(month.data, map.data, today, (id) => photos.get(id) ?? null);
 
   return (
     <Shell>
@@ -326,7 +161,7 @@ export default async function MapaPage({
           {marks.some((mark) => mark.visited) ? (
             <p className="text-small text-muted">El punto marca el lugar que visitaste.</p>
           ) : null}
-          {placeLabels(map.data.pins).map((label) => (
+          {placeLabels(map.data.pins).map(({ label }) => (
             <p key={label} className="text-small text-muted">
               {label}
             </p>
@@ -342,9 +177,7 @@ export default async function MapaPage({
             ) : (
               month.data.outings.map((outing) => {
                 const canMark = outing.status === "planned" && canMarkWent(today, outing.startsOn, month.data.monthStart);
-                const withName =
-                  outing.companionName && outing.inviteStatus !== null ? outing.companionName : outing.guestName;
-                const title = planLine(outing.placeName, withName);
+                const title = outingLine(outing);
                 const box = (
                   <span
                     aria-hidden
@@ -418,7 +251,7 @@ export default async function MapaPage({
           ) : (
             <LoadFailed href="/mapa" />
           )}
-          <CreateTrip outings={[...ownOutings].map(([id, placeName]) => ({ id, placeName }))} />
+          <CreateTrip outings={ownOutings(month.data, map.data)} />
           <div className="flex flex-wrap gap-3">
             <OutingForm month={month.data.monthStart} today={today} allowedMonths={upcomingMonthStarts(today)} company={{ friends }} />
             <OutingForm month={month.data.monthStart} today={today} title="Ya estuve" memory />

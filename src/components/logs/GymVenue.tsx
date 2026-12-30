@@ -8,17 +8,13 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { Segmented } from "@/components/ui/Segmented";
-import { GYM_RADIUS_M, atGym, distanceMeters, type LatLng, type Venue } from "@/domain/gym-place";
+import { GYM_RADIUS_M, atGym, type LatLng, type Venue } from "@/domain/gym-place";
 import type { PlacePick } from "@/domain/outings";
+import { metersAway } from "./workout-view";
 
 const OutingMap = dynamic(() => import("@/components/map/OutingMap").then((m) => m.OutingMap), { ssr: false });
 
 export type SavedGym = { name: string; lat: number; lng: number };
-
-function metersAway(here: LatLng, gym: LatLng): string {
-  const meters = Math.round(distanceMeters(here, gym));
-  return meters < 1000 ? `${meters} m` : `${(meters / 1000).toFixed(1)} km`;
-}
 
 /**
  * Casa skips the map. Gym asks for a saved place and the phone's location at this moment.

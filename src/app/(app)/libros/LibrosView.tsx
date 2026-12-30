@@ -12,22 +12,11 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
 import { Toast, useToast } from "@/components/ui/Toast";
-import { bookProgress, MAX_BOOK_AUTHOR, MAX_BOOK_TITLE, MAX_PAGES } from "@/domain/logs";
+import { bookProgress, MAX_BOOK_AUTHOR, MAX_BOOK_TITLE } from "@/domain/logs";
 import type { LocalDate } from "@/domain/types";
+import { BOOK_PAGES_ERROR, optionalTotal } from "@/components/logs/reading-form";
 import { bookDeleteCopy } from "@/lib/reading-books";
-
-export type BookView = {
-  id: string;
-  title: string;
-  author: string | null;
-  totalPages: number | null;
-  status: "reading" | "finished";
-  finishedOn: LocalDate | null;
-  /** last page reached (0 when never read) */
-  currentPage: number;
-  readings: number;
-  pages: number;
-};
+import { progressPercent, splitByStatus, type BookView } from "./books-data";
 
 type Panel = { kind: "new" } | { kind: "edit" | "finish" | "delete"; book: BookView };
 
@@ -46,10 +35,7 @@ function ErrorLine({ error }: { error: string | null }) {
 export function LibrosView({ books, today }: { books: BookView[]; today: LocalDate }) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [toast, showToast] = useToast();
-  const reading = books.filter((b) => b.status === "reading");
-  const finished = books
-    .filter((b) => b.status === "finished")
-    .sort((a, b) => ((a.finishedOn ?? "") > (b.finishedOn ?? "") ? -1 : 1));
+  const { open: reading, finished } = splitByStatus(books);
   const close = () => setPanel(null);
   const done = (message: string) => {
     setPanel(null);
@@ -135,12 +121,6 @@ function Section({ id, label, empty, children }: { id: string; label: string; em
   );
 }
 
-/** The percentage of `bookProgress` ("página 40 de 412 · 10 %"), so the bar and the text never disagree. */
-function progressPercent(page: number, total: number): number {
-  const match = /(\d+) %/.exec(bookProgress(page, total) ?? "");
-  return match ? Number(match[1]) : 0;
-}
-
 function BookRow({
   book,
   hint,
@@ -209,9 +189,9 @@ function BookFormSheet({
   const [pending, start] = useTransition();
 
   function save() {
-    const t = total.trim();
-    if (t !== "" && !/^\d+$/.test(t)) return setError(`Las páginas del libro van de 1 a ${MAX_PAGES}.`);
-    const input = { title, author: author.trim() === "" ? null : author, totalPages: t === "" ? null : Number(t) };
+    const totalPages = optionalTotal(total);
+    if (totalPages === undefined) return setError(BOOK_PAGES_ERROR);
+    const input = { title, author: author.trim() === "" ? null : author, totalPages };
     setError(null);
     start(async () => {
       const r = book ? await updateBook(book.id, input) : await createBook(input);

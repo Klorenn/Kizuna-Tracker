@@ -5,7 +5,7 @@ import { usePushPermission } from "./use-push-permission";
 import { pushRegistrar } from "./wiring";
 
 /**
- * The permission banner over the WebView, dismissible for the session: "Activar" while the system can still ask, "Abrir ajustes"
+ * The permission banner over the screens, dismissible for the session: "Activar" while the system can still ask, "Abrir ajustes"
  * after a denial (native push is the only push in the app and the web hides its own settings row inside it).
  */
 export function PushPrompt() {

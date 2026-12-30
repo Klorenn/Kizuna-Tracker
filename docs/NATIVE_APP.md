@@ -8,7 +8,7 @@ Resumen: `mobile/` es una app Expo (expo-router, TanStack Query) con la MISMA id
 - **Hoy y registros**: pantallas nativas (boolean, items, cantidad, tiempo, lectura, entreno, cardio, watch, foto, pomodoro) sobre RPCs compartidas con la web (`mobile/shared-whitelist.json` limita lo que se importa de `src/`).
 - **Offline**: TanStack con `offlineFirst`, cache persistida en MMKV 24 h, los taps pausados se reenvian una vez (regla del dia viejo: >36 h se descartan con aviso).
 - **Push**: tabla `device_push_tokens` + `expo_push_tickets` (`supabase/migrations/20261128090000_device_push_tokens.sql`), envio por Expo junto con VAPID, recibos en el cron de recordatorios.
-- **WebView**: Amigos, Retos, Resumen, Perfil y el resto van en WebView con handoff de sesion (`/api/m/web-session` -> `/auth/native-handoff`), allowlist estricta y "Sesion web expirada" tras un reintento.
+- **Sin WebView**: todas las pantallas son nativas. Leen directo de Supabase (`useSaved`) y escriben por `POST /api/m/action`, que corre las server actions de la web. Por eso la web se despliega ANTES que el APK. Guia: `mobile/NATIVA.md`. `/api/m/web-session` y `/auth/native-handoff` quedan solo para las apps 1.1.15 o anteriores.
 - **Widget**: modulo Android del repo inyectado por el plugin `mobile/plugins/with-kizuna-widget`. Abre `kizuna://app`; el pairing es `kizuna://widget/pair`.
 - **runtimeVersion**: politica `appVersion` (`mobile/app.config.ts`): los updates solo llegan a APKs con la misma `version`. La huella (`fingerprint`) se descarto porque difiere entre la maquina local y EAS.
 
@@ -55,8 +55,8 @@ Publica en el canal `production`. Solo sirve para cambios de JS y assets. Si cam
 - [ ] Hoy: check, deshacer, cantidad, tiempo, lectura, entreno, cardio, foto de prueba, pomodoro (pantalla bloqueada).
 - [ ] Offline: avion, tocar un habito, volver la red: un solo registro.
 - [ ] Push: aceptar el permiso (Android 13), llega una push real, el toque con la app cerrada abre la ruta.
-- [ ] Widget: tocarlo abre la app nativa sin selector; el pairing desde Ajustes (WebView) funciona.
-- [ ] WebView: Amigos/Retos/Resumen/Perfil entran ya autenticados; cerrar sesion en la web cierra la nativa y borra cookies.
+- [ ] Widget: tocarlo abre la app nativa sin selector; el pairing desde Ajustes funciona.
+- [ ] Amigos/Retos/Resumen/Perfil abren nativas y sin red muestran la ultima copia.
 - [ ] Registro: crear cuenta por `/registro`, vuelve al login con "Cuenta creada".
 - [ ] `adb shell dumpsys package com.kizunatracker.app` muestra el mismo certificado que el TWA.
 
@@ -68,4 +68,3 @@ Publica en el canal `production`. Solo sirve para cambios de JS y assets. Si cam
 - Paso de rollout (antes de publicar): activar "Enhanced Push Security" en Expo (expo.dev, ajustes del proyecto), crear un access token y guardarlo como `EXPO_ACCESS_TOKEN` en Vercel (Production). El servidor lo envia como `Authorization: Bearer` al API de push y de receipts de Expo cuando la variable existe (`src/lib/push.ts`, `src/lib/push-receipts.ts`); sin ella los envios funcionan igual pero sin esa proteccion.
 - Limites de `/api/m/push-token`: el limitador `chk:push:<uid>` comparte el techo de la familia `chk:` (60 cada 15 min, falla cerrado) y se conservan como maximo 10 dispositivos por usuario (se borran los de `last_seen_at` mas antiguo).
 - Las comprobaciones en dispositivo de M0 a M4 y la beta con Maestro (tarea 5.4).
-- Limite conocido: una carga directa (WebView ya enlazado) de una ruta publica (`/u/...`, `/@usuario`) con cookies viejas se muestra sin sesion en vez de repetir el handoff; las rutas privadas si lo repiten (aterrizan en `/login` o `/bienvenida` como primera pagina y la app hace un solo handoff nuevo, sin cerrar sesion).

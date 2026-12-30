@@ -19,7 +19,7 @@ function make(over: { perm?: { granted: boolean; canAskAgain: boolean }; afterAs
   const store = { get: (k: string) => mem.get(k) ?? null, set: (k: string, v: string) => void mem.set(k, v), remove: (k: string) => void mem.delete(k) };
   const report = jest.fn();
   const reg = createPushRegistrar({ notifications: notifications as never, api, store, projectId: "proj-1", report });
-  return { reg, notifications, api, mem, report, rotate: (t: string) => { token = t; listeners.forEach((l) => l()); } };
+  return { reg, notifications, api, mem, report, rotate: (t: string) => { token = t; listeners.forEach((l) => (l as (t: { data: string }) => void)({ data: t })); } };
 }
 
 describe("push registrar", () => {
@@ -76,6 +76,17 @@ describe("push registrar", () => {
     expect(m.api.register).toHaveBeenCalledWith(TOKEN_B);
     expect(m.mem.get("token")).toBe(TOKEN_B);
     stop();
+  });
+  it("a refused registration is not retried in a loop when reading the token fires the listener again", async () => {
+    const m = make({ perm: { granted: true, canAskAgain: true }, register: false });
+    m.reg.watchRotation();
+    m.notifications.getExpoPushTokenAsync.mockImplementation(async () => {
+      if (m.api.register.mock.calls.length < 20) m.rotate(TOKEN_B);
+      return { data: TOKEN_B };
+    });
+    m.rotate(TOKEN_B);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(m.api.register).toHaveBeenCalledTimes(1);
   });
   it("unregister deletes the stored token and forgets it; with none stored it does nothing", async () => {
     const m = make({ perm: { granted: true, canAskAgain: true } });

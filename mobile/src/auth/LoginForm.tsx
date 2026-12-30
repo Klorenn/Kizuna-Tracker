@@ -12,9 +12,7 @@ export type SubmitResult = { ok: true } | { ok: false; error: string };
 
 type Props = {
   onSubmit: (identifier: string, password: string) => Promise<SubmitResult>;
-  /** "Crear cuenta": opens the web registration (the app has no native sign-up) */
   onCreateAccount?: () => void;
-  /** "Olvidé mi contraseña": opens the web recovery page in the browser (the app has no native reset) */
   onForgotPassword?: () => void;
   /** shown above the form (for example after a registration) */
   notice?: string;
@@ -43,7 +41,7 @@ export function LoginForm({ onSubmit, onCreateAccount, onForgotPassword, notice 
     <View style={{ gap: space.md }}>
       {/* Brand is the hero; one primary CTA below the fields. */}
       <View style={styles.hero} accessibilityRole="header">
-        <Cat accent={colors.ink} size={72} />
+        <Cat accent={colors.cat} size={72} />
         <View style={styles.brandMark}>
           <Wordmark color={colors.ink} width={168} />
           <Seal size={36} />

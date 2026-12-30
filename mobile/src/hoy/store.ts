@@ -1,5 +1,5 @@
 import { createMMKV } from "react-native-mmkv";
-import type { HoyOutbox, HoySnapshot } from "./types";
+import type { HoyOutbox, HoySnapshot, Refusal } from "./types";
 
 /**
  * Hoy on this phone (MMKV id `hoy`). Distinct from `cache`, `shell-docs`, `web` and the encrypted auth store.
@@ -9,6 +9,9 @@ import type { HoyOutbox, HoySnapshot } from "./types";
 const SNAPSHOT = "snapshot";
 const OUTBOX = "outbox";
 const PENDING_PHOTO = "pending-photo";
+const REFUSALS = "refusals";
+/** Older notices are dropped: a long offline week must not fill Hoy. */
+const MAX_REFUSALS = 20;
 
 export type PendingPhoto = { userId: string; habitId: string; itemId?: string; day: string; zone: string };
 
@@ -133,6 +136,32 @@ export function clearPendingPhoto(): void {
   }
 }
 
+function isRefusals(value: unknown, userId: string): value is { userId: string; list: Refusal[] } {
+  return plain(value) && value.userId === userId && Array.isArray(value.list);
+}
+
+/** Changes of this account that were refused or ran out of time, newest first. */
+export function readRefusals(userId: string): Refusal[] {
+  return readJson(REFUSALS, userId, isRefusals)?.list ?? [];
+}
+
+function writeRefusals(userId: string, list: Refusal[]): void {
+  try {
+    disk()?.set(REFUSALS, JSON.stringify({ userId, list }));
+  } catch {
+    return;
+  }
+  emit();
+}
+
+export function addRefusal(userId: string, refusal: Refusal): void {
+  writeRefusals(userId, [refusal, ...readRefusals(userId).filter((r) => r.id !== refusal.id)].slice(0, MAX_REFUSALS));
+}
+
+export function dismissRefusal(userId: string, id: string): void {
+  writeRefusals(userId, readRefusals(userId).filter((r) => r.id !== id));
+}
+
 /** Logout: nothing of Hoy stays on the phone. */
 export function clearHoy(): void {
   generation += 1;
@@ -141,6 +170,7 @@ export function clearHoy(): void {
     d?.remove(SNAPSHOT);
     d?.remove(OUTBOX);
     d?.remove(PENDING_PHOTO);
+    d?.remove(REFUSALS);
   } catch {
     // logout still finishes
   }

@@ -34,7 +34,7 @@ const REQUIRED_EAS_ENV = [
 export const PRODUCTION_SUPABASE_REF = "xhjgybtyfkfixkrzlfmx";
 
 /** Fail the EAS build when production secrets were never copied to this Expo project (1.1.7 crash). */
-export function assertEasBuildEnv(env: NodeJS.ProcessEnv = process.env): void {
+export function assertEasBuildEnv(env: Readonly<Record<string, string | undefined>> = process.env): void {
   if (env.EAS_BUILD !== "true") return;
   const missing = REQUIRED_EAS_ENV.filter((name) => !(env[name]?.trim() ?? ""));
   if (missing.length) {
@@ -88,6 +88,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     intentFilters: [{ action: "VIEW", category: ["BROWSABLE", "DEFAULT"], data: [{ scheme: SCHEME, host: "app" }] }],
   },
   plugins: [
+    // first in the list: manifest changes run last to first, and this one cleans up after the icons plugin
+    "./plugins/with-single-link-activity",
+    "./plugins/with-latest-intent",
     "expo-router",
     "expo-secure-store",
     // pushes: the small status-bar icon must be monochrome; the channel and the permission are handled in code
@@ -95,7 +98,21 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     "./plugins/with-kizuna-widget",
     // the camera only (proof photos): no gallery, no microphone
     ["expo-image-picker", { cameraPermission: "Kizuna usa la cámara para tus fotos de prueba.", photosPermission: false, microphonePermission: false }],
+    // foreground only, asked when the person taps "Ver si estoy en el gym"
+    ["expo-location", {
+      locationWhenInUsePermission: "Kizuna usa tu ubicación para confirmar que estás en tu gym.",
+      locationAlwaysAndWhenInUsePermission: false,
+      locationAlwaysPermission: false,
+      locationFullAccuracyPermission: false,
+      motionUsagePermission: false,
+      isIosBackgroundLocationEnabled: false,
+      isAndroidBackgroundLocationEnabled: false,
+      isAndroidForegroundServiceEnabled: false,
+    }],
+    "@maplibre/maplibre-react-native",
     "expo-iap",
+    // sends the queue and refreshes Hoy with the app closed (src/background)
+    "expo-background-task",
     "expo-sharing",
     // Kizuna Plus: seven alternate home-screen icons next to the default one (src/lib/app-icons.ts)
     ["expo-alternate-app-icons", appIconPluginEntries()],

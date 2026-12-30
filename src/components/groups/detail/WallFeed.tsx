@@ -23,12 +23,11 @@ import { photoVoteWindowOpen } from "@/domain/group-photo-votes";
 import { toHabitColor } from "@/domain/habit-colors";
 import { groupByDay } from "@/lib/feed";
 import type { GroupActions, GroupResult, GroupRetoEntry, GroupWallCursor, GroupWallItem, GroupWallPage } from "@/lib/groups-contract";
-import { unitWord } from "../list/format";
 import { CONNECTION_ERROR, safeAction } from "@/lib/safe-action";
 import { ZoomablePhoto } from "@/components/ui/PhotoZoom";
 import { resignProof, useSignedUrls } from "@/lib/use-signed-urls";
 import { PhotoVoteBar } from "../vote/PhotoVoteBar";
-import { appendWallPage, initialWall, plainDayLabel, type WallState } from "./group-logic";
+import { appendWallPage, cantidadAmount, initialWall, plainDayLabel, showsPhotoVotes, type WallState } from "./group-logic";
 import { ErrorLine, PersonLink } from "./parts";
 
 /** One "Ver más": the next page appended to what is on screen, or the same state carrying the error. */
@@ -78,24 +77,6 @@ function Photo({ url: initial, name, path }: { url: string | null | undefined; n
         <span className="sr-only">Cargando foto</span>
       )}
     </div>
-  );
-}
-
-function cantidadAmount(item: GroupWallItem, retos: readonly GroupRetoEntry[] | undefined): string {
-  if (item.amount === null) return "";
-  const reto = retos?.find((r) => r.id === item.retoId);
-  const label = reto?.kind === "cantidad" ? reto.quantity.label : null;
-  const unit = item.unit ? unitWord(item.unit, item.amount, label) : "";
-  return unit ? `${item.amount} ${unit}` : String(item.amount);
-}
-
-/** A photo reto row: the photo is there, approvals are known, and the photo either still needs votes or already has some. */
-function showsPhotoVotes(item: GroupWallItem): boolean {
-  return (
-    item.kind === "marca" &&
-    Boolean(item.photoPath) &&
-    item.approvalsNeeded !== null &&
-    (!item.photoCounts || item.oCount > 0 || item.xCount > 0)
   );
 }
 

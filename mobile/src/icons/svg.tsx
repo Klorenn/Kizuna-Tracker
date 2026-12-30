@@ -1,9 +1,10 @@
 import { Image } from "expo-image";
+import Svg, { Path } from "react-native-svg";
 import { PHOSPHOR_PATHS, type PhosphorName, type PhosphorWeight } from "./phosphor.generated";
 
 /**
- * Vector art without react-native-svg (a native module, which would force a new APK): the SVG is built as a string and
- * drawn by expo-image, which already ships with SVG support. Base64, because Glide (Android) only loads base64 data urls.
+ * Whole drawings (cat, rings) as an SVG string drawn by expo-image. Base64, because Glide (Android) only loads base64
+ * data urls. Icons use react-native-svg below: no decoding, so they never blink when a color changes.
  */
 export function svgDataUri(xml: string): string {
   return `data:image/svg+xml;base64,${btoa(xml)}`;
@@ -38,7 +39,11 @@ export function iconXml(name: string, weight: PhosphorWeight, color: string): st
 type IconProps = { name: string; color: string; size?: number; weight?: PhosphorWeight; testID?: string };
 
 export function PhosphorIcon({ name, color, size = 20, weight = "light", testID }: IconProps) {
-  return <SvgImage testID={testID} xml={iconXml(name, weight, color)} width={size} height={size} />;
+  return (
+    <Svg testID={testID} width={size} height={size} viewBox="0 0 256 256" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Path fill={color} d={PHOSPHOR_PATHS[isName(name) ? name : "target"][weight]} />
+    </Svg>
+  );
 }
 
 const R = 16;

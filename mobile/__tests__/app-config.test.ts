@@ -48,6 +48,12 @@ describe("app.config", () => {
       "android.permission.ACCESS_FINE_LOCATION",
     ]);
   });
+  it("asks for the location in Spanish and only in the foreground, and links the map", () => {
+    const entry = (expo.plugins as unknown[]).find((p) => Array.isArray(p) && p[0] === "expo-location") as [string, Record<string, unknown>] | undefined;
+    expect(entry?.[1]).toMatchObject({ locationAlwaysPermission: false, locationAlwaysAndWhenInUsePermission: false, isAndroidBackgroundLocationEnabled: false, isIosBackgroundLocationEnabled: false });
+    expect(entry?.[1].locationWhenInUsePermission).toMatch(/ubicación/);
+    expect(expo.plugins).toContain("@maplibre/maplibre-react-native");
+  });
   it("registers the expo-notifications plugin with the monochrome small icon", () => {
     const entry = (expo.plugins as unknown[]).find((p) => Array.isArray(p) && p[0] === "expo-notifications") as [string, Record<string, unknown>] | undefined;
     expect(entry?.[1]).toMatchObject({ icon: "./assets/android-icon-monochrome.png" });
@@ -57,6 +63,8 @@ describe("app.config", () => {
     expect(expo.plugins).toContain("expo-router");
     expect(expo.plugins).toContain("expo-secure-store");
     expect(expo.plugins).toContain("./plugins/with-kizuna-widget");
+    expect(expo.plugins).toContain("./plugins/with-single-link-activity");
+    expect(expo.plugins).toContain("./plugins/with-latest-intent");
   });
   it("declares the camera permission for the proof photos, with Spanish copy, and nothing for the gallery", () => {
     const entry = (expo.plugins as unknown[]).find((p) => Array.isArray(p) && p[0] === "expo-image-picker") as [string, Record<string, unknown>] | undefined;

@@ -23,8 +23,6 @@ describe("analyzeShared (synthetic graphs)", () => {
   it.each([
     ["next/headers", "import { cookies } from 'next/headers'"],
     ["next", "import n from 'next'"],
-    ["server-only", "import 'server-only'"],
-    ["@/lib/supabase/server", "import { createServerClient } from '@/lib/supabase/server'"],
     ["@/lib/supabase/admin", "export { createAdminClient } from '@/lib/supabase/admin'"],
     ["@/lib/supabase/middleware", "import('@/lib/supabase/middleware')"],
     ["@/app/(app)/page", "import p from '@/app/(app)/page'"],
@@ -35,9 +33,14 @@ describe("analyzeShared (synthetic graphs)", () => {
     expect(r.violations).toContain(`src/lib/x.ts imports forbidden "${spec}"`);
   });
   it("catches a forbidden import two hops away through a whitelisted file", () => {
-    const files = { "src/lib/a.ts": "import { b } from './b'", "src/lib/b.ts": "import { c } from '@/lib/c'", "src/lib/c.ts": "import 'server-only'" };
+    const files = { "src/lib/a.ts": "import { b } from './b'", "src/lib/b.ts": "import { c } from '@/lib/c'", "src/lib/c.ts": "import '@/lib/supabase/admin'" };
     const r = analyzeShared(mem(files), ["src/lib/a.ts", "src/lib/b.ts", "src/lib/c.ts"], []);
-    expect(r.violations).toEqual(['src/lib/c.ts imports forbidden "server-only"']);
+    expect(r.violations).toEqual(['src/lib/c.ts imports forbidden "@/lib/supabase/admin"']);
+  });
+  it("lets through what Metro swaps for the app's own module (mobile/shims.json) and type-only imports", () => {
+    const src = "import 'server-only'\nimport { createServerClient } from '@/lib/supabase/server'\nimport type { Actions } from '@/app/x/actions'";
+    expect(analyzeShared(mem({ "src/lib/x.ts": src }), ["src/lib/x.ts"], []).violations).toEqual([]);
+    expect(Object.keys(JSON.parse(readFileSync("mobile/shims.json", "utf8"))).sort()).toEqual(["@/lib/supabase/env", "@/lib/supabase/server", "server-only"]);
   });
   it("flags an external package that is not declared", () => {
     const r = analyzeShared(mem({ "src/lib/x.ts": "import z from 'lodash'" }), ["src/lib/x.ts"], ["date-fns"]);

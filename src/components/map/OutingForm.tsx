@@ -3,7 +3,8 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createOuting, logVisit, updateOuting, updateVisit } from "@/app/(app)/mapa/actions";
-import { cleanVisitDay, datesInsideMonth, monthEndOf, validateOutingDraft, type PlacePick } from "@/domain/outings";
+import { checkPlan, formMonths } from "@/components/map/outing-form";
+import { cleanVisitDay, type PlacePick } from "@/domain/outings";
 import type { LocalDate } from "@/domain/types";
 import { Button } from "@/components/ui/Button";
 import { assertOnline } from "@/lib/offline-copy";
@@ -45,10 +46,7 @@ export function OutingForm({
   };
 }) {
   const router = useRouter();
-  const months = allowedMonths && allowedMonths.length > 0 ? allowedMonths : [month];
-  const boundStart = months.reduce((earliest, start) => (start < earliest ? start : earliest));
-  const boundEnd = monthEndOf(months.reduce((latest, start) => (start > latest ? start : latest)));
-  const initialDay = today >= boundStart && today <= boundEnd ? today : boundStart;
+  const { months, boundStart, boundEnd, initialDay } = formMonths(month, today, allowedMonths);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(editing?.place?.name ?? "");
   const [places, setPlaces] = useState<PlacePick[]>([]);
@@ -138,26 +136,12 @@ export function OutingForm({
       });
       return;
     }
-    const fitted = months.find((start) => datesInsideMonth(startsOn, endsOn, start));
-    if (!fitted) {
-      setError(
-        save
-          ? months.length > 1
-            ? "Esa fecha no cae en un mes de este viaje."
-            : "Esas fechas no caben en este mes."
-          : "Esas fechas tienen que caer en los próximos 12 meses.",
-      );
-      return;
-    }
-    if (!save && friendId && guestName.trim()) {
-      setError("Elige un amigo o escribe un nombre, no los dos.");
-      return;
-    }
-    const check = validateOutingDraft({ place, startsOn, endsOn, note, month: fitted });
+    const check = checkPlan({ place, startsOn, endsOn, note, months, trip: Boolean(save), friendId, guestName });
     if (!check.ok) {
       setError(check.error);
       return;
     }
+    const fitted = check.month;
     setError(null);
     start(async () => {
       const result = editing

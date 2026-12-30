@@ -18,17 +18,14 @@ import { Sheet } from "@/components/ui/Sheet";
 import {
   CARDIO_KINDS,
   CARDIO_KIND_LABEL,
-  CARDIO_QUESTION,
-  formatPace,
-  paceSeconds,
   parseDistance,
   parseHms,
-  speedKmh,
   type CardioKind,
 } from "@/domain/cardio";
 import { holdCelebrations } from "@/lib/celebration-bus";
 import { cardioDistanceError, cardioTimeError, repeatedMessage } from "@/lib/cardio-form";
 import { radioKeyTarget } from "@/lib/radio-keys";
+import { EFFORTS, cardioTitle, distanceText, hmsParts, paceText, type CardioSheetMode } from "./cardio-fields";
 
 /**
  * "¿Cuánto trotaste hoy?" as a sheet. Self-contained: plain props only. Render it only while open
@@ -45,14 +42,7 @@ import { radioKeyTarget } from "@/lib/radio-keys";
  * - `defaultKind`: activity chip selected first (default `run`; "Trotar" habits).
  * - `onSaved(message)`: after a save, with the toast text.
  */
-export type CardioSheetMode =
-  | { kind: "checkin" }
-  | { kind: "add"; checkinId: string }
-  | { kind: "edit"; entryId: string; entry: CardioInput };
-
-export function cardioTitle(mode: CardioSheetMode, kind: CardioKind): string {
-  return mode.kind === "edit" ? "Editar salida" : CARDIO_QUESTION[kind];
-}
+export { cardioTitle, type CardioSheetMode };
 
 export function CardioSheet({
   open,
@@ -85,15 +75,6 @@ export function CardioSheet({
   );
 }
 
-/** Distance as the field shows it: metres for swimming, kilometres (comma) otherwise. */
-function distanceText(m: number, kind: CardioKind): string {
-  return kind === "swim" ? String(m) : String(m / 1000).replace(".", ",");
-}
-
-function hmsParts(total: number): [string, string, string] {
-  return [String(Math.floor(total / 3600)), String(Math.floor((total % 3600) / 60)), String(total % 60)];
-}
-
 /** Pace and speed under the time fields. The announced text lags so a screen reader is not spammed per keystroke. */
 function LivePace({ text }: { text: string }) {
   const [announced, setAnnounced] = useState(text);
@@ -107,8 +88,6 @@ function LivePace({ text }: { text: string }) {
     </p>
   );
 }
-
-const EFFORTS = [1, 2, 3, 4, 5] as const;
 
 /**
  * Activity chips, distance, h/min/s with live pace, effort 1–5, note. Check-in mode: Guardar /
@@ -152,12 +131,7 @@ export function CardioForm({
   const swim = kind === "swim";
   const distanceM = parseDistance(distance, kind);
   const durationS = parseHms(h, m, s);
-  const live =
-    distanceM !== null && durationS !== null
-      ? swim
-        ? "—"
-        : `${formatPace(paceSeconds(distanceM, durationS))} · ${speedKmh(distanceM, durationS).toFixed(1).replace(".", ",")} km/h`
-      : "—";
+  const live = paceText(kind, distanceM, durationS);
 
   function pickKind(next: CardioKind) {
     // metres and kilometres do not convert silently: switching units clears the distance

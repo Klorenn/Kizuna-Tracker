@@ -16,8 +16,8 @@ import {
   DetailHeader,
   Stat,
   colorOf,
-  compactNumber,
   dataFrom,
+  hours,
   loadLogsContext,
   monthName,
   parseRange,
@@ -26,9 +26,6 @@ import {
 } from "../logs-view";
 
 export const metadata: Metadata = { title: "Tiempo" };
-
-/** Bar labels in hours with one decimal: 310 min → "5,2 h". */
-const hours = (min: number) => `${compactNumber(Math.round(min / 6) / 10)} h`;
 
 export default async function TiempoPage({
   searchParams,

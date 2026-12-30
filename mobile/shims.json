@@ -1,0 +1,5 @@
+{
+  "@/lib/supabase/server": "src/shims/supabase-server.ts",
+  "@/lib/supabase/env": "src/shims/supabase-env.ts",
+  "server-only": "src/shims/empty.ts"
+}

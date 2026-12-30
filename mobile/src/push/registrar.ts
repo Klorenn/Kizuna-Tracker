@@ -40,6 +40,8 @@ export function createPushRegistrar({ notifications, api, store, projectId, repo
   let currentUser = "";
   /** The prompt is up: a foreground sync (the dialog itself can fire one) waits for enable() to register. */
   let enabling = false;
+  /** The device token of the last rotation. Reading the Expo token fires the listener again with the same one: without this, a server that refuses the registration is asked in a loop. */
+  let deviceToken: string | null = null;
 
   const report = (stage: "token" | "register", error: unknown) => {
     try {
@@ -153,7 +155,12 @@ export function createPushRegistrar({ notifications, api, store, projectId, repo
     },
     /** A rotated device token yields a new Expo token: register it (the server replaces the old row). */
     watchRotation(): () => void {
-      const sub = notifications.addPushTokenListener(() => void registerCurrent());
+      const sub = notifications.addPushTokenListener((token) => {
+        const next = JSON.stringify(token?.data ?? null);
+        if (next === deviceToken) return;
+        deviceToken = next;
+        void registerCurrent();
+      });
       return () => sub.remove();
     },
     /** Logout, best effort: delete this device's token from the server (needs the session still valid) and forget it. */

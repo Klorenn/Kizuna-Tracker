@@ -1,9 +1,33 @@
-import type { GroupActions, GroupRetoHabitChoice } from "@/lib/groups-contract";
+import type { GroupActions, GroupInvitePreview, GroupRetoEntry, GroupRetoHabitChoice } from "@/lib/groups-contract";
 
 export const JOIN_ERRORS = {
   habit: "Elige uno de tus hábitos.",
   generic: "No pudimos unirte al grupo. Inténtalo de nuevo.",
 } as const;
+
+export const CONSENT_LINE = "Los miembros verán tus registros de estos hábitos, y las fotos de los que pidan foto.";
+
+/** The live retos of an invitation; an old group without them shows its commitment. */
+export function retosOfPreview(preview: GroupInvitePreview): GroupRetoEntry[] {
+  if (preview.retos?.length) return preview.retos;
+  return [
+    {
+      id: "00000000-0000-4000-8000-000000000001",
+      kind: "marca",
+      name: preview.commitment.name,
+      icon: preview.commitment.icon,
+      targetPerWeek: preview.commitment.targetPerWeek,
+      requiresPhoto: preview.commitment.requiresPhoto,
+      sortOrder: 0,
+      next: null,
+    },
+  ];
+}
+
+/** Every reto starts as "Crear". */
+export function defaultLinks(retos: GroupRetoEntry[]): GroupRetoHabitChoice[] {
+  return retos.map((r) => ({ retoId: r.id, habit: { kind: "create" } }));
+}
 
 function missingHabitChoice(links: GroupRetoHabitChoice[]): boolean {
   if (!Array.isArray(links) || links.length === 0) return true;

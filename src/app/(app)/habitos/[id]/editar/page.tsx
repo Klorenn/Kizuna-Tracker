@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { DeleteHabitButton } from "@/components/DeleteHabitButton";
 import { HabitForm } from "@/components/HabitForm";
+import { QUANTITY_LOCKED } from "@/components/habit-form-logic";
 import { TopBar } from "@/components/ui/TopBar";
 import { localDate } from "@/domain/dates";
 import { toHabitColor } from "@/domain/habit-colors";
@@ -12,9 +13,6 @@ import { habitInOpenChallenge } from "@/lib/habit-challenge-lock";
 import { read, readRows } from "@/lib/read";
 import { createServerClient } from "@/lib/supabase/server";
 import { getSessionUser, getViewerProfile } from "@/lib/viewer";
-
-const QUANTITY_LOCKED =
-  "Este hábito está en un reto: puedes subir la meta, no bajarla ni cambiar la unidad.";
 
 export const metadata: Metadata = { title: "Editar hábito" };
 

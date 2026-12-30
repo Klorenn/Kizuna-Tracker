@@ -2,42 +2,48 @@ import { TZDate } from "@date-fns/tz";
 import NetInfo, { addEventListener } from "@react-native-community/netinfo";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { useRouter } from "expo-router";
 import * as Crypto from "expo-crypto";
-import { useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { localDate } from "@/domain/dates";
-import { formatAmount, progressLabel, stepAmount } from "@/domain/quantity";
-import { baseSubtitle, habitSubtitle, type TodayRow } from "@/domain/today";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AppState, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { checkinDateAllowed } from "@/domain/checkin-window";
+import { addDays, localDate } from "@/domain/dates";
+import { monthRowValue } from "@/domain/outings";
+import { undoLosesCopy, type TodayRow } from "@/domain/today";
+import { isWorkoutTapFlow } from "@/components/habit-row-equal";
+import { shouldShowFirstRunCard } from "@/lib/first-day";
+import { firstRunSteps } from "@/lib/first-run";
+import { logEntryHref } from "@/lib/log-text";
+import { NEEDS_NET } from "../api/actions";
 import { useSession } from "../auth/session";
 import { Cat } from "../components/Cat";
-import { SafeTop } from "../components/SafeTop";
-import { PhosphorIcon, SvgImage, ringXml } from "../icons/svg";
-import { FONT } from "../theme/fonts";
+import { useSaved } from "../data/use-saved";
+import { PhosphorIcon } from "../icons/svg";
+import { CardioSheet } from "../logs/CardioSheet";
+import { TimeSheet } from "../logs/TimeSheet";
+import { Backdrop } from "../look/Backdrop";
+import { useOpen } from "../nav/open-path";
+import { PomodoroBanner } from "../pomodoro/PomodoroBanner";
 import { useTheme } from "../theme/ThemeProvider";
+import { Button, Card, ConfirmSheet, ListCard, ListRow, ProgressRing, SectionHeader, TextButton, Txt, useToast } from "../ui";
+import { DayCompleteWatcher, FirstCheckinCelebration } from "./Celebrations";
+import { syncHoy } from "./engine";
+import { loadExtras } from "./extras";
+import { HabitRow, type RowActions } from "./HabitRow";
+import { FirstRunCard, OrderableHabits, QuickStart, ScheduledHabits } from "./HoySections";
+import { NotificationBell } from "./NotificationBell";
 import { hoyLink } from "./online";
 import { dropPhoto, enqueue, overlayToday, queuedPhoto } from "./outbox";
 import { forgetPhoto, recoverProofPhoto, takeProofPhoto } from "./photo";
-import { clearPendingPhoto, readOutbox, readPendingPhoto, readSnapshot, subscribeHoy, writeOutbox, writePendingPhoto } from "./store";
-import type { HoySnapshot, Op, PhotoOp, QuantityOp } from "./types";
+import { currentSnapshot } from "./rollover";
+import { clearPendingPhoto, dismissRefusal, readOutbox, readPendingPhoto, readRefusals, readSnapshot, subscribeHoy, writeOutbox, writePendingPhoto } from "./store";
+import type { HoySnapshot, Op, PhotoOp } from "./types";
 
-/** Shown when a tap cannot be queued (reading, workout, time, series, distance). */
-const NEEDS_NET = "Esto necesita internet.";
-const EMPTY = "Todavía no hay hábitos en este teléfono. Se guardan cuando haya internet.";
+const NOTHING_SAVED = "Todavía no hay hábitos en este teléfono. Se guardan cuando haya internet.";
+const LOADING = "Cargando tus hábitos…";
+const READ_FAILED = "No pudimos cargar tus hábitos.";
 const OTHER_DAY = "Estos datos son de otro día";
 const OTHER_DAY_EMPTY = "No hay hábitos de hoy en este teléfono. Vuelve con conexión para actualizar.";
-const PHOTO_SAVED = "Guardada · se envía sola";
 const CAMERA_OPEN = "Abriendo la cámara…";
-const OFFLINE_BANNER =
-  "Sin conexión. Puedes mirar lo ya abierto; marcas, pasos, sumas y fotos se guardan y se envían solas.";
-
-const TABS = [
-  { href: "/", label: "Hoy", icon: "house" },
-  { href: "/amigos", label: "Amigos", icon: "users" },
-  { href: "/retos", label: "Retos", icon: "trophy" },
-  { href: "/resumen", label: "Resumen", icon: "chart-bar" },
-  { href: "/perfil", label: "Perfil", icon: "user" },
-] as const;
 
 function clock(iso: string, tz: string): string {
   try {
@@ -51,25 +57,26 @@ function clock(iso: string, tz: string): string {
 
 function datosDe(snapshot: HoySnapshot): string {
   const time = clock(snapshot.savedAt, snapshot.timeZone);
-  if (!time) return "Datos guardados en este teléfono";
+  if (!time) return "datos guardados en este teléfono";
   const savedDay = localDate(new Date(snapshot.savedAt), snapshot.timeZone);
-  if (savedDay === snapshot.today) return `Datos de ${time}`;
+  if (savedDay === snapshot.today) return `datos de ${time}`;
   try {
-    return `Datos de ${format(new TZDate(new Date(snapshot.savedAt), snapshot.timeZone), "d MMM", { locale: es })} · ${time}`;
+    return `datos de ${format(new TZDate(new Date(snapshot.savedAt), snapshot.timeZone), "d MMM", { locale: es })} · ${time}`;
   } catch {
-    return `Datos de ${time}`;
+    return `datos de ${time}`;
   }
 }
 
-function pendingCopy(count: number): string {
-  if (count <= 0) return "";
-  if (count === 1) return "1 cambio se enviará al volver la señal.";
-  return `${count} cambios se enviarán al volver la señal.`;
+/** One line, always the same height: a tap must never push the list under the finger. */
+function offlineCopy(count: number, saved: string): string {
+  if (count === 1) return "Sin conexión · 1 cambio por enviar";
+  if (count > 1) return `Sin conexión · ${count} cambios por enviar`;
+  return saved ? `Sin conexión · ${saved}` : "Sin conexión";
 }
 
 function queue(userId: string, op: Op) {
   const current = readOutbox(userId)?.ops ?? [];
-  writeOutbox({ userId, ops: enqueue(current, op) });
+  writeOutbox({ userId, ops: enqueue(current, { ...op, at: new Date().toISOString() }) });
 }
 
 function queuePhoto(userId: string, habitId: string, itemId: string | undefined, day: string, zone: string, uri: string) {
@@ -90,62 +97,53 @@ function undoPhoto(userId: string, habitId: string, itemId: string | undefined, 
   void forgetPhoto(dropped.uri);
 }
 
-function lastQuantity(snapshot: HoySnapshot, ops: readonly Op[], habitId: string): QuantityOp | { entryId: string; amount: number } | null {
-  const adds = ops.filter((op): op is QuantityOp => op.kind === "quantity" && op.op === "add" && op.habitId === habitId && op.day === snapshot.today);
-  if (adds.length > 0) return adds[adds.length - 1];
-  const removed = new Set(ops.filter((op): op is QuantityOp => op.kind === "quantity" && op.op === "remove").map((op) => op.entryId));
-  const base = (snapshot.quantity[habitId] ?? []).filter((entry) => !removed.has(entry.id));
-  const last = base[base.length - 1];
-  return last ? { entryId: last.id, amount: last.amount } : null;
-}
+type OpenSheet = { kind: "time"; row: TodayRow } | { kind: "cardio"; row: TodayRow; checkinId: string } | { kind: "undo"; row: TodayRow };
 
-function ProgressRing({ value, color, label }: { value: number; color: string; label?: string }) {
-  const { colors } = useTheme();
-  const pct = Math.max(0, Math.min(100, Math.round(value)));
-  return (
-    <View style={styles.ring} accessibilityRole="image" accessibilityLabel={label ?? `${pct}% completado`}>
-      <SvgImage xml={ringXml({ pct, track: colors.field, color })} width={36} height={36} />
-      <Text style={[styles.ringPct, { color: colors.ink, fontFamily: FONT.semibold }]}>{pct}%</Text>
-    </View>
-  );
-}
-
-function Box({ done, size = 24 }: { done: boolean; size?: number }) {
-  const { colors, radius } = useTheme();
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: radius.sm,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: done ? colors.accent : colors.surface,
-        borderWidth: done ? 0 : 1.5,
-        borderColor: colors.outlineStrong,
-      }}
-    >
-      {done ? <PhosphorIcon name="check" weight="bold" size={size >= 24 ? 16 : 14} color={colors.onAccent} /> : null}
-    </View>
-  );
-}
-
-/**
- * Native Hoy. It reads MMKV and writes the outbox before any network. With nothing stored yet
- * the list is empty; it does not send the person to the web.
- */
+/** Hoy. It reads this phone's copy and queues every tap before any network; what surrounds the list comes from `loadExtras`. */
 export function HoyScreen() {
   const { colors, radius } = useTheme();
-  const router = useRouter();
+  const open = useOpen();
+  const toast = useToast();
   const userId = useSession().session?.user.id ?? null;
+  const saved = useSaved(["hoy-extras"], loadExtras);
+  const extras = saved.data;
   const [rev, setRev] = useState(0);
-  const [online, setOnline] = useState(false);
+  // null until the phone knows: no "sin conexión" flash at start
+  const [link, setLink] = useState<boolean | null>(null);
+  const online = link === true;
   const [notice, setNotice] = useState<string | null>(null);
   const [takingPhoto, setTakingPhoto] = useState(false);
+  const [sheet, setSheet] = useState<OpenSheet | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [readFailed, setReadFailed] = useState(false);
 
   useEffect(() => subscribeHoy(() => setRev((n) => n + 1)), []);
+  // midnight can pass with the app open, or asleep: Hoy moves to the new day by itself
   useEffect(() => {
-    const apply = (state: { isConnected: boolean | null; isInternetReachable?: boolean | null }) => setOnline(hoyLink(state) === true);
+    const again = () => setRev((n) => n + 1);
+    const tick = setInterval(again, 30_000);
+    const app = AppState.addEventListener("change", (state) => {
+      if (state === "active") again();
+    });
+    return () => {
+      clearInterval(tick);
+      app.remove();
+    };
+  }, []);
+  // the first open of an account: with nothing saved, a failed read must offer a retry, not load forever
+  const nothingSaved = userId !== null && readSnapshot(userId) === null;
+  useEffect(() => {
+    if (!userId || !nothingSaved || !online) return;
+    let cancel = false;
+    void syncHoy(userId).then((result) => {
+      if (!cancel) setReadFailed(result !== "done");
+    });
+    return () => {
+      cancel = true;
+    };
+  }, [userId, nothingSaved, online]);
+  useEffect(() => {
+    const apply = (state: { isConnected: boolean | null; isInternetReachable?: boolean | null }) => setLink(hoyLink(state));
     const unsubscribe = addEventListener(apply);
     void NetInfo.fetch().then(apply);
     return unsubscribe;
@@ -155,8 +153,7 @@ export function HoyScreen() {
     const pending = readPendingPhoto(userId);
     if (!pending) return;
     let cancel = false;
-    const today = localDate(new Date(), pending.zone);
-    if (pending.day !== today) {
+    if (pending.day !== localDate(new Date(), pending.zone)) {
       clearPendingPhoto();
       return;
     }
@@ -164,475 +161,239 @@ export function HoyScreen() {
       if (cancel) return;
       clearPendingPhoto();
       if (!shot) return;
-      if ("error" in shot) {
-        setNotice(shot.error);
-        return;
-      }
-      queuePhoto(userId, pending.habitId, pending.itemId, pending.day, pending.zone, shot.uri);
+      if ("error" in shot) setNotice(shot.error);
+      else queuePhoto(userId, pending.habitId, pending.itemId, pending.day, pending.zone, shot.uri);
     });
     return () => {
       cancel = true;
     };
   }, [userId]);
 
-  const snapshot = useMemo(() => (userId ? readSnapshot(userId) : null), [userId, rev]);
+  const snapshot = useMemo(() => (userId ? currentSnapshot(userId) : null), [userId, rev]);
   const ops = useMemo(() => (userId ? (readOutbox(userId)?.ops ?? []) : []), [userId, rev]);
-  const todayNow = snapshot ? localDate(new Date(), snapshot.timeZone) : localDate(new Date(), "UTC");
-  const otherDay = Boolean(snapshot && snapshot.today !== todayNow);
-  const view = snapshot ? overlayToday(snapshot, otherDay ? [] : ops) : { rows: [] as TodayRow[], doneCount: 0, total: 0, bestDailyStreak: 0 };
-  const rows = view.rows;
-  const pct = view.total === 0 ? 0 : (view.doneCount / view.total) * 100;
-  const allDone = view.total > 0 && view.doneCount === view.total;
-  const pending = pendingCopy(ops.length);
-  const dateLabel = snapshot
-    ? format(new TZDate(new Date(), snapshot.timeZone), "EEE d MMM", { locale: es })
-    : format(new Date(), "EEE d MMM", { locale: es });
+  const refusals = useMemo(() => (userId ? readRefusals(userId) : []), [userId, rev]);
+  const now = new Date();
+  const otherDay = Boolean(snapshot && snapshot.today !== localDate(now, snapshot.timeZone));
+  const view = useMemo(
+    () => (snapshot ? overlayToday(snapshot, otherDay ? [] : ops) : { rows: [] as TodayRow[], doneCount: 0, total: 0, bestDailyStreak: 0 }),
+    [snapshot, ops, otherDay],
+  );
+  const { rows, doneCount, total, bestDailyStreak } = view;
   const locked = otherDay || takingPhoto;
 
-  function openWeb(path: string) {
-    router.replace(`/?path=${encodeURIComponent(path)}&n=${Date.now()}` as never);
+  // the all-time count and the first steps follow today's saved check-ins
+  const savedToday = snapshot?.todayCheckins.length ?? 0;
+  const counted = useRef(savedToday);
+  const refreshExtras = saved.refresh;
+  useEffect(() => {
+    if (counted.current === savedToday) return;
+    counted.current = savedToday;
+    void refreshExtras();
+  }, [savedToday]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function refresh() {
+    if (!userId) return;
+    setRefreshing(true);
+    const [result] = await Promise.all([syncHoy(userId), refreshExtras()]);
+    setReadFailed(result !== "done");
+    setRefreshing(false);
   }
 
-  function blocked(habitId: string) {
-    setNotice(NEEDS_NET);
-    if (online) openWeb(`/habitos/${habitId}`);
-  }
-
+  /** A tap counts on the day it is made; null when nothing can be marked now. */
   function stamp() {
-    if (!snapshot || otherDay) return null;
-    return { day: localDate(new Date(), snapshot.timeZone), zone: snapshot.timeZone };
+    if (!userId || !snapshot || locked) return null;
+    setNotice(null);
+    return { userId, day: localDate(new Date(), snapshot.timeZone), zone: snapshot.timeZone };
   }
 
-  function toggleHabit(row: TodayRow) {
-    if (!userId || locked) return;
+  function mark(row: TodayRow, op: "check" | "undo") {
+    const when = stamp();
+    if (when) queue(when.userId, { kind: "check", habitId: row.id, day: when.day, zone: when.zone, op });
+  }
+
+  /** Workout: one tap marks the day and opens its log, which needs the saved check-in. */
+  async function openWorkout(row: TodayRow) {
+    if (!online) return toast(NEEDS_NET);
     const when = stamp();
     if (!when) return;
-    setNotice(null);
-    queue(userId, { kind: "check", habitId: row.id, ...when, op: row.done ? "undo" : "check" });
-  }
-
-  function toggleItem(row: TodayRow, itemId: string, checked: boolean) {
-    if (!userId || locked) return;
-    const when = stamp();
-    if (!when) return;
-    setNotice(null);
-    if (checked && queuedPhoto(ops, row.id, itemId, when.day)) {
-      undoPhoto(userId, row.id, itemId, when.day);
-      return;
-    }
-    queue(userId, { kind: "item", habitId: row.id, itemId, ...when, op: checked ? "undo" : "check" });
-  }
-
-  function addQuantity(row: TodayRow) {
-    if (!userId || locked || !row.quantity) return;
-    const when = stamp();
-    if (!when) return;
-    setNotice(null);
-    queue(userId, { kind: "quantity", entryId: Crypto.randomUUID(), habitId: row.id, amount: row.quantity.config.step, ...when, op: "add" });
-  }
-
-  function removeQuantity(row: TodayRow) {
-    if (!userId || locked || !snapshot) return;
-    const when = stamp();
-    const last = lastQuantity(snapshot, ops, row.id);
-    if (!when || !last) return;
-    setNotice(null);
-    const amount = "amount" in last ? last.amount : 0;
-    queue(userId, { kind: "quantity", entryId: last.entryId, habitId: row.id, amount, ...when, op: "remove" });
-  }
-
-  function undoQueuedPhoto(row: TodayRow, itemId?: string) {
-    if (!userId || locked) return;
-    const when = stamp();
-    if (!when) return;
-    setNotice(null);
-    undoPhoto(userId, row.id, itemId, when.day);
+    mark(row, "check");
+    await syncHoy(when.userId);
+    if (currentSnapshot(when.userId)?.todayCheckins.some((c) => c.habit_id === row.id)) open(logEntryHref(row.id, "workout", when.day));
   }
 
   async function takePhoto(row: TodayRow, itemId?: string) {
-    if (!userId || takingPhoto || otherDay) return;
     const when = stamp();
     if (!when) return;
     setTakingPhoto(true);
     setNotice(CAMERA_OPEN);
-    writePendingPhoto({ userId, habitId: row.id, day: when.day, zone: when.zone, ...(itemId ? { itemId } : {}) });
+    writePendingPhoto({ userId: when.userId, habitId: row.id, day: when.day, zone: when.zone, ...(itemId ? { itemId } : {}) });
     try {
       const shot = await takeProofPhoto();
       clearPendingPhoto();
-      if (!shot) {
-        setNotice(null);
-        return;
-      }
-      if ("error" in shot) {
-        setNotice(shot.error);
-        return;
-      }
-      setNotice(null);
-      queuePhoto(userId, row.id, itemId, when.day, when.zone, shot.uri);
+      setNotice(shot && "error" in shot ? shot.error : null);
+      if (shot && !("error" in shot)) queuePhoto(when.userId, row.id, itemId, when.day, when.zone, shot.uri);
     } finally {
       setTakingPhoto(false);
     }
   }
 
-  function onTab(href: (typeof TABS)[number]["href"]) {
-    if (href === "/") return;
-    // Online or offline: the web tab opens from the copy saved on this phone.
-    openWeb(href);
-  }
+  const actions: RowActions = {
+    toggle: (row) => {
+      if (locked) return;
+      if (!row.done && isWorkoutTapFlow(row)) void openWorkout(row);
+      else if (row.done && undoLosesCopy(row)) setSheet({ kind: "undo", row });
+      else mark(row, row.done ? "undo" : "check");
+    },
+    item: (row, itemId, checked) => {
+      const when = stamp();
+      if (when) queue(when.userId, { kind: "item", habitId: row.id, itemId, day: when.day, zone: when.zone, op: checked ? "undo" : "check" });
+    },
+    photo: (row, itemId) => void takePhoto(row, itemId),
+    dropPhoto: (row, itemId) => {
+      const when = stamp();
+      if (when) undoPhoto(when.userId, row.id, itemId, when.day);
+    },
+    add: (row, amount) => {
+      const when = stamp();
+      if (when) queue(when.userId, { kind: "quantity", entryId: Crypto.randomUUID(), habitId: row.id, amount, day: when.day, zone: when.zone, op: "add" });
+    },
+    remove: (row, entryId) => {
+      const when = stamp();
+      const entry = row.quantity?.entries.find((e) => e.id === entryId);
+      if (when && entry) queue(when.userId, { kind: "quantity", entryId, habitId: row.id, amount: entry.amount, day: when.day, zone: when.zone, op: "remove" });
+    },
+    open,
+    addTime: (row) => (online ? setSheet({ kind: "time", row }) : toast(NEEDS_NET)),
+    addCardio: (row, checkinId) => (online ? setSheet({ kind: "cardio", row, checkinId }) : toast(NEEDS_NET)),
+    addLog: (row) => {
+      if (snapshot && row.logType !== "none" && row.logType !== "quantity") open(logEntryHref(row.id, row.logType, snapshot.today));
+    },
+  };
+  // the rows keep one set of handlers; each call runs the ones of the last render
+  const latest = useRef(actions);
+  latest.current = actions;
+  const [act] = useState<RowActions>(() => {
+    const call = <K extends keyof RowActions>(key: K) => ((...args: unknown[]) => (latest.current[key] as (...a: unknown[]) => void)(...args)) as RowActions[K];
+    return { toggle: call("toggle"), item: call("item"), photo: call("photo"), dropPhoto: call("dropPhoto"), add: call("add"), remove: call("remove"), open: call("open"), addTime: call("addTime"), addCardio: call("addCardio"), addLog: call("addLog") };
+  });
+
+  const today = snapshot?.today ?? "";
+  const steps = extras ? firstRunSteps({ hasHabit: rows.length > 0, hasFriend: extras.hasFriend, hasPush: extras.hasPush }) : [];
+  const dateLabel = format(snapshot ? new TZDate(now, snapshot.timeZone) : now, "EEE d MMM", { locale: es });
+  const month = extras && extras.month !== null ? monthRowValue({ ok: true, completed: extras.month }) : null;
 
   return (
-    <SafeTop testID="hoy-screen">
-      <View style={styles.column}>
-        <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
-              <Text style={[styles.pageTitle, { color: colors.ink }]}>Hoy</Text>
-              <Text style={[styles.date, { color: colors.muted }]}>{dateLabel}</Text>
-              {!online ? <Text style={[styles.status, { color: colors.muted }]}>{OFFLINE_BANNER}</Text> : null}
-              {otherDay ? <Text style={[styles.status, { color: colors.muted }]}>{OTHER_DAY}</Text> : snapshot ? <Text style={[styles.status, { color: colors.muted }]}>{datosDe(snapshot)}</Text> : null}
-              {pending ? <Text style={[styles.status, { color: colors.muted }]}>{pending}</Text> : null}
-              {notice ? (
-                <Text style={[styles.notice, { color: colors.alertText, backgroundColor: colors.alertSoft, borderRadius: radius.md }]}>{notice}</Text>
-              ) : null}
-              {rows.length === 0 ? (
-                <Text style={[styles.body, { color: colors.muted }]}>{otherDay ? OTHER_DAY_EMPTY : EMPTY}</Text>
-              ) : (
-                <>
-                  <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.lg }]}>
-                    <View style={[styles.accentBar, { backgroundColor: colors.accent }]} />
-                    <View style={styles.cardHead}>
-                      <View style={styles.cardHeadText}>
-                        <Text style={[styles.cardTitle, { color: colors.ink }]}>Tus hábitos de hoy</Text>
-                        <Text style={[styles.cardMeta, { color: colors.muted }]}>
-                          {view.total === 0 ? "Hoy descansan todos" : `${view.doneCount} de ${view.total} hechos`}
-                          {view.bestDailyStreak > 0 ? (
-                            <>
-                              {" · racha de "}
-                              <Text style={{ fontFamily: FONT.monoMedium, color: colors.ink }}>{view.bestDailyStreak}</Text>
-                              {view.bestDailyStreak === 1 ? " día" : " días"}
-                            </>
-                          ) : null}
-                        </Text>
-                      </View>
-                      <ProgressRing value={pct} color={colors.accent} />
-                    </View>
-                    {rows.map((row, index) => (
-                      <View key={row.id} style={index > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line } : null}>
-                        <HabitRow
-                          row={row}
-                          locked={locked}
-                          photo={snapshot ? queuedPhoto(ops, row.id, undefined, snapshot.today) : null}
-                          itemPhoto={(itemId) => (snapshot ? queuedPhoto(ops, row.id, itemId, snapshot.today) : null)}
-                          onToggle={() => toggleHabit(row)}
-                          onItem={(itemId, checked) => toggleItem(row, itemId, checked)}
-                          onAdd={() => addQuantity(row)}
-                          onRemove={() => removeQuantity(row)}
-                          onBlocked={() => blocked(row.id)}
-                          onPhoto={(itemId) => void takePhoto(row, itemId)}
-                          onUndoPhoto={(itemId) => undoQueuedPhoto(row, itemId)}
-                        />
-                      </View>
-                    ))}
-                  </View>
-                  {allDone ? (
-                    <View style={styles.doneDay}>
-                      <Cat accent={colors.accent} size={56} asset="sleep" />
-                      <Text style={[styles.body, { color: colors.muted }]}>Listo por hoy. Descansa.</Text>
-                    </View>
-                  ) : null}
-                </>
-              )}
-        </ScrollView>
-        <View style={[styles.nav, { borderTopColor: colors.line, backgroundColor: colors.paper }]}>
-          {TABS.map((item) => {
-            const active = item.href === "/";
-            return (
-              <Pressable key={item.href} accessibilityRole="button" onPress={() => onTab(item.href)} style={styles.tab}>
-                <View style={[styles.icon, { borderRadius: radius.full, backgroundColor: active ? colors.accentSoft : "transparent" }]}>
-                  <PhosphorIcon name={item.icon} color={active ? colors.accent : colors.muted} />
-                </View>
-                <Text style={{ color: active ? colors.ink : colors.muted, fontFamily: active ? FONT.semibold : FONT.regular, fontSize: 12 }}>{item.label}</Text>
-              </Pressable>
-            );
-          })}
+    <View testID="hoy-screen" style={{ flex: 1, backgroundColor: colors.bg }}>
+      <Backdrop under="statusBar" />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ gap: 16, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 32 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} colors={[colors.accent]} progressBackgroundColor={colors.surface} />}
+      >
+        <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
+          <Txt v="display" accessibilityRole="header" style={{ fontSize: 44, lineHeight: 48, letterSpacing: -0.88 }}>Hoy</Txt>
+          <NotificationBell />
         </View>
-      </View>
-    </SafeTop>
-  );
-}
-
-function HabitRow({
-  row,
-  locked,
-  photo,
-  itemPhoto,
-  onToggle,
-  onItem,
-  onAdd,
-  onRemove,
-  onBlocked,
-  onPhoto,
-  onUndoPhoto,
-}: {
-  row: TodayRow;
-  locked: boolean;
-  photo: PhotoOp | null;
-  itemPhoto: (itemId: string) => PhotoOp | null;
-  onToggle: () => void;
-  onItem: (itemId: string, checked: boolean) => void;
-  onAdd: () => void;
-  onRemove: () => void;
-  onBlocked: () => void;
-  onPhoto: (itemId?: string) => void;
-  onUndoPhoto: (itemId?: string) => void;
-}) {
-  const { colors, habitColor, radius } = useTheme();
-  const simple = row.logType === "none" && row.items.length === 0 && !row.requiresPhoto;
-  const quantity = row.logType === "quantity" && row.quantity !== null && row.items.length === 0;
-  const time = row.logType === "time" && row.items.length === 0 && !row.requiresPhoto;
-  const subtitle = quantity ? baseSubtitle(row) : habitSubtitle(row);
-  const tint = habitColor(row.color);
-  const checkedItems = row.items.filter((item) => item.checked).length;
-  const photoQueued = Boolean(photo);
-
-  const text = (
-    <View style={styles.rowText}>
-      <View style={styles.nameLine}>
-        <View style={[styles.dot, { backgroundColor: tint }]} />
-        <Text
-          numberOfLines={1}
-          style={[
-            styles.name,
-            { color: row.done || row.restsToday ? colors.muted : colors.ink, textDecorationLine: row.done ? "line-through" : "none" },
-          ]}
-        >
-          {row.name}
-        </Text>
-      </View>
-      <View style={styles.subLine}>
-        {photoQueued ? <Text style={[styles.sub, styles.subGrow, { color: colors.muted }]}>{PHOTO_SAVED}</Text> : subtitle ? <Text style={[styles.sub, styles.subGrow, { color: colors.muted }]}>{subtitle}</Text> : null}
-        {row.frozenYesterday ? <Text style={styles.sub}>❄️</Text> : null}
-        {row.streak > 0 ? (
-          <Text style={styles.streak}>
-            <Text style={{ fontFamily: FONT.mono, color: colors.ink }}>{row.streak}</Text>
-            <Text style={{ fontFamily: FONT.regular, color: colors.muted }}>{row.frequency.type === "daily" ? " d" : " sem"}</Text>
-          </Text>
+        {otherDay ? <Txt v="small" color="muted">{OTHER_DAY}</Txt> : null}
+        {link === false ? <Txt v="small" color="muted" numberOfLines={1}>{offlineCopy(ops.length, snapshot && !otherDay ? datosDe(snapshot) : "")}</Txt> : null}
+        {notice ? (
+          <View accessibilityLiveRegion="polite" style={{ padding: 12, borderRadius: radius.md, backgroundColor: colors.alertSoft }}><Txt v="smallMedium" color="alertText">{notice}</Txt></View>
         ) : null}
-      </View>
-    </View>
-  );
-
-  const action = row.items.length > 0 ? (
-    <Text style={[styles.count, { color: colors.muted }]}>
-      {checkedItems} de {row.items.length}
-    </Text>
-  ) : row.requiresPhoto && (!row.done || photoQueued) ? (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={photoQueued ? `Otra foto: ${row.name}` : `Foto: ${row.name}`}
-      onPress={locked ? undefined : () => onPhoto()}
-      style={[styles.chip, { backgroundColor: colors.accentSoft, borderRadius: radius.full, opacity: locked ? 0.5 : 1 }]}
-    >
-      <PhosphorIcon name="camera" size={16} color={colors.accent} />
-      <Text style={[styles.chipText, { color: colors.accent }]}>{photoQueued ? "Otra" : "Foto"}</Text>
-    </Pressable>
-  ) : time && !row.done ? (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Medir tiempo de ${row.name}`} onPress={onBlocked} style={[styles.chip, { backgroundColor: colors.accentSoft, borderRadius: radius.full }]}>
-      <PhosphorIcon name="timer" size={16} color={colors.accent} />
-      <Text style={[styles.chipText, { color: colors.accent }]}>Medir</Text>
-    </Pressable>
-  ) : null;
-
-  const box = quantity ? (
-    <View style={styles.boxHit} />
-  ) : simple || time ? (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityState={locked ? { checked: row.done, disabled: true } : { checked: row.done }}
-      accessibilityLabel={row.name}
-      onPress={locked ? undefined : onToggle}
-      style={styles.boxHit}
-    >
-      <Box done={row.done} />
-    </Pressable>
-  ) : (
-    <Pressable
-      accessibilityRole={photoQueued ? "checkbox" : row.requiresPhoto && !row.done ? "button" : undefined}
-      accessibilityState={photoQueued ? (locked ? { checked: true, disabled: true } : { checked: true }) : undefined}
-      accessibilityLabel={photoQueued ? row.name : row.requiresPhoto && !row.done ? `Registrar ${row.name}` : undefined}
-      onPress={locked ? undefined : photoQueued ? () => onUndoPhoto() : row.requiresPhoto && !row.done ? () => onPhoto() : undefined}
-      style={styles.boxHit}
-    >
-      <Box done={row.done} />
-    </Pressable>
-  );
-
-  return (
-    <View>
-      <View style={styles.row}>
-        {box}
-        {simple || time ? (
-          <Pressable accessibilityRole="button" onPress={locked ? undefined : onToggle} style={styles.rowMain}>
-            {text}
-          </Pressable>
-        ) : row.requiresPhoto && !row.done && row.items.length === 0 ? (
-          <Pressable accessibilityRole="button" onPress={locked ? undefined : () => onPhoto()} style={styles.rowMain}>
-            {text}
-          </Pressable>
-        ) : photoQueued ? (
-          <Pressable accessibilityRole="button" onPress={locked ? undefined : () => onUndoPhoto()} style={styles.rowMain}>
-            {text}
-          </Pressable>
-        ) : (
-          <View style={styles.rowMain}>{text}</View>
-        )}
-        {action}
-      </View>
-      {row.items.length > 0 ? (
-        <View style={styles.items}>
-          {row.items.map((item) => {
-            const queued = itemPhoto(item.id);
-            return (
-              <Pressable
-                key={item.id}
-                accessibilityRole="checkbox"
-                accessibilityState={locked ? { checked: item.checked, disabled: true } : { checked: item.checked }}
-                accessibilityLabel={item.label}
-                onPress={
-                  locked
-                    ? undefined
-                    : queued
-                      ? () => onUndoPhoto(item.id)
-                      : () => (item.requiresPhoto && !item.checked ? onPhoto(item.id) : onItem(item.id, item.checked))
-                }
-                style={styles.item}
-              >
-                <Box done={item.checked} size={22} />
-                <Text style={[styles.itemLabel, { color: item.checked ? colors.muted : colors.ink, textDecorationLine: item.checked ? "line-through" : "none" }]}>
-                  {item.label}
-                </Text>
-                {queued ? (
-                  <Text style={[styles.sub, { color: colors.muted }]}>{PHOTO_SAVED}</Text>
-                ) : item.requiresPhoto && !item.checked ? (
-                  <View style={[styles.chip, { backgroundColor: colors.accentSoft, borderRadius: radius.full }]}>
-                    <PhosphorIcon name="camera" size={16} color={colors.accent} />
-                    <Text style={[styles.chipText, { color: colors.accent }]}>Foto</Text>
+        {refusals.map((r) => (
+          <View key={r.id} accessibilityRole="alert" style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: radius.md, backgroundColor: colors.alertSoft }}>
+            <Txt v="smallMedium" color="alertText" style={{ flex: 1 }}>{`${r.name}: no se guardó. ${r.reason}`}</Txt>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Entendido: ${r.name}`} hitSlop={12} onPress={() => userId && dismissRefusal(userId, r.id)}>
+              <Txt v="smallMedium" color="alertText">Entendido</Txt>
+            </Pressable>
+          </View>
+        ))}
+        {rows.length > 0 && snapshot ? (
+          <>
+            <Card bar={colors.accent} style={{ paddingTop: 16, paddingBottom: 4, paddingLeft: 19, paddingRight: 16 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 4 }}>
+                <View style={{ flex: 1 }}>
+                  <Txt v="subtitle">Tus hábitos de hoy</Txt>
+                  <Txt v="small" color="muted">
+                    {total === 0 ? "Hoy descansan todos" : `${doneCount} de ${total} hechos`}
+                    {bestDailyStreak > 0 ? <>{" · racha de "}<Txt v="mono" style={{ fontSize: 13 }}>{bestDailyStreak}</Txt>{bestDailyStreak === 1 ? " día" : " días"}</> : null}
+                  </Txt>
+                </View>
+                <ProgressRing value={total === 0 ? 0 : (doneCount / total) * 100} size={44} />
+              </View>
+              <OrderableHabits items={rows.map((r) => ({ id: r.id, name: r.name }))}>
+                {rows.map((row, index) => (
+                  <View key={row.id} style={index > 0 ? { borderTopWidth: 1, borderTopColor: colors.line } : null}>
+                    <HabitRow
+                      row={row}
+                      timeZone={snapshot.timeZone}
+                      locked={locked}
+                      checkinId={snapshot.todayCheckins.find((c) => c.habit_id === row.id)?.id ?? null}
+                      photoQueued={queuedPhoto(ops, row.id, undefined, today) !== null}
+                      queuedSteps={row.items.filter((i) => queuedPhoto(ops, row.id, i.id, today)).map((i) => i.id)}
+                      queuedSums={ops.flatMap((op) => (op.kind === "quantity" && op.op === "add" && op.habitId === row.id && op.day === today ? [op.entryId] : []))}
+                      group={extras?.groups[row.id] ?? null}
+                      act={act}
+                    />
                   </View>
-                ) : (
-                  <Text style={[styles.itemTime, { color: item.checked ? colors.muted : colors.outlineStrong }]}>{item.checked ? item.time : "—"}</Text>
-                )}
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
-      {quantity && row.quantity ? (
-        <QuantityBlock row={row} tint={tint} locked={locked} onAdd={onAdd} onRemove={onRemove} />
-      ) : null}
+                ))}
+              </OrderableHabits>
+            </Card>
+            {total > 0 && doneCount === total ? (
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12, paddingVertical: 8 }}>
+                <Cat accent={colors.cat} size={56} asset="sleep" />
+                <Txt color="muted">Listo por hoy. Descansa.</Txt>
+              </View>
+            ) : null}
+            <Button label="Nuevo hábito" icon="plus" variant="secondary" onPress={() => open("/habitos/nuevo")} />
+          </>
+        ) : snapshot && !otherDay ? (
+          <QuickStart />
+        ) : (
+          <View style={{ gap: 8 }}>
+            <Txt color="muted">{otherDay ? OTHER_DAY_EMPTY : link === false ? NOTHING_SAVED : readFailed ? READ_FAILED : LOADING}</Txt>
+            {!snapshot && online && readFailed ? <Button label="Reintentar" small onPress={() => void refresh()} /> : null}
+          </View>
+        )}
+        {snapshot && !otherDay ? (
+          <>
+            <FirstCheckinCelebration totalCheckins={extras?.totalCheckins ?? null} todayCheckins={savedToday} />
+            <DayCompleteWatcher today={today} done={doneCount} total={total} rows={rows} />
+          </>
+        ) : null}
+        {extras && shouldShowFirstRunCard({ habitCount: rows.length, stepsLeft: steps.some((s) => !s.done) }) ? <FirstRunCard steps={steps} /> : null}
+        {extras && snapshot ? <ScheduledHabits habits={extras.scheduled} today={today} /> : null}
+        <SectionHeader label={`Hoy · ${dateLabel}`} action="Ver metas" onAction={() => open("/metas")} />
+        <ListCard>
+          <ListRow icon="map-trifold" label="Este mes" value={month ?? undefined} mono chevron onPress={() => open("/mapa")} />
+        </ListCard>
+        {extras?.trip ? <TextButton label={`Viaje · ${extras.trip.name}`} color="ink" onPress={() => open(`/mapa/viajes/${extras.trip!.tripId}`)} /> : null}
+        {snapshot && checkinDateAllowed(now, snapshot.timeZone, addDays(localDate(now, snapshot.timeZone), -1)) ? (
+          <View>
+            <Txt v="small" color="muted">Hasta el mediodía puedes marcar ayer.</Txt>
+            <TextButton label="Ir al calendario" onPress={() => open("/resumen")} />
+          </View>
+        ) : null}
+        {userId && snapshot ? <PomodoroBanner userId={userId} timeZone={snapshot.timeZone} habits={rows.filter((r) => r.logType === "time").map((r) => ({ id: r.id, name: r.name }))} /> : null}
+        {extras && extras.archivedCount > 0 ? (
+          <Pressable accessibilityRole="button" onPress={() => open("/habitos/archivados")} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}>
+            <PhosphorIcon name="archive" size={16} color={colors.accent} />
+            <Txt v="smallMedium" color="accent">{extras.archivedCount === 1 ? "Ver 1 hábito archivado" : `Ver ${extras.archivedCount} hábitos archivados`}</Txt>
+          </Pressable>
+        ) : null}
+      </ScrollView>
+      {sheet?.kind === "time" ? <TimeSheet open mode={{ kind: "add", habitId: sheet.row.id }} preset={sheet.row.preset} onClose={() => setSheet(null)} onSaved={toast} /> : null}
+      {sheet?.kind === "cardio" ? <CardioSheet open habitId={sheet.row.id} mode={{ kind: "add", checkinId: sheet.checkinId }} defaultKind={sheet.row.preset === "walk" ? "walk" : "run"} onClose={() => setSheet(null)} onSaved={toast} /> : null}
+      <ConfirmSheet
+        open={sheet?.kind === "undo"}
+        title="¿Deshacer el hábito de hoy?"
+        body={sheet ? (undoLosesCopy(sheet.row) ?? undefined) : undefined}
+        confirm="Deshacer"
+        onClose={() => setSheet(null)}
+        onConfirm={() => {
+          if (sheet) mark(sheet.row, "undo");
+          setSheet(null);
+        }}
+      />
     </View>
   );
 }
-
-function QuantityBlock({
-  row,
-  tint,
-  locked,
-  onAdd,
-  onRemove,
-}: {
-  row: TodayRow;
-  tint: string;
-  locked: boolean;
-  onAdd: () => void;
-  onRemove: () => void;
-}) {
-  const { colors, radius } = useTheme();
-  const quantity = row.quantity!;
-  const { config, total } = quantity;
-  const pct = config.target > 0 ? (total / config.target) * 100 : 0;
-  const label = progressLabel(total, config);
-  const stepText = formatAmount(stepAmount(config), config);
-  const goal = row.done || (config.target > 0 && total >= config.target);
-  return (
-    <View style={styles.quantity}>
-      <View style={styles.quantityHead}>
-        <ProgressRing value={pct} color={tint} label={label} />
-        <View style={styles.quantityCopy}>
-          <Text style={[styles.progress, { color: colors.ink }]}>{label}</Text>
-          {goal ? (
-            <View style={styles.goal}>
-              <PhosphorIcon name="check" size={16} color={colors.accent} />
-              <Text style={[styles.sub, { color: colors.ink }]}>Meta de hoy cumplida</Text>
-            </View>
-          ) : null}
-        </View>
-      </View>
-      <View style={styles.quantityActions}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Restar"
-          onPress={locked ? undefined : onRemove}
-          style={[styles.minus, { borderColor: colors.line, borderRadius: radius.md, backgroundColor: colors.surface, opacity: locked ? 0.5 : 1 }]}
-        >
-          <Text style={{ color: colors.ink, fontFamily: FONT.medium, fontSize: 20 }}>−</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Sumar"
-          onPress={locked ? undefined : onAdd}
-          style={[styles.plus, { backgroundColor: colors.accent, borderRadius: radius.md, opacity: locked ? 0.5 : 1 }]}
-        >
-          <Text style={{ color: colors.onAccent, fontFamily: FONT.monoMedium, fontSize: 15 }}>+{stepText}</Text>
-        </Pressable>
-      </View>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  column: { flex: 1 },
-  list: { flex: 1 },
-  listContent: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 40, gap: 12 },
-  empty: { gap: 8, paddingTop: 8 },
-  pageTitle: { fontFamily: FONT.semibold, fontSize: 44, lineHeight: 48, letterSpacing: -0.8 },
-  date: { fontFamily: FONT.regular, fontSize: 13, marginTop: -4 },
-  status: { fontFamily: FONT.regular, fontSize: 13, lineHeight: 18 },
-  notice: { fontFamily: FONT.medium, fontSize: 14, padding: 12 },
-  body: { fontFamily: FONT.regular, fontSize: 15, lineHeight: 22 },
-  card: { borderWidth: 1, overflow: "hidden", paddingTop: 16, paddingBottom: 4, paddingHorizontal: 16, paddingLeft: 19 },
-  accentBar: { position: "absolute", left: 0, top: 0, bottom: 0, width: 3 },
-  cardHead: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 4 },
-  cardHeadText: { flex: 1, minWidth: 0 },
-  cardTitle: { fontFamily: FONT.semibold, fontSize: 17, letterSpacing: -0.3 },
-  cardMeta: { fontFamily: FONT.regular, fontSize: 13, lineHeight: 20, marginTop: 2 },
-  ring: { flexDirection: "row", alignItems: "center", gap: 8 },
-  ringPct: { fontSize: 17, letterSpacing: -0.3 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingVertical: 10 },
-  boxHit: { width: 44, height: 44, marginLeft: -10, alignItems: "center", justifyContent: "center" },
-  rowMain: { flex: 1, minWidth: 0 },
-  rowText: { gap: 2 },
-  nameLine: { flexDirection: "row", alignItems: "center", gap: 8 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  name: { flex: 1, fontFamily: FONT.regular, fontSize: 16 },
-  subLine: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 4, minHeight: 20, paddingLeft: 16 },
-  sub: { fontFamily: FONT.regular, fontSize: 13 },
-  subGrow: { flexShrink: 1 },
-  streak: { marginLeft: 4, flexShrink: 0 },
-  count: { fontFamily: FONT.monoMedium, fontSize: 13 },
-  chip: { minHeight: 44, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 },
-  chipText: { fontFamily: FONT.medium, fontSize: 13 },
-  items: { paddingLeft: 40, paddingBottom: 8 },
-  item: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 },
-  itemLabel: { flex: 1, fontFamily: FONT.regular, fontSize: 16 },
-  itemTime: { fontFamily: FONT.monoMedium, fontSize: 15 },
-  quantity: { paddingLeft: 40, paddingBottom: 12, gap: 12 },
-  quantityHead: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
-  quantityCopy: { flex: 1, minWidth: 0, gap: 2 },
-  progress: { fontFamily: FONT.mono, fontSize: 13 },
-  goal: { flexDirection: "row", alignItems: "center", gap: 4 },
-  quantityActions: { flexDirection: "row", alignItems: "center", gap: 8 },
-  minus: { width: 44, height: 44, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  plus: { flex: 1, height: 44, alignItems: "center", justifyContent: "center" },
-  doneDay: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12, paddingVertical: 8 },
-  nav: { flexDirection: "row", borderTopWidth: 1, paddingTop: 4, paddingBottom: 4 },
-  tab: { flex: 1, minHeight: 56, alignItems: "center", justifyContent: "center", gap: 2 },
-  icon: { width: 52, height: 28, alignItems: "center", justifyContent: "center" },
-});

@@ -9,6 +9,7 @@ import { AppIconPicker } from "../../src/components/AppIconPicker";
 import { obfuscatedPlayAccountId } from "../../src/lib/play-account-id";
 import { supabase } from "../../src/lib/supabase";
 import { env } from "../../src/lib/env";
+import { Backdrop } from "../../src/look/Backdrop";
 import { useTheme } from "../../src/theme/ThemeProvider";
 import { applyPremiumResult, formatLocalDay, giftCopy, loadPremiumState, type PremiumState } from "../../src/lib/plus-status";
 import { leavePremium } from "../../src/lib/premium-back";
@@ -174,7 +175,9 @@ export default function PremiumScreen() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ width: "100%", maxWidth: 480, alignSelf: "center", padding: space.lg, gap: space.md }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <Backdrop under="statusBar" />
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ width: "100%", maxWidth: 480, alignSelf: "center", padding: space.lg, gap: space.md }}>
       <Pressable accessibilityRole="button" onPress={() => leavePremium(router)} style={styles.back}>
         <Text style={{ color: colors.accent, fontSize: 16 }}>‹  Perfil</Text>
       </Pressable>
@@ -280,6 +283,7 @@ export default function PremiumScreen() {
         <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: "center" }}>La prueba gratis de un mes se ofrece a cuentas elegibles. Al terminar, comienza la renovación al precio y período que muestra Google Play antes de confirmar. Cancela antes de que termine la prueba para evitar el primer cobro.</Text>
       )}
     </ScrollView>
+    </View>
   );
 }
 

@@ -10,13 +10,16 @@ export type Analysis = { violations: string[]; externals: string[]; checked: num
 
 const FORBIDDEN: RegExp[] = [
   /^next(\/.*)?$/,
-  /^server-only$/,
-  /^@\/lib\/supabase\/(server|admin|middleware|env\.server)$/,
-  /^@\/app(\/.*)?$/,
+  /^@\/lib\/supabase\/(admin|middleware|env\.server|bearer|request-client|request-context)$/,
+  /^@\/app\/(?!.*-data$).*$/, // pages and server actions stay out; a loader beside a page (body-data) may be shared
   /^node:/,
   /^web-push$/,
 ];
 
+/** Swapped by mobile/metro.config.js (mobile/shims.json) for the app's own modules: allowed, and never walked. */
+const SHIMMED = new Set(["server-only", "@/lib/supabase/server", "@/lib/supabase/env"]);
+
+const TYPE_IMPORT = /^\s*(?:import|export)\s+type\s[^;]*?from\s*['"][^'"\n]+['"];?/gm; // types never reach the bundle
 const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)['"]([^'"\n]+)['"]/g; // no newline: a `"from"` literal in a type is not an import
 
 const EXTENSIONS = ["", ".ts", ".tsx", ".js", ".mjs", ".json", "/index.ts", "/index.tsx"];
@@ -42,7 +45,7 @@ function resolveFile(fs: FileSystemLike, base: string): string | null {
 }
 
 export function specifiersOf(source: string): string[] {
-  return [...source.matchAll(SPECIFIER)].map((m) => m[1]);
+  return [...source.replace(TYPE_IMPORT, "").matchAll(SPECIFIER)].map((m) => m[1]);
 }
 
 const packageName = (spec: string) => (spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0]);
@@ -67,6 +70,7 @@ export function analyzeShared(fs: FileSystemLike, whitelist: string[], declaredP
     const source = fs.read(file);
     if (source === null) continue;
     for (const spec of specifiersOf(source)) {
+      if (SHIMMED.has(spec)) continue;
       if (FORBIDDEN.some((re) => re.test(spec))) {
         violations.push(`${file} imports forbidden "${spec}"`);
         continue;

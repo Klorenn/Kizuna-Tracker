@@ -1,6 +1,9 @@
 import { OfflineLink } from "@/components/OfflineLink";
 import type { ReactNode } from "react";
+import { metaLine } from "@/components/person-meta";
 import { Avatar } from "@/components/ui/Avatar";
+
+export { metaLine };
 
 export type PersonRowData = {
   username: string;
@@ -10,12 +13,6 @@ export type PersonRowData = {
   mutualCount?: number;
   isNew?: boolean;
 };
-
-/** "1 amigo en común" / "N amigos en común", else "Nuevo en Kizuna", else nothing. Never who the friends are. */
-export function metaLine({ mutualCount = 0, isNew = false }: { mutualCount?: number; isNew?: boolean }): string | null {
-  if (mutualCount > 0) return mutualCount === 1 ? "1 amigo en común" : `${mutualCount} amigos en común`;
-  return isNew ? "Nuevo en Kizuna" : null;
-}
 
 /**
  * A person in a list: avatar, name, @usuario (mono), one meta line and one action slot. The row

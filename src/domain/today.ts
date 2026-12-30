@@ -219,7 +219,7 @@ export function baseSubtitle(row: TodayRow): string {
   }
   if (row.restsToday && !row.done) return 'Hoy descansa'
   const days = row.frequency.weekdays ? weekdaysLabel(row.frequency.weekdays) : 'Diario'
-  return row.items.length > 0 ? `${days} · ${row.items.length} pasos` : days
+  return row.items.length > 0 ? `${days} · ${row.items.length} ${row.items.length === 1 ? "paso" : "pasos"}` : days
 }
 
 export function habitSubtitle(row: TodayRow): string {

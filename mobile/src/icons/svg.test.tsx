@@ -41,10 +41,11 @@ describe("ringXml", () => {
 });
 
 describe("components", () => {
-  it("PhosphorIcon renders an image of the icon, hidden", async () => {
+  it("PhosphorIcon draws the icon, hidden from screen readers", async () => {
     await render(<PhosphorIcon name="drop" color="#123456" size={20} testID="ico" />);
-    const img = screen.getByTestId("ico", { includeHiddenElements: true });
-    expect(decode([img.props.source].flat()[0].uri)).toContain(PHOSPHOR_PATHS.drop.light);
+    expect(screen.queryByTestId("ico")).toBeNull();
+    const icon = screen.getByTestId("ico", { includeHiddenElements: true });
+    expect(icon.props.accessibilityElementsHidden).toBe(true);
   });
   it("SvgImage takes a label for the accessible ones", async () => {
     await render(<SvgImage xml="<svg/>" width={10} height={10} label="Kizuna" testID="s" />);

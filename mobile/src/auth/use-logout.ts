@@ -1,38 +1,37 @@
 import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
 import { useMemo } from "react";
-import { cacheKv } from "../data/wiring";
-import { clearPersistedCache } from "../data/persist";
+import { unregisterBackgroundSync } from "../background/task";
+import { clearSavedScreens } from "../data/wiring";
 import { clearHoy } from "../hoy/store";
 import { authStorage } from "../lib/auth-storage";
 import { supabase } from "../lib/supabase";
+import { clearPomodoro } from "../pomodoro/wiring";
 import { pushRegistrar } from "../push/wiring";
-import { wipeWebSession } from "../web/cookie-wiper";
-import { clearWebLinked } from "../web/web-session-state";
+import { clearWorkoutDrafts } from "../workout/draft";
 import { createLogout, signOutEverywhere } from "./logout";
 
 /**
- * Logout of the whole app: push token, scheduled notifications, session (global: revokes the web sessions the handoffs created, and the account's other devices; local fallback when offline), query cache and its MMKV copy,
- * the encrypted auth store, the WebView cookies, then the native login. The web's sign-out lands here too.
+ * Logout of the whole app: push token, scheduled notifications, session (global: also the account's other devices; local fallback when offline), query cache and its MMKV copy,
+ * the encrypted auth store, then the welcome screen, as on the web.
  */
 export function useLogout() {
   const router = useRouter();
   return useMemo(
     () =>
       createLogout({
+        stopBackground: unregisterBackgroundSync,
         unregisterPush: () => pushRegistrar.unregister(),
         cancelScheduled: () => Notifications.cancelAllScheduledNotificationsAsync(),
         signOut: () => signOutEverywhere(supabase().auth),
         clearPersisted: () => {
-          clearPersistedCache(cacheKv);
+          clearSavedScreens();
           clearHoy();
+          clearPomodoro();
+          clearWorkoutDrafts();
         },
         clearAuthStore: () => authStorage.clear(),
-        wipeWebSession: async () => {
-          clearWebLinked();
-          await wipeWebSession();
-        },
-        goToLogin: () => router.replace("/login"),
+        goToLogin: () => router.replace("/bienvenida"),
       }),
     [router],
   );

@@ -1,5 +1,1 @@
-import { RegistroScreen } from "../../src/web/RegistroScreen";
-
-export default function Registro() {
-  return <RegistroScreen />;
-}
+export { RegistroScreen as default } from "../../src/auth/RegistroScreen";

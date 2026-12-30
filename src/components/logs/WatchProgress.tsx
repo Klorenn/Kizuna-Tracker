@@ -1,35 +1,14 @@
 import { CaretRight, Television } from "@phosphor-icons/react/dist/ssr";
 import { OfflineLink } from "@/components/OfflineLink";
 import { logEntryHref } from "@/components/logs/DayLogDetail";
+import { currentSeries, seriesProgressText } from "@/components/logs/progress-view";
 import { ProgressStat, TodayEntryLink, progressLink } from "@/components/logs/ReadingProgress";
 import { Card } from "@/components/ui/Card";
 import { monthTitle, shiftMonth, type MonthKey } from "@/domain/calendar";
 import type { LocalDate } from "@/domain/types";
-import { monthlyWatch, seriesProgress, type MediaItem, type WatchEntry } from "@/domain/watch";
+import { monthlyWatch, type MediaItem, type WatchEntry } from "@/domain/watch";
 
-/** The series being watched: the one with the latest entry, else the newest "viendo" series. */
-export function currentSeries(media: MediaItem[], entries: WatchEntry[]): MediaItem | null {
-  const watching = media.filter((m) => m.kind === "series" && m.status === "watching");
-  if (watching.length === 0) return null;
-  const last = new Map<string, string>();
-  for (const e of entries) if ((last.get(e.mediaId) ?? "") < e.date) last.set(e.mediaId, e.date);
-  return [...watching].sort((a, b) => (last.get(b.id) ?? "").localeCompare(last.get(a.id) ?? ""))[0];
-}
-
-/** "5 de 26 episodios": from the all-time count when the page has it, else from the entries it loaded. */
-function progressText(series: MediaItem, entries: WatchEntry[], seenEpisodes: number | null | undefined): string {
-  if (seenEpisodes == null) return seriesProgress(entries, series);
-  const allTime: WatchEntry = {
-    date: "",
-    mediaId: series.id,
-    episodes: seenEpisodes,
-    season: null,
-    episodeTo: null,
-    minutes: null,
-    completed: false,
-  };
-  return seriesProgress([allTime], series);
-}
+export { currentSeries };
 
 /**
  * Habit detail > PROGRESO for a series and movies habit: movies and episodes of the month
@@ -72,7 +51,7 @@ export function WatchProgress({
           <div className="min-w-0 flex-1">
             <p className="text-small text-muted">Viendo</p>
             <p className="break-words text-body text-ink">
-              {series.title} · <span className="font-mono text-small">{progressText(series, entries, seenEpisodes)}</span>
+              {series.title} · <span className="font-mono text-small">{seriesProgressText(series, entries, seenEpisodes)}</span>
             </p>
           </div>
         </div>

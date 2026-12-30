@@ -22,6 +22,7 @@ import {
   loadLogsContext,
   monthName,
   parseRange,
+  quantityText,
   resolveMonth,
   stepper,
 } from "../../logs-view";
@@ -54,13 +55,7 @@ export default async function CantidadPage({
   const now = monthlyQuantity(entries, doneDates, month, config);
   const prev = monthlyQuantity(entries, doneDates, shiftMonth(month, -1), config);
   const series = quantitySeries(entries, doneDates, lastMonths(month, range), config);
-  // bar labels in the unit people read: glasses, or the base unit in a compact form
-  const short = (n: number) =>
-    config.display === "glasses" ? compactNumber(Math.round((n / config.glassMl) * 10) / 10) : compactNumber(n);
-  const UNIT_NAME = { ml: "ml", steps: "pasos", km: "km", times: "veces", minutes: "min" } as const;
-  const unitName =
-    config.display === "glasses" ? "vasos" : config.unit === "custom" ? (config.label ?? "") : UNIT_NAME[config.unit];
-  const perDay = (m: { days: number; average: number }) => (m.days === 0 ? "—" : formatAmount(m.average, config));
+  const { short, unitName, perDay } = quantityText(config);
   const weeks = weeklyTotals(
     entries.map((e) => ({ date: e.date, value: e.amount })),
     month,

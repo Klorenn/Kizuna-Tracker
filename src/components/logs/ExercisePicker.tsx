@@ -10,21 +10,9 @@ import { Input } from "@/components/ui/Input";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { Sheet } from "@/components/ui/Sheet";
 import { DAY_TYPE_LABEL, MUSCLE_GROUPS, type MuscleGroup } from "@/domain/logs";
+import { norm, type ExerciseOption } from "./workout-view";
 
-export type ExerciseOption = {
-  id: string;
-  name: string;
-  group: MuscleGroup;
-  /** Created by the user (can be renamed and archived); catalog ones cannot. */
-  own: boolean;
-  archived: boolean;
-};
-
-const norm = (s: string) =>
-  s
-    .toLocaleLowerCase("es")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "");
+export type { ExerciseOption };
 
 function ErrorLine({ message }: { message: string }) {
   return (

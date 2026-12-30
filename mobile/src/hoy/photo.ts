@@ -34,7 +34,7 @@ export async function forgetPhoto(uri: string): Promise<void> {
 }
 
 async function fileSize(uri: string): Promise<number | null> {
-  const info = await FileSystem.getInfoAsync(uri, { size: true });
+  const info = await FileSystem.getInfoAsync(uri);
   return info.exists && typeof info.size === "number" ? info.size : null;
 }
 
