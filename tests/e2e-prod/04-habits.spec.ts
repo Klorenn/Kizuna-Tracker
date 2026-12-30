@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page, Response } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 const BOOLEAN = "Smoke boolean";
@@ -6,32 +6,44 @@ const WATER = "Smoke agua";
 
 /**
  * The server-rendered page is visible before React hydrates, and a click in that window is lost (the
- * box stays as rendered). Wait for the network to go quiet, which is when the client bundles are in.
+ * box stays as rendered). Wait for React to own that element. Never wait for "networkidle": the service
+ * worker warms the tabs in the background, so it may not come, and once reached it does not wait again.
  */
-async function hydrated(page: Page) {
-  await page.waitForLoadState("networkidle");
+async function hydrated(target: Locator) {
+  await expect
+    .poll(() => target.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps$"))), { timeout: 30_000 })
+    .toBe(true);
+}
+
+const boxOf = (page: Page, name: string) => page.getByRole("checkbox", { name, exact: true });
+const isAction = (r: Response) => r.request().method() === "POST" && r.request().headers()["next-action"] !== undefined;
+
+/** Resolves when `count` server actions (POST with a Next-Action header) have answered in full. */
+function actionsAnswered(page: Page, count: number): Promise<void> {
+  let seen = 0;
+  return page
+    .waitForResponse((r) => isAction(r) && ++seen === count, { timeout: 30_000 })
+    .then(async (r) => {
+      expect(r.ok()).toBe(true);
+      expect(await r.finished()).toBeNull();
+    });
 }
 
 /**
- * Clicks a toggle and waits for its server action (POST with a Next-Action header) to answer. The row
- * flips optimistically at once, so asserting aria-checked alone proves nothing about persistence: a
- * reload right after would abort the action, and a second tap while the first is in flight is ignored
- * on purpose (planToggle). Then the network goes quiet so the refreshed payload has landed.
+ * Clicks a toggle and waits for its server action to answer. The row flips optimistically at once, so
+ * asserting aria-checked alone proves nothing about persistence: a reload right after would abort the action.
  */
 async function toggle(page: Page, name: string) {
-  const answered = page.waitForResponse(
-    (r) => r.request().method() === "POST" && r.request().headers()["next-action"] !== undefined,
-    { timeout: 30_000 },
-  );
-  await page.getByRole("checkbox", { name, exact: true }).click();
-  expect((await answered).ok()).toBe(true);
-  await page.waitForLoadState("networkidle");
+  const box = boxOf(page, name);
+  await hydrated(box);
+  const answered = actionsAnswered(page, 1);
+  await box.click();
+  await answered;
 }
 
 async function openHoy(page: Page) {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Hoy", level: 1 })).toBeVisible();
-  await hydrated(page);
 }
 
 /** A celebration or day-complete sheet may open over Hoy after a check-in: close it. */
@@ -87,7 +99,6 @@ test("boolean habit: check in, verify done, undo, verify pending", async ({ page
   // survives a reload: it is persisted, not just optimistic
   await page.reload();
   await expect(page.getByRole("checkbox", { name: BOOLEAN, exact: true })).toHaveAttribute("aria-checked", "true");
-  await hydrated(page);
   await dismissSheets(page);
 
   await toggle(page, BOOLEAN);
@@ -109,19 +120,12 @@ test("boolean habit: a double tap (check then undo at once) ends unchecked once 
   }
 
   // the second tap lands while the check is in flight: it is queued, then one undo follows
-  const actions: string[] = [];
-  page.on("request", (r) => {
-    if (r.method() === "POST" && r.headers()["next-action"] !== undefined) actions.push(r.url());
-  });
-  const answered = page.waitForResponse(
-    (r) => r.request().method() === "POST" && r.request().headers()["next-action"] !== undefined,
-    { timeout: 30_000 },
-  );
+  await hydrated(box);
+  const answered = actionsAnswered(page, 2);
   await box.click();
   await box.click();
   await expect(box).toHaveAttribute("aria-checked", "false");
-  expect((await answered).ok()).toBe(true);
-  await page.waitForLoadState("networkidle");
+  await answered;
   await dismissSheets(page);
 
   // settled: still unchecked, and it is the server's state, not an optimistic leftover
@@ -132,6 +136,7 @@ test("boolean habit: a double tap (check then undo at once) ends unchecked once 
 
 test("quantity habit: add a glass, counter changes, remove it", async ({ page }) => {
   await openHoy(page);
+  await hydrated(page.getByRole("button", { name: "Más opciones de cantidad" }));
   const open = async () => {
     await page.getByRole("button", { name: "Más opciones de cantidad" }).click();
     return page.getByRole("dialog", { name: "Cantidad de hoy" });
