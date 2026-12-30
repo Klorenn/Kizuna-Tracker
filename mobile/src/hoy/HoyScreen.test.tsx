@@ -19,6 +19,7 @@ jest.mock("../data/use-saved", () => ({
 }));
 jest.mock("../api/use-action", () => ({ useAction: () => ({ run: jest.fn(async () => true), pending: false, error: null, setError: jest.fn() }) }));
 jest.mock("../pomodoro/PomodoroBanner", () => ({ PomodoroBanner: () => null }));
+jest.mock("@tanstack/react-query", () => ({ ...jest.requireActual("@tanstack/react-query"), useQueryClient: () => ({ removeQueries: jest.fn() }) }));
 jest.mock("../logs/TimeSheet", () => ({ TimeSheet: () => null }));
 jest.mock("../logs/CardioSheet", () => ({ CardioSheet: () => null }));
 jest.mock("../logs/QuantitySheet", () => ({ QuantitySheet: () => null }));
@@ -236,26 +237,14 @@ describe("HoyScreen", () => {
     expect(readOutbox(USER)?.ops).toEqual([expect.objectContaining({ kind: "check", op: "check", habitId: "h1" })]);
   });
 
-  it("a workout without network marks nothing", async () => {
+  it.each([true, false])("a workout marks the day and opens its log at once (network: %s)", async (connected) => {
+    mockConnected = connected;
     writeSnapshot(snap([habit({ id: "h1", name: "Fuerza", log_type: "workout" })]));
     await renderHoy();
     await settleNet();
     await fireEvent.press(screen.getByRole("checkbox", { name: "Fuerza" }));
-    expect(readOutbox(USER)).toBeNull();
-    expect(mockPush).not.toHaveBeenCalled();
-  });
-
-  it.each([true, false])("a workout with network opens its log only if the check-in was saved (%s)", async (saved) => {
-    mockConnected = true;
-    const base = snap([habit({ id: "h1", name: "Fuerza", log_type: "workout" })]);
-    writeSnapshot(base);
-    await renderHoy();
-    await settleNet();
-    if (saved) mockSync.mockImplementationOnce(async () => (writeSnapshot({ ...base, todayCheckins: [{ id: "c1", habit_id: "h1" }] }), "done"));
-    await fireEvent.press(screen.getByRole("checkbox", { name: "Fuerza" }));
-    expect(mockSync).toHaveBeenCalledTimes(1);
-    if (saved) expect(mockPush).toHaveBeenCalledWith(expect.stringContaining("/habitos/h1/entrenamiento"));
-    else expect(mockPush).not.toHaveBeenCalled();
+    expect(readOutbox(USER)?.ops).toMatchObject([{ kind: "check", op: "check", habitId: "h1" }]);
+    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining("/habitos/h1/entrenamiento"));
   });
 
   it("undoing a day with a log asks first", async () => {

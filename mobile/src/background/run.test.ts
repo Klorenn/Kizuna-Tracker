@@ -14,6 +14,14 @@ describe("background sync", () => {
     expect(await runBackgroundSync({ userId: async () => "u1", sync })).toBe(false);
     expect(sync).toHaveBeenCalledWith("u1");
   });
+  it("sends settings and finished Pomodoro blocks too, also when Hoy is pending", async () => {
+    const settings = jest.fn(async () => true);
+    const blocks = jest.fn(async () => undefined);
+    expect(await runBackgroundSync({ userId: async () => "u1", sync: async () => "done", settings, blocks })).toBe(true);
+    expect(await runBackgroundSync({ userId: async () => "u1", sync: async () => "pending", settings, blocks })).toBe(false);
+    expect(settings).toHaveBeenCalledTimes(2);
+    expect(blocks).toHaveBeenCalledTimes(2);
+  });
   it("a session that cannot be read does not throw", async () => {
     expect(await runBackgroundSync({ userId: async () => Promise.reject(new Error("network")) })).toBe(false);
   });

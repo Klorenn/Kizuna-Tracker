@@ -25,3 +25,11 @@ La app no abre nada en un WebView. Cada pantalla de la web tiene su archivo en `
 - `plugins/with-latest-intent.js`: un enlace que llega con la app sacada de memoria se conserva; sin esto abre Hoy.
 - `plugins/with-single-link-activity.js`: evita que Android pregunte con qué Kizuna abrir.
 - `callAction` renueva la sesión y reintenta una vez si el servidor ya no la reconoce; si no se puede, lleva al inicio.
+
+## Escrituras sin conexión
+
+- **Hoy y registros**: una sola cola (`src/hoy/outbox.ts`), en el orden en que se hicieron. Un registro es `kind: "log"` con su día; `send-log.ts` busca el check-in de ese día y guarda encima. Los formularios usan `useLogSave(target)` (`src/logs/use-log-save.ts`): con red responde como siempre, sin red queda en el teléfono y se ve al tiro.
+- Las sumas (`time-add`, `cardio-add`) guardan lo que tenía el servidor antes del primer intento: si se pierde la respuesta, el reintento sabe que ya llegó.
+- **Ajustes y Cuerpo**: `useSetting()` (`src/offline/`). Solo espera el último valor de cada cosa. `useSaved` pinta lo pendiente encima de cada lectura.
+- `src/offline/copies.ts` deja en el teléfono las listas y los ajustes aunque nunca se hayan abierto.
+- Todo lo demás usa `useAction` y necesita red.

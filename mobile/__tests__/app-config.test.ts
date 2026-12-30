@@ -14,9 +14,9 @@ describe("app.config", () => {
   it("keeps the TWA identity so the APK installs as an update over it", () => {
     expect(expo.android?.package).toBe("com.kizunatracker.app");
     // 1.1.0 / versionCode 4 is already published; Play releases must increase the version code.
-    expect(expo.android?.versionCode).toBeGreaterThanOrEqual(5);
-    expect(expo.android?.versionCode).toBe(21);
-    expect(expo.version).toBe("1.1.15");
+    // native-release.sh bumps both, so the floor is the last build uploaded, not the current one
+    expect(expo.android?.versionCode).toBeGreaterThanOrEqual(22);
+    expect(expo.version).toMatch(/^1\.1\.\d+$/);
   });
   it("fails EAS builds when EXPO_PUBLIC_* or GOOGLE_SERVICES_JSON are missing (1.1.7 crash)", () => {
     expect(() => assertEasBuildEnv({ EAS_BUILD: "true" })).toThrow(/EXPO_PUBLIC_SUPABASE_URL/);

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { Database } from "@/lib/supabase/database.types";
 import { useSession } from "../auth/session";
 import { supabase } from "../lib/supabase";
+import { withSettings } from "../offline/settings";
 
 export type Client = SupabaseClient<Database>;
 export type Saved<T> = {
@@ -25,7 +26,7 @@ const REFRESH_MS = 10_000;
  */
 export function useSaved<T>(key: readonly unknown[], load: (client: Client, userId: string) => Promise<T>): Saved<T> {
   const userId = useSession().session?.user.id ?? "";
-  const q = useQuery({ queryKey: [userId, ...key], queryFn: () => load(supabase(), userId), enabled: userId !== "" });
+  const q = useQuery({ queryKey: [userId, ...key], queryFn: async () => withSettings(userId, key, await load(supabase(), userId)), enabled: userId !== "" });
   return {
     data: q.data as T | undefined,
     savedAt: q.dataUpdatedAt || null,

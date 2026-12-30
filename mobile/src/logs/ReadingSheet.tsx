@@ -8,9 +8,10 @@ import { Button, Checkbox, FieldNote, Sheet, TextButton, Txt } from "../ui";
 import { BookPicker } from "./BookPicker";
 import { Cols, DeleteInline, Inset, Intro, NumberInput, useHoldCelebrations } from "./parts";
 import { useLogAction } from "./use-log-action";
+import { QUEUED_COPY, useLogSave, type LogTarget } from "./use-log-save";
 
 export type { ReadingSheetMode };
-type FormProps = { mode: ReadingSheetMode; books: PickerBook[]; onFinished: () => void; /** edit mode: after a save or delete, with the toast text */ onSaved?: (message: string) => void };
+type FormProps = { mode: ReadingSheetMode; target: LogTarget; books: PickerBook[]; onFinished: () => void; /** edit mode: after a save or delete, with the toast text */ onSaved?: (message: string) => void };
 
 /** "¿Qué leíste hoy?". Render it only while open: the form starts from its props each time. */
 export function ReadingSheet({ open, onClose, ...form }: Omit<FormProps, "onFinished"> & { open: boolean; onClose: () => void }) {
@@ -21,8 +22,9 @@ export function ReadingSheet({ open, onClose, ...form }: Omit<FormProps, "onFini
   );
 }
 
-export function ReadingForm({ mode, books: initialBooks, onFinished, onSaved }: FormProps) {
-  const save = useLogAction();
+export function ReadingForm({ mode, target, books: initialBooks, onFinished, onSaved }: FormProps) {
+  const save = useLogSave(target);
+  const total = useLogAction();
   const existing = mode.kind === "edit" ? mode.entry : null;
   const [books, setBooks] = useState(initialBooks);
   const [bookId, setBookId] = useState<string | null>(existing?.bookId ?? initialBooks[0]?.id ?? null);
@@ -43,8 +45,8 @@ export function ReadingForm({ mode, books: initialBooks, onFinished, onSaved }: 
 
   function addTotal() {
     const n = toInt(totalDraft);
-    if (!book || n === null) return save.setError(BOOK_PAGES_ERROR);
-    void save.run(() => actions.registros.setBookTotalPages(book.id, n), {
+    if (!book || n === null) return total.setError(BOOK_PAGES_ERROR);
+    void total.run(() => actions.registros.setBookTotalPages(book.id, n), {
       success: () => {
         setBooks((list) => list.map((b) => (b.id === book.id ? { ...b, totalPages: n } : b)));
         setAddingTotal(false);
@@ -66,18 +68,19 @@ export function ReadingForm({ mode, books: initialBooks, onFinished, onSaved }: 
     const r = readingEntry(book, fromN, toN, finished);
     if (!r.entry) return save.setError(r.error);
     const { entry } = r;
+    const log = { type: "reading", input: entry, title: book!.title } as const;
     if (mode.kind === "edit") {
-      void save.run(() => actions.registros.saveReading(mode.checkinId, entry), {
-        success: () => {
+      void save.run(log, {
+        success: (queued) => {
           onFinished();
-          onSaved?.("Lectura guardada");
+          onSaved?.(queued ? QUEUED_COPY : "Lectura guardada");
         },
       });
       return;
     }
     // announced BEFORE the action: Hoy can read again before it resolves
     announceReading({ pages: pagesRead(entry), finishedTitle: entry.finished ? book!.title : null });
-    if (!(await save.run(() => actions.registros.checkInWithReading(mode.habitId, entry), { success: onFinished }))) clearReading();
+    if (!(await save.run(log, { check: true, success: onFinished }))) clearReading();
   }
 
   return (
@@ -102,7 +105,8 @@ export function ReadingForm({ mode, books: initialBooks, onFinished, onSaved }: 
         addingTotal ? (
           <Inset>
             <NumberInput label="Páginas totales" value={totalDraft} onChangeText={setTotalDraft} />
-            <Button label="Añadir total" variant="secondary" disabled={save.pending} onPress={addTotal} />
+            <Button label="Añadir total" variant="secondary" pending={total.pending} onPress={addTotal} />
+            <FieldNote error={total.error} />
           </Inset>
         ) : (
           <TextButton label="Añadir páginas totales" onPress={() => setAddingTotal(true)} />
@@ -112,17 +116,17 @@ export function ReadingForm({ mode, books: initialBooks, onFinished, onSaved }: 
       <FieldNote error={save.error} />
       <Button label="Guardar" pending={save.pending} onPress={() => void submit()} />
       {mode.kind === "checkin" ? (
-        <Button label="Solo marcar" variant="secondary" disabled={save.pending} onPress={() => void save.run(() => actions.registros.checkInWithReading(mode.habitId, null), { success: onFinished })} />
+        <Button label="Solo marcar" variant="secondary" disabled={save.pending} onPress={() => void save.run(null, { check: true, success: onFinished })} />
       ) : existing ? (
         <DeleteInline
           label="Borrar lectura"
           text="Se borrará la lectura de este día. Tu check-in no cambia."
           pending={save.pending}
           onConfirm={() =>
-            void save.run(() => actions.registros.deleteReading(mode.checkinId), {
-              success: () => {
+            void save.run({ type: "clear", what: "reading" }, {
+              success: (queued) => {
                 onFinished();
-                onSaved?.("Lectura borrada");
+                onSaved?.(queued ? QUEUED_COPY : "Lectura borrada");
               },
             })
           }

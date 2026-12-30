@@ -3,8 +3,7 @@ import { View } from "react-native";
 import { entryDateLabel } from "@/components/profile/body-view";
 import { formatKg1 } from "@/domain/body";
 import type { LocalDate } from "@/domain/types";
-import { actions } from "../api/actions";
-import { useAction } from "../api/use-action";
+import { useSetting } from "../offline/use-setting";
 import { useTheme } from "../theme/ThemeProvider";
 import { ConfirmSheet, IconButton, Txt } from "../ui";
 
@@ -13,7 +12,7 @@ export type BodyEntry = { id: string; date: LocalDate; kg: number };
 /** Private weigh-ins, newest first, each with a delete that asks first. Owner-only data. */
 export function BodyEntryList({ entries, today }: { entries: BodyEntry[]; today: LocalDate }) {
   const { colors } = useTheme();
-  const remove = useAction();
+  const remove = useSetting();
   const [target, setTarget] = useState<BodyEntry | null>(null);
   const close = () => {
     setTarget(null);
@@ -34,7 +33,7 @@ export function BodyEntryList({ entries, today }: { entries: BodyEntry[]; today:
         body={target ? <Txt>{`Se borra tu peso del ${entryDateLabel(target.date, today)}: ${formatKg1(target.kg)}. No se puede deshacer.`}</Txt> : null}
         confirm="Borrar registro"
         error={remove.error}
-        onConfirm={() => target && remove.run(() => actions.cuerpo.deleteBodyWeight(target.id), { success: close })}
+        onConfirm={() => target && remove.run({ kind: "weight-delete", id: target.id, date: target.date }, { success: close })}
         onClose={close}
       />
     </>

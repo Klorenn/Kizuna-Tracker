@@ -6,7 +6,8 @@
 # EAS sees it, then the branch is moved back to where it started (tracked files only; untracked files are never touched).
 set -euo pipefail
 
-EXPECTED_SHA256="4A:89:D7:46:88:D5:26:1E:CF:45:1D:6E:34:09:17:25:B2:5C:17:66:9A:A7:17:62:5D:54:09:CF:13:FC:0B:D4"
+# The key of every native APK and AAB since 1.1.7. The TWA was signed with another one (android-release.sh).
+EXPECTED_SHA256="C0:22:A6:A9:93:F9:74:C4:C1:EC:C3:64:EA:92:EB:9F:3D:CD:09:BB:BC:F0:F8:77:82:91:A1:58:68:7A:90:88"
 PACKAGE="com.kizunatracker.app"
 BUILD_TOOLS="36.1.0"
 

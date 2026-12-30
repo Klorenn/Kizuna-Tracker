@@ -5,6 +5,7 @@ import type { CardioRowEntry } from "@/components/logs/cardio-fields";
 import type { WatchEntryValues } from "@/components/logs/watch-form";
 import { CARDIO_KINDS, type CardioKind } from "@/domain/cardio";
 import { localDate } from "@/domain/dates";
+import type { CardioInput } from "@/lib/cardio-copy";
 import { logDateParam } from "@/lib/log-date";
 import { read, readRows } from "@/lib/read";
 import { loadPickerBooksOrNull, type PickerBook } from "@/lib/reading-books";
@@ -12,7 +13,7 @@ import type { Client } from "../data/use-saved";
 import { loadMe } from "../data/viewer";
 
 /** One day of one own habit (`fecha` missing, malformed or future: today in the profile's zone). Every loader returns null when there is no such habit. */
-export type DayLog = { habitId: string; name: string; preset: string | null; date: string; today: string; checkinId: string | null };
+export type DayLog = { habitId: string; name: string; preset: string | null; date: string; today: string; /** the profile zone, for what is queued on this day */ zone: string; checkinId: string | null };
 
 async function loadDay(client: Client, userId: string, habitId: string, fecha: string | undefined) {
   const [me, habitRes] = await Promise.all([
@@ -25,7 +26,7 @@ async function loadDay(client: Client, userId: string, habitId: string, fecha: s
   const date = logDateParam(fecha, today);
   // rejected check-ins keep their logs too: the log is your data
   const checkin = read(await client.from("checkins").select("id").eq("habit_id", habitId).eq("user_id", userId).eq("local_date", date).maybeSingle());
-  const day: DayLog = { habitId, name: habit.name, preset: habit.preset, date, today, checkinId: checkin?.id ?? null };
+  const day: DayLog = { habitId, name: habit.name, preset: habit.preset, date, today, zone: me.timezone, checkinId: checkin?.id ?? null };
   return { day, logType: habit.log_type, archived: habit.archived_at !== null };
 }
 
@@ -46,7 +47,7 @@ export async function loadReadingDay(client: Client, userId: string, habitId: st
   const { day } = found;
   const e = day.checkinId ? read(await client.from("reading_entries").select("book_id,from_page,to_page").eq("checkin_id", day.checkinId).maybeSingle()) : null;
   const tracks = found.logType === "reading";
-  const books = day.checkinId && (tracks || e) ? await loadPickerBooksOrNull(client, userId, e?.book_id) : [];
+  const books = tracks || e ? await loadPickerBooksOrNull(client, userId, e?.book_id) : [];
   if (!books) throw new Error("read failed: books");
   return { ...day, tracks, entry: e ? { bookId: e.book_id, fromPage: e.from_page, toPage: e.to_page } : null, books };
 }
@@ -72,10 +73,33 @@ export async function loadWatchDay(client: Client, userId: string, habitId: stri
   const { day } = found;
   const e = day.checkinId ? read(await client.from("watch_entries").select("media_id,episodes,season,episode_to,minutes,completed").eq("checkin_id", day.checkinId).maybeSingle()) : null;
   const tracks = found.logType === "watch";
-  const media = day.checkinId && (tracks || e) ? await loadPickerMediaOrNull(client, userId, e?.media_id) : [];
+  const media = tracks || e ? await loadPickerMediaOrNull(client, userId, e?.media_id) : [];
   if (!media) throw new Error("read failed: media");
   const entry = e ? { mediaId: e.media_id, episodes: e.episodes, season: e.season, episodeTo: e.episode_to, minutes: e.minutes, completed: e.completed } : null;
   return { ...day, tracks, entry, media };
+}
+
+/** The lists of the log forms, kept on the phone so today's form opens with no network. */
+export async function loadBookPicker(client: Client, userId: string): Promise<{ books: PickerBook[] }> {
+  const books = await loadPickerBooksOrNull(client, userId);
+  if (!books) throw new Error("read failed: books");
+  return { books };
+}
+export async function loadMediaPicker(client: Client, userId: string): Promise<{ media: PickerMedia[] }> {
+  const media = await loadPickerMediaOrNull(client, userId);
+  if (!media) throw new Error("read failed: media");
+  return { media };
+}
+
+/** The latest outing of each habit, for "Repetir el último". */
+export async function loadLastOutings(client: Client, userId: string): Promise<Record<string, CardioInput>> {
+  const rows = readRows(
+    await client.from("cardio_entries").select("habit_id,kind,distance_m,duration_s,effort,note").eq("user_id", userId).order("created_at", { ascending: false }).limit(100),
+  );
+  const last: Record<string, CardioInput> = {};
+  for (const r of rows)
+    if (!last[r.habit_id] && CARDIO_KINDS.includes(r.kind as CardioKind)) last[r.habit_id] = { kind: r.kind as CardioKind, distanceM: r.distance_m, durationS: r.duration_s, effort: r.effort, note: r.note };
+  return last;
 }
 
 /** What the camera screen needs: a photo habit, or one of its steps (`paso`). Null: nothing here asks for a photo. */

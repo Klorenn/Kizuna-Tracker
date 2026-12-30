@@ -10,7 +10,7 @@ import { undoCheckinCore } from "@/lib/undo-checkin";
  */
 
 export type Client = SupabaseClient<Database>;
-export type RpcReply = { ok: true } | { ok: false; error: string; retry?: boolean };
+export type RpcReply = { ok: true } | { ok: false; error: string; retry?: boolean; /** it can never be saved: `error` is already written for the person */ final?: boolean };
 
 export async function sendTodayCheck(client: Client, habitId: string): Promise<RpcReply> {
   const { data, error } = await client.rpc("create_checkin", { p_habit_id: habitId });

@@ -38,6 +38,21 @@ export const CHANGE_TYPE_LABEL: Readonly<Record<ChangeType, string>> = {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '0.0.20',
+    date: '2026-12-30',
+    kind: 'version',
+    title: 'Registros y ajustes sin conexión en Android',
+    changes: [
+      { type: 'new', text: 'En la app de Android, anota tiempo, lectura, salidas, series y entrenamientos sin conexión. Se guardan en el teléfono y se envían solos, en el día en que los hiciste.' },
+      { type: 'new', text: 'Tus avisos, la hora de recordatorio, tu nombre, tu avatar, tu peso y tu altura también se cambian sin conexión.' },
+      { type: 'improved', text: 'Los bloques de Pomodoro terminados se envían aunque no vuelvas a abrir la app.' },
+    ],
+    internal: [
+      'Sin migraciones. Las sumas (tiempo y salidas) guardan lo que había en el servidor antes del primer intento, para no contarse dos veces.',
+      'Siguen pidiendo internet: crear libros, títulos, ejercicios y rutinas, la zona horaria, la foto de perfil, el widget, Kizuna Plus y borrar la cuenta.',
+    ],
+  },
+  {
     version: '0.0.19',
     date: '2026-12-29',
     kind: 'version',

@@ -1,18 +1,24 @@
 import { useState } from "react";
 import { entryDateLabel } from "@/components/profile/body-view";
 import type { LocalDate } from "@/domain/types";
-import { actions } from "../api/actions";
-import { useAction } from "../api/use-action";
+import { parseWeightKg, WEIGHT_RANGE } from "@/domain/body";
+import { localDate } from "@/domain/dates";
+import { useViewer } from "../data/viewer";
+import { useSetting } from "../offline/use-setting";
 import { Button, Input, PickerField, Sheet } from "../ui";
 
 function WeightForm({ today, onDone }: { today: LocalDate; onDone: () => void }) {
-  const save = useAction();
+  const save = useSetting();
+  const zone = useViewer().data?.timezone;
   const [kg, setKg] = useState("");
   const [date, setDate] = useState<string>(today);
   const submit = () => {
     if (kg.trim() === "") return;
-    // today is left to the server: a sheet opened before midnight saves on the new day instead of failing
-    void save.run(() => actions.cuerpo.logBodyWeight(date === today ? { kg } : { kg, date }), { success: onDone });
+    const value = parseWeightKg(kg);
+    if (value === null) return save.setError(WEIGHT_RANGE);
+    // the day it is now, not when it is sent: a sheet opened before midnight saves on the new day
+    const day = date === today && zone ? localDate(new Date(), zone) : date;
+    void save.run({ kind: "weight", date: day, kg: value }, { success: onDone });
   };
   return (
     <>

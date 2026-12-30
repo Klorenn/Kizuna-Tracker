@@ -8,6 +8,7 @@ import { AppIconPicker } from "../components/AppIconPicker";
 import { PhosphorIcon } from "../icons/svg";
 import { currentAppIcon } from "../lib/app-icons";
 import { useOpen } from "../nav/open-path";
+import { useSetting } from "../offline/use-setting";
 import { useTheme } from "../theme/ThemeProvider";
 import { Button, FieldNote, Input, ListCard, ListRow, PickerField, Sheet, Txt } from "../ui";
 import { ZONES } from "./zones.generated";
@@ -29,7 +30,7 @@ export function ReminderTimeRow({ profile }: { profile: ViewerProfile }) {
   const saved = profile.reminderTime.slice(0, 5);
   const [open, setOpen] = useState(false);
   const [time, setTime] = useState(saved);
-  const { run, pending, error, setError } = useAction();
+  const { run, pending, error, setError } = useSetting();
   const show = () => { setTime(saved); setError(null); setOpen(true); };
   return (
     <>
@@ -37,7 +38,7 @@ export function ReminderTimeRow({ profile }: { profile: ViewerProfile }) {
       <Sheet open={open} title="Hora de recordatorio" onClose={() => setOpen(false)}>
         <PickerField mode="time" label="Hora" value={time} onChange={setTime} />
         <FieldNote error={error} />
-        <Button label="Guardar" pending={pending} disabled={time === saved} onPress={() => void run(() => actions.perfil.updateSettings({ firstName: profile.firstName, lastName: profile.lastName, reminderTime: time }), { success: () => setOpen(false) })} />
+        <Button label="Guardar" pending={pending} disabled={time === saved} onPress={() => void run({ kind: "reminder", time }, { success: () => setOpen(false) })} />
       </Sheet>
     </>
   );

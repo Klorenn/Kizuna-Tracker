@@ -5,12 +5,15 @@ import { QUANTITY_ERRORS, QUANTITY_MESSAGES } from "@/lib/quantity-copy";
 import { isStaleTap } from "@/lib/stale-day";
 import { CANNOT_UNDO, ERRORS, NO_CHECKIN_TODAY } from "@/lib/tracking-copy";
 import { supabase } from "../lib/supabase";
+import { settleOutcome } from "../offline/outcomes";
+import { keepRefusedWorkout } from "../workout/draft";
 import { forgetPhoto, sendPhoto } from "./photo";
 import { applyOp } from "./outbox";
 import { currentSnapshot } from "./rollover";
-import { addRefusal, hoyGeneration, readOutbox, writeOutbox, writeSnapshot } from "./store";
+import { addRefusal, hoyGeneration, readOutbox, readRefusals, writeOutbox, writeSnapshot } from "./store";
+import { NO_DAY, sendLog } from "./send-log";
 import { sendCheckOn, sendItemCheck, sendItemUncheck, sendQuantityAdd, sendQuantityRemove, sendTodayCheck, sendUndo, type Client, type RpcReply } from "./send";
-import type { Op, PhotoOp } from "./types";
+import type { LogEntry, Op, PhotoOp } from "./types";
 
 /**
  * One flight per account: a second `flush` waits on the same promise. Ops go in the order they were made.
@@ -64,6 +67,7 @@ function isFinal(error: string): boolean {
 
 function settle(reply: RpcReply): "drop" | "stop" {
   if (reply.ok) return "drop";
+  if (reply.final) return "drop";
   if (reply.retry || isAuth(reply.error)) return "stop";
   if (reply.error === QUANTITY_MESSAGES.offlineAdd || reply.error === QUANTITY_MESSAGES.offlineRemove || NETWORK.test(reply.error)) return "stop";
   if (isFinal(reply.error)) return "drop";
@@ -72,6 +76,8 @@ function settle(reply: RpcReply): "drop" | "stop" {
 
 /** `true` when the op can no longer be saved and should leave the queue without a call. */
 function discard(op: Op, now: Date): boolean {
+  // a log can be saved on any day that has its check-in: the server is asked
+  if (op.kind === "log") return false;
   let today: string;
   try {
     today = localDate(now, op.zone);
@@ -85,6 +91,7 @@ function discard(op: Op, now: Date): boolean {
 }
 
 async function replyFor(client: Client, userId: string, op: Op, now: Date, upload: (op: PhotoOp) => Promise<RpcReply>): Promise<RpcReply> {
+  if (op.kind === "log") return sendLog(client, userId, op, (entry) => patchLog(userId, op.id, entry));
   const today = localDate(now, op.zone);
   if (op.kind === "photo") return upload(op);
   if (op.kind === "item") return op.op === "check" ? sendItemCheck(client, op.itemId) : sendItemUncheck(client, op.itemId);
@@ -99,6 +106,7 @@ async function replyFor(client: Client, userId: string, op: Op, now: Date, uploa
 
 function sameOp(a: Op, b: Op): boolean {
   if (a.kind !== b.kind || a.day !== b.day || a.op !== b.op) return false;
+  if (a.kind === "log" && b.kind === "log") return a.id === b.id;
   if (a.kind === "check" && b.kind === "check") return a.habitId === b.habitId;
   if (a.kind === "item" && b.kind === "item") return a.itemId === b.itemId;
   if (a.kind === "quantity" && b.kind === "quantity") return a.entryId === b.entryId;
@@ -115,6 +123,12 @@ function markTried(userId: string, op: Op): boolean {
   return true;
 }
 
+/** What a sum must remember before it leaves, so a retry never counts it twice. */
+function patchLog(userId: string, id: string, entry: LogEntry) {
+  const ops = readOutbox(userId)?.ops ?? [];
+  writeOutbox({ userId, ops: ops.map((op) => (op.kind === "log" && op.id === id ? { ...op, entry } : op)) });
+}
+
 function removeOp(userId: string, op: Op) {
   const ops = readOutbox(userId)?.ops ?? [];
   const at = ops.findIndex((item) => sameOp(item, op));
@@ -126,10 +140,22 @@ function saved(userId: string, op: Op, now: Date) {
   const snapshot = currentSnapshot(userId, now);
   if (snapshot) writeSnapshot(applyOp(snapshot, op));
   removeOp(userId, op);
+  if (op.kind === "log") settleOutcome(op.id, null);
+}
+
+/** A log without its check-in: when the check was refused, that notice already says why. */
+function refusedLog(userId: string, op: Extract<Op, { kind: "log" }>, reason: string, name: string, now: Date) {
+  const check = reason === NO_DAY ? readRefusals(userId).find((r) => r.habitId === op.habitId && (r.id === `${op.habitId}:check:${op.day}` || r.id === `${op.habitId}:photo:${op.day}`)) : undefined;
+  removeOp(userId, op);
+  // the open form shows it; with nobody looking it waits on Hoy, and a workout goes back to its screen
+  if (settleOutcome(op.id, check?.reason ?? reason)) return;
+  if (op.entry.type === "workout") keepRefusedWorkout(userId, op.habitId, op.day, op.entry);
+  if (!check) addRefusal(userId, { id: `${op.habitId}:${op.id}:${op.day}`, habitId: op.habitId, name, reason, at: now.toISOString() });
 }
 
 function refused(userId: string, op: Op, reason: string, now: Date) {
   const name = currentSnapshot(userId, now)?.habits.find((habit) => habit.id === op.habitId)?.name ?? "Un hábito";
+  if (op.kind === "log") return refusedLog(userId, op, reason, name, now);
   const target = op.kind === "item" ? op.itemId : op.kind === "quantity" ? op.entryId : op.kind;
   addRefusal(userId, { id: `${op.habitId}:${target}:${op.day}`, habitId: op.habitId, name, reason, at: now.toISOString() });
   removeOp(userId, op);

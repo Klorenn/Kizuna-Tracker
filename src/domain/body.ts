@@ -74,3 +74,14 @@ export function parseWeightKg(raw: string): number | null {
   const n = Number(s)
   return n >= 20 && n <= 400 ? n : null
 }
+
+/** A height typed by the user: comma or point, 80 to 250 cm, one decimal; anything else is null. */
+export function parseHeightCm(raw: string): number | null {
+  const s = raw.trim().replace(',', '.')
+  if (!/^\d{2,3}(\.\d)?$/.test(s)) return null
+  const n = Number(s)
+  return n >= 80 && n <= 250 ? n : null
+}
+
+export const WEIGHT_RANGE = 'Escribe un peso entre 20 y 400 kg.'
+export const HEIGHT_RANGE = 'Escribe una altura entre 80 y 250 cm.'

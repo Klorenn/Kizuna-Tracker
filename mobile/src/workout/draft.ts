@@ -1,14 +1,17 @@
 import { createMMKV } from "react-native-mmkv";
 import type { Venue } from "@/domain/gym-place";
-import type { WorkoutFields } from "@/lib/workout-form";
+import type { WorkoutDraft } from "@/domain/logs";
+import { fieldsFromDraft, type WorkoutFields } from "@/lib/workout-form";
 
 /**
- * A workout being typed (MMKV id `workout-drafts`), one per account and check-in, so leaving the screen or a killed app
+ * A workout being typed (MMKV id `workout-drafts`), one per account, habit and day, so leaving the screen or a killed app
  * loses nothing. `base` is the saved workout it started from: if that changed meanwhile (edited on the web), the draft is
  * dropped instead of overwriting it.
  */
 export type WorkoutInput = { fields: WorkoutFields; venue: Venue; routineId: string | null };
-type Stored = WorkoutInput & { base: string };
+/** `base: null`: a workout the server refused after the screen closed; it opens whatever is saved. */
+type Stored = WorkoutInput & { base: string | null };
+export const draftKey = (habitId: string, day: string) => `${habitId}/${day}`;
 
 let store: ReturnType<typeof createMMKV> | null | undefined;
 function disk() {
@@ -21,33 +24,42 @@ function disk() {
   }
   return store;
 }
-const key = (userId: string, checkinId: string) => `${userId}:${checkinId}`;
+const key = (userId: string, slot: string) => `${userId}:${slot}`;
 
-export function readDraft(userId: string, checkinId: string, base: string): WorkoutInput | null {
+export function readDraft(userId: string, slot: string, base: string): WorkoutInput | null {
   try {
-    const d = JSON.parse(disk()?.getString(key(userId, checkinId)) ?? "null") as Stored | null;
+    const d = JSON.parse(disk()?.getString(key(userId, slot)) ?? "null") as Stored | null;
     if (!d) return null;
-    if (d.base === base && Array.isArray(d.fields?.dayTypes) && Array.isArray(d.fields.exercises)) return { fields: d.fields, venue: d.venue === "gym" ? "gym" : "home", routineId: d.routineId ?? null };
+    if ((d.base === base || d.base === null) && Array.isArray(d.fields?.dayTypes) && Array.isArray(d.fields.exercises)) return { fields: d.fields, venue: d.venue === "gym" ? "gym" : "home", routineId: d.routineId ?? null };
   } catch {
     // unreadable: gone below
   }
-  dropDraft(userId, checkinId);
+  dropDraft(userId, slot);
   return null;
 }
 
-export function writeDraft(userId: string, checkinId: string, base: string, input: WorkoutInput): void {
+export function writeDraft(userId: string, slot: string, base: string, input: WorkoutInput): void {
   try {
-    disk()?.set(key(userId, checkinId), JSON.stringify({ ...input, base } satisfies Stored));
+    disk()?.set(key(userId, slot), JSON.stringify({ ...input, base } satisfies Stored));
   } catch {
     // the screen still has it
   }
 }
 
-export function dropDraft(userId: string, checkinId: string): void {
+export function dropDraft(userId: string, slot: string): void {
   try {
-    disk()?.remove(key(userId, checkinId));
+    disk()?.remove(key(userId, slot));
   } catch {
     // nothing stored
+  }
+}
+
+/** A queued workout that came back refused: its screen opens with it, so nothing typed is lost. */
+export function keepRefusedWorkout(userId: string, habitId: string, day: string, w: { draft: WorkoutDraft; place: { venue: Venue }; routineId: string | null }): void {
+  try {
+    disk()?.set(key(userId, draftKey(habitId, day)), JSON.stringify({ fields: fieldsFromDraft(w.draft), venue: w.place.venue, routineId: w.routineId, base: null } satisfies Stored));
+  } catch {
+    // the notice still says it was not saved
   }
 }
 

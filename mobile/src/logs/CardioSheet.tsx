@@ -4,14 +4,16 @@ import { cardioTitle, distanceText, EFFORTS, hmsParts, paceText, type CardioShee
 import { CARDIO_KIND_LABEL, CARDIO_KINDS, parseDistance, parseHms, type CardioKind } from "@/domain/cardio";
 import type { CardioInput } from "@/lib/cardio-copy";
 import { cardioDistanceError, cardioTimeError, repeatedMessage } from "@/lib/cardio-form";
-import { actions } from "../api/actions";
+import { NEEDS_NET } from "../api/actions";
+import { useSaved } from "../data/use-saved";
 import { useTheme } from "../theme/ThemeProvider";
 import { Button, Chip, ChipRow, FieldNote, Input, Sheet, Txt } from "../ui";
+import { loadLastOutings } from "./data";
 import { Cols, NumberInput, useHoldCelebrations } from "./parts";
-import { useLogAction } from "./use-log-action";
+import { QUEUED_COPY, useLogSave, type LogTarget } from "./use-log-save";
 
 export type { CardioSheetMode };
-type FormProps = { mode: CardioSheetMode; habitId: string; onFinished: () => void; /** after a save, with the toast text */ onSaved?: (message: string) => void };
+type FormProps = { mode: CardioSheetMode; target: LogTarget; onFinished: () => void; /** after a save, with the toast text */ onSaved?: (message: string) => void };
 
 /** "¿Cuánto trotaste hoy?": the title follows the chosen activity. Render it only while open. */
 export function CardioSheet({ open, onClose, defaultKind = "run", ...form }: Omit<FormProps, "onFinished"> & { open: boolean; onClose: () => void; defaultKind?: CardioKind }) {
@@ -23,9 +25,10 @@ export function CardioSheet({ open, onClose, defaultKind = "run", ...form }: Omi
   );
 }
 
-export function CardioForm({ mode, habitId, kind, onKind, onFinished, onSaved }: FormProps & { kind: CardioKind; onKind: (k: CardioKind) => void }) {
+export function CardioForm({ mode, target, kind, onKind, onFinished, onSaved }: FormProps & { kind: CardioKind; onKind: (k: CardioKind) => void }) {
   const { colors } = useTheme();
-  const save = useLogAction();
+  const save = useLogSave(target);
+  const last = useSaved(["log-kit", "cardio"], loadLastOutings);
   const existing = mode.kind === "edit" ? mode.entry : null;
   const [distance, setDistance] = useState(existing ? distanceText(existing.distanceM, existing.kind) : "");
   const [[h, m, s], setHms] = useState<[string, string, string]>(existing ? hmsParts(existing.durationS) : ["", "", ""]);
@@ -58,33 +61,27 @@ export function CardioForm({ mode, habitId, kind, onKind, onFinished, onSaved }:
     if (distanceM === null || durationS === null) return setErrors({ distance: cardioDistanceError(distance, kind), time: cardioTimeError(h, m, s) });
     setErrors({});
     const entry: CardioInput = { kind, distanceM, durationS, effort, note: note.trim() || null };
-    void save.run(
-      async () =>
-        mode.kind === "checkin" ? actions.cardio.checkInWithCardio(habitId, entry) : mode.kind === "add" ? actions.cardio.addCardio(mode.checkinId, entry) : actions.cardio.updateCardio(mode.entryId, entry),
-      {
-        success: () => {
-          onFinished();
-          onSaved?.(mode.kind === "edit" ? "Salida actualizada" : "Salida guardada");
-        },
+    void save.run(mode.kind === "edit" ? { type: "cardio", entryId: mode.entryId, input: entry, was: mode.entry } : { type: "cardio-add", input: entry }, {
+      check: mode.kind === "checkin",
+      success: (queued) => {
+        onFinished();
+        onSaved?.(queued ? QUEUED_COPY : mode.kind === "edit" ? "Salida actualizada" : "Salida guardada");
       },
-    );
+    });
   }
 
   function repeatLast() {
     clear();
     setStatus(null);
-    void save.run(() => actions.cardio.lastCardio(habitId), {
-      refresh: false,
-      success: (last) => {
-        if (!last) return save.setError("Aún no tienes salidas para repetir.");
-        onKind(last.kind);
-        setDistance(distanceText(last.distanceM, last.kind));
-        setHms(hmsParts(last.durationS));
-        setEffort(last.effort);
-        setNote(last.note ?? "");
-        setStatus(repeatedMessage(last));
-      },
-    });
+    if (!last.data) return save.setError(last.failed ? NEEDS_NET : "Buscando tu última salida. Inténtalo de nuevo.");
+    const outing = last.data[target.habitId];
+    if (!outing) return save.setError("Aún no tienes salidas para repetir.");
+    onKind(outing.kind);
+    setDistance(distanceText(outing.distanceM, outing.kind));
+    setHms(hmsParts(outing.durationS));
+    setEffort(outing.effort);
+    setNote(outing.note ?? "");
+    setStatus(repeatedMessage(outing));
   }
 
   return (
@@ -128,7 +125,7 @@ export function CardioForm({ mode, habitId, kind, onKind, onFinished, onSaved }:
       <FieldNote error={save.error} />
       <Button label="Guardar" pending={save.pending} onPress={submit} />
       {mode.kind === "checkin" ? (
-        <Button label="Solo marcar" variant="secondary" disabled={save.pending} onPress={() => void save.run(() => actions.cardio.checkInWithCardio(habitId, null), { success: onFinished })} />
+        <Button label="Solo marcar" variant="secondary" disabled={save.pending} onPress={() => void save.run(null, { check: true, success: onFinished })} />
       ) : null}
     </>
   );

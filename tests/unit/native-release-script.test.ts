@@ -23,8 +23,8 @@ describe("native-release.sh guards (all abort before any side effect)", () => {
 
 describe("release wiring", () => {
   const script = readFileSync(SCRIPT, "utf8");
-  it("pins the release key fingerprint of the TWA keystore", () => {
-    expect(script).toContain("4A:89:D7:46:88:D5:26:1E:CF:45:1D:6E:34:09:17:25:B2:5C:17:66:9A:A7:17:62:5D:54:09:CF:13:FC:0B:D4");
+  it("pins the key of the published native releases", () => {
+    expect(script).toContain("C0:22:A6:A9:93:F9:74:C4:C1:EC:C3:64:EA:92:EB:9F:3D:CD:09:BB:BC:F0:F8:77:82:91:A1:58:68:7A:90:88");
   });
   it("builds the production profile non-interactively and publishes as Latest", () => {
     expect(script).toMatch(/eas build -p android --profile production --non-interactive --wait/);

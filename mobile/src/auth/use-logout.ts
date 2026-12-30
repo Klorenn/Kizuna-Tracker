@@ -6,6 +6,7 @@ import { clearSavedScreens } from "../data/wiring";
 import { clearHoy } from "../hoy/store";
 import { authStorage } from "../lib/auth-storage";
 import { supabase } from "../lib/supabase";
+import { clearSettings } from "../offline/settings";
 import { clearPomodoro } from "../pomodoro/wiring";
 import { pushRegistrar } from "../push/wiring";
 import { clearWorkoutDrafts } from "../workout/draft";
@@ -27,6 +28,7 @@ export function useLogout() {
         clearPersisted: () => {
           clearSavedScreens();
           clearHoy();
+          clearSettings();
           clearPomodoro();
           clearWorkoutDrafts();
         },

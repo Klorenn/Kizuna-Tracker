@@ -2,7 +2,6 @@ import { supportsAlternateIcons } from "expo-alternate-app-icons";
 import { Linking, View } from "react-native";
 import type { NotifyPref } from "@/lib/notify-prefs";
 import { latestRelease } from "@/lib/releases";
-import { actions } from "../api/actions";
 import { useSession } from "../auth/session";
 import { useIsAdmin } from "../data/me";
 import { useSaved } from "../data/use-saved";
@@ -29,7 +28,7 @@ export function AjustesScreen() {
   );
 }
 
-const notify = (kind: NotifyPref) => (next: boolean) => actions.perfil.setNotifyPref(kind, next);
+const notify = (pref: NotifyPref) => (value: boolean) => ({ kind: "notify", pref, value }) as const;
 
 function Ajustes({ data: { profile, notify: prefs, discoverable, devices, hasPlus }, retry }: { data: AjustesData; retry: () => void }) {
   const open = useOpen();
@@ -52,9 +51,9 @@ function Ajustes({ data: { profile, notify: prefs, discoverable, devices, hasPlu
       <ListSection label="Avisos">
         {prefs ? (
           <>
-            <SwitchRow icon="fire" label="Aviso de racha en peligro" hint="Por la tarde te avisamos si una racha de 3 días o más está por romperse." value={prefs.streakRisk} save={notify("streak_risk")} />
-            <SwitchRow icon="calendar-check" label="Resumen semanal" hint="Los domingos por la noche, cómo te fue en la semana." value={prefs.weeklySummary} save={notify("weekly_summary")} />
-            <SwitchRow icon="hands-clapping" label="Reacciones y empujones" hint="Cuando un amigo reacciona a tu registro o te da un empujón." value={prefs.social} save={notify("social")} />
+            <SwitchRow icon="fire" label="Aviso de racha en peligro" hint="Por la tarde te avisamos si una racha de 3 días o más está por romperse." value={prefs.streakRisk} change={notify("streak_risk")} />
+            <SwitchRow icon="calendar-check" label="Resumen semanal" hint="Los domingos por la noche, cómo te fue en la semana." value={prefs.weeklySummary} change={notify("weekly_summary")} />
+            <SwitchRow icon="hands-clapping" label="Reacciones y empujones" hint="Cuando un amigo reacciona a tu registro o te da un empujón." value={prefs.social} change={notify("social")} />
           </>
         ) : failed}
       </ListSection>
@@ -64,7 +63,7 @@ function Ajustes({ data: { profile, notify: prefs, discoverable, devices, hasPlu
         <ColorRow hasPlus={hasPlus} />
         <BackgroundRow hasPlus={hasPlus} />
         {supportsAlternateIcons ? <AppIconRow hasPlus={hasPlus} /> : null}
-        {prefs ? <SwitchRow icon="bell-ringing" label="Recordatorio diario" hint="Un aviso a tu hora si aún te queda algo pendiente." value={prefs.reminder} save={notify("reminder")} /> : null}
+        {prefs ? <SwitchRow icon="bell-ringing" label="Recordatorio diario" hint="Un aviso a tu hora si aún te queda algo pendiente." value={prefs.reminder} change={notify("reminder")} /> : null}
         <ReminderTimeRow profile={profile} />
         <TimezoneRow profile={profile} />
       </ListSection>
@@ -72,7 +71,7 @@ function Ajustes({ data: { profile, notify: prefs, discoverable, devices, hasPlu
       <ListSection label="Privacidad">
         <ListRow icon="lock-simple" label="Tus fotos solo las ven tus amigos" hint="Las fotos de prueba nunca son públicas. Tu perfil público solo muestra tus hábitos públicos." />
         {discoverable === null ? failed : (
-          <SwitchRow icon="users-three" label="Aparecer en sugerencias y en Explorar" hint="Si lo apagas, no apareces en esas listas. Igual pueden agregarte con tu @usuario o tu enlace de invitación." value={discoverable} save={(v) => actions.perfil.setDiscoverable(v)} />
+          <SwitchRow icon="users-three" label="Aparecer en sugerencias y en Explorar" hint="Si lo apagas, no apareces en esas listas. Igual pueden agregarte con tu @usuario o tu enlace de invitación." value={discoverable} change={(value) => ({ kind: "discoverable", value })} />
         )}
         <ListRow icon="scales" label="Tu peso y tu altura son privados. Nadie más puede verlos." />
         <ListRow icon="globe-simple" label="Ver perfil público" value={`@${profile.username}`} mono {...go(`/@${profile.username}`)} />

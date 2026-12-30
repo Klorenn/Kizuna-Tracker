@@ -18,6 +18,7 @@ export type PendingPhoto = { userId: string; habitId: string; itemId?: string; d
 type Store = { getString(key: string): string | undefined; set(key: string, value: string): void; remove(key: string): unknown };
 let store: Store | null | undefined;
 let generation = 0;
+let version = 0;
 const listeners = new Set<() => void>();
 
 function disk(): Store | null {
@@ -32,11 +33,15 @@ function disk(): Store | null {
 }
 
 function emit() {
+  version += 1;
   for (const listener of [...listeners]) listener();
 }
 
 /** Bumped by `clearHoy`, so a flush still in flight cannot write the account back after logout. */
 export const hoyGeneration = () => generation;
+
+/** Changes with every write, for `useSyncExternalStore`. */
+export const outboxVersion = () => version;
 
 export function subscribeHoy(listener: () => void): () => void {
   listeners.add(listener);
@@ -92,15 +97,19 @@ export function readOutbox(userId: string): HoyOutbox | null {
   return readJson(OUTBOX, userId, isOutbox);
 }
 
-export function writeOutbox(outbox: HoyOutbox): void {
+/** False when the phone did not keep it. Checked before anyone is told: a listener can send, and change the queue, at once. */
+export function writeOutbox(outbox: HoyOutbox): boolean {
   const d = disk();
-  if (!d) return;
+  if (!d) return false;
+  const raw = JSON.stringify(outbox);
   try {
-    d.set(OUTBOX, JSON.stringify(outbox));
+    d.set(OUTBOX, raw);
+    if (d.getString(OUTBOX) !== raw) return false;
   } catch {
-    return;
+    return false;
   }
   emit();
+  return true;
 }
 
 function isPendingPhoto(value: unknown, userId: string): value is PendingPhoto {

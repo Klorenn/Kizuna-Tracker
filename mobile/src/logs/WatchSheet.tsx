@@ -1,17 +1,16 @@
 import { useState } from "react";
 import { View } from "react-native";
 import type { PickerMedia } from "@/app/(app)/series/media-data";
-import { stepEpisodes, watchEntry, watchRefusal, watchSuggestion, watchTitle, type WatchEntryValues, type WatchSheetMode } from "@/components/logs/watch-form";
+import { stepEpisodes, watchEntry, watchSuggestion, watchTitle, type WatchEntryValues, type WatchSheetMode } from "@/components/logs/watch-form";
 import { formatDuration } from "@/domain/time";
-import { actions } from "../api/actions";
 import { useTheme } from "../theme/ThemeProvider";
 import { Button, Checkbox, FieldNote, IconButton, Sheet, Txt } from "../ui";
 import { MediaPicker } from "./MediaPicker";
 import { Cols, DeleteInline, NumberInput, useHoldCelebrations } from "./parts";
-import { useLogAction } from "./use-log-action";
+import { QUEUED_COPY, useLogSave, type LogTarget } from "./use-log-save";
 
 export type { WatchEntryValues, WatchSheetMode };
-type FormProps = { mode: WatchSheetMode; media: PickerMedia[]; onFinished: () => void; /** after a save or delete, with the toast text */ onSaved?: (message: string) => void };
+type FormProps = { mode: WatchSheetMode; target: LogTarget; media: PickerMedia[]; onFinished: () => void; /** after a save or delete, with the toast text */ onSaved?: (message: string) => void };
 
 /** "¿Qué viste hoy?". Render it only while open: the form starts from its props each time. */
 export function WatchSheet({ open, onClose, ...form }: Omit<FormProps, "onFinished"> & { open: boolean; onClose: () => void }) {
@@ -24,9 +23,9 @@ export function WatchSheet({ open, onClose, ...form }: Omit<FormProps, "onFinish
 
 const text = (n: number | null | undefined) => (n ? String(n) : "");
 
-export function WatchForm({ mode, media: initialMedia, onFinished, onSaved }: FormProps) {
+export function WatchForm({ mode, target, media: initialMedia, onFinished, onSaved }: FormProps) {
   const { colors, radius } = useTheme();
-  const save = useLogAction();
+  const save = useLogSave(target);
   const existing = mode.kind === "edit" ? mode.entry : null;
   const [media, setMedia] = useState(initialMedia);
   const [mediaId, setMediaId] = useState<string | null>(existing?.mediaId ?? initialMedia[0]?.id ?? null);
@@ -43,9 +42,9 @@ export function WatchForm({ mode, media: initialMedia, onFinished, onSaved }: Fo
   const suggested = watchSuggestion(item, episodes);
   const seasonShown = season ?? suggested.season;
   const toShown = episodeTo ?? suggested.episodeTo;
-  const finish = (message?: string) => () => {
+  const finish = (message?: string) => (queued: boolean) => {
     onFinished();
-    if (message) onSaved?.(message);
+    if (message) onSaved?.(queued ? QUEUED_COPY : message);
   };
 
   function pick(id: string) {
@@ -61,14 +60,7 @@ export function WatchForm({ mode, media: initialMedia, onFinished, onSaved }: Fo
   function submit() {
     const r = watchEntry(item, { episodes, season: seasonShown, episodeTo: toShown, minutes, completed, finished });
     if ("error" in r) return save.setError(r.error);
-    void save.run(
-      async () => {
-        if (mode.kind === "edit") return actions.visto.saveWatch(mode.checkinId, r.entry);
-        const res = await actions.visto.checkInWithWatch(mode.habitId, r.entry);
-        return res.ok ? res : { ...res, error: watchRefusal(res) };
-      },
-      { success: finish("Registro guardado") },
-    );
+    void save.run({ type: "watch", input: r.entry, title: item!.title, mediaKind: item!.kind }, { check: mode.kind === "checkin", success: finish("Registro guardado") });
   }
 
   const step = (delta: 1 | -1) => (
@@ -120,13 +112,13 @@ export function WatchForm({ mode, media: initialMedia, onFinished, onSaved }: Fo
       <FieldNote error={save.error} />
       <Button label="Guardar" pending={save.pending} onPress={submit} />
       {mode.kind === "checkin" ? (
-        <Button label="Solo marcar" variant="secondary" disabled={save.pending} onPress={() => void save.run(() => actions.visto.checkInWithWatch(mode.habitId, null), { success: finish() })} />
+        <Button label="Solo marcar" variant="secondary" disabled={save.pending} onPress={() => void save.run(null, { check: true, success: finish() })} />
       ) : existing ? (
         <DeleteInline
           label="Borrar registro"
           text="Se borrará el registro de este día. Tu check-in no cambia."
           pending={save.pending}
-          onConfirm={() => void save.run(() => actions.visto.deleteWatch(mode.checkinId), { success: finish("Registro borrado") })}
+          onConfirm={() => void save.run({ type: "clear", what: "watch" }, { success: finish("Registro borrado") })}
         />
       ) : null}
     </>

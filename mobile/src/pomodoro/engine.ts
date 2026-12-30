@@ -185,6 +185,8 @@ export function createPomodoroEngine(deps: EngineDeps) {
     },
     /** Sends what is pending now. */
     kick: () => sender.kick(),
+    /** One try, awaited: the background task ends when it does. */
+    sendNow: () => flush().catch(() => true),
     /** Plans the notifications again after the mute or the permission changed. */
     replan() {
       try {

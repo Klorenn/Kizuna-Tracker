@@ -31,11 +31,14 @@ export async function loadRoutines(client: Client): Promise<{ routines: Routine[
 type SetRows = Parameters<typeof exercisesFromRows>[0];
 const toDraft = (s: { day_types: string[]; workout_sets: SetRows }): WorkoutDraft => ({ dayTypes: s.day_types as DayType[], exercises: exercisesFromRows(s.workout_sets) });
 
+const HISTORY_COLUMNS = "local_date,day_types,workout_sets(exercise_id,reps,weight_kg,position)";
+const toHistory = (rows: { local_date: string; day_types: string[]; workout_sets: SetRows }[]) => rows.map((s) => ({ date: s.local_date as LocalDate, ...toDraft(s) }));
+
 export type WorkoutDay = {
   habitName: string;
-  /** null: that day has no check-in, so there is nowhere to save */
   log: {
-    checkinId: string;
+    /** null: that day has no check-in, so there is nowhere to save */
+    checkinId: string | null;
     exercises: ExerciseOption[];
     initial: WorkoutDraft | null;
     history: ({ date: LocalDate } & WorkoutDraft)[];
@@ -44,8 +47,21 @@ export type WorkoutDay = {
     initialVerified: boolean;
     routines: Routine[];
     initialRoutineId: string | null;
-  } | null;
+  };
 };
+
+/** What does not depend on the day, kept on the phone so today's log opens with no network. */
+export type WorkoutKit = { exercises: ExerciseOption[]; routines: Routine[]; gym: SavedGym | null; history: ({ date: LocalDate } & WorkoutDraft)[] };
+
+export async function loadWorkoutKit(client: Client, userId: string): Promise<WorkoutKit> {
+  const [exercises, routines, gymRes, historyRes] = await Promise.all([
+    loadExercises(client),
+    loadRoutineList(client),
+    client.from("gym_places").select("name,lat,lng").eq("user_id", userId).maybeSingle(),
+    client.from("workout_sessions").select(HISTORY_COLUMNS).eq("user_id", userId).order("local_date", { ascending: false }).limit(HISTORY_SESSIONS),
+  ]);
+  return { exercises, routines, gym: read(gymRes), history: toHistory(readRows(historyRes)) };
+}
 
 /** The workout of one habit on one day. Null for someone else's, archived or other habits. */
 export async function loadWorkoutDay(client: Client, userId: string, habitId: string, date: LocalDate): Promise<WorkoutDay | null> {
@@ -56,15 +72,16 @@ export async function loadWorkoutDay(client: Client, userId: string, habitId: st
   const habit = read(habitRes);
   const checkin = read(checkinRes);
   if (!habit) return null;
-  if (!checkin) return { habitName: habit.name, log: null };
   const [exercises, routines, currentRes, gymRes, historyRes] = await Promise.all([
     loadExercises(client),
     loadRoutineList(client),
-    client.from("workout_sessions").select("day_types,venue,at_gym,routine_id,workout_sets(exercise_id,reps,weight_kg,position)").eq("checkin_id", checkin.id).maybeSingle(),
+    checkin
+      ? client.from("workout_sessions").select("day_types,venue,at_gym,routine_id,workout_sets(exercise_id,reps,weight_kg,position)").eq("checkin_id", checkin.id).maybeSingle()
+      : { data: null, error: null },
     client.from("gym_places").select("name,lat,lng").eq("user_id", userId).maybeSingle(),
     client
       .from("workout_sessions")
-      .select("local_date,day_types,workout_sets(exercise_id,reps,weight_kg,position)")
+      .select(HISTORY_COLUMNS)
       .eq("user_id", userId)
       .lt("local_date", date)
       .order("local_date", { ascending: false })
@@ -75,10 +92,10 @@ export async function loadWorkoutDay(client: Client, userId: string, habitId: st
   return {
     habitName: habit.name,
     log: {
-      checkinId: checkin.id,
+      checkinId: checkin?.id ?? null,
       exercises,
       initial: current ? toDraft(current) : null,
-      history: readRows(historyRes).map((s) => ({ date: s.local_date as LocalDate, ...toDraft(s) })),
+      history: toHistory(readRows(historyRes)),
       gym: read(gymRes),
       initialVenue: current?.venue === "gym" ? "gym" : "home",
       initialVerified: current?.at_gym === true,

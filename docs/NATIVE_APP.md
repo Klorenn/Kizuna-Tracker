@@ -53,6 +53,7 @@ Publica en el canal `production`. Solo sirve para cambios de JS y assets. Si cam
 - [ ] Instalar el APK encima del TWA 1.0.x: no pide desinstalar, el widget sigue vinculado.
 - [ ] Login una vez; cerrar y abrir: la sesion persiste.
 - [ ] Hoy: check, deshacer, cantidad, tiempo, lectura, entreno, cardio, foto de prueba, pomodoro (pantalla bloqueada).
+- [ ] Offline: avion, anotar tiempo, lectura, salida, serie y entrenamiento de hoy, cambiar un aviso y el peso; volver la red: una sola vez cada uno.
 - [ ] Offline: avion, tocar un habito, volver la red: un solo registro.
 - [ ] Push: aceptar el permiso (Android 13), llega una push real, el toque con la app cerrada abre la ruta.
 - [ ] Widget: tocarlo abre la app nativa sin selector; el pairing desde Ajustes funciona.

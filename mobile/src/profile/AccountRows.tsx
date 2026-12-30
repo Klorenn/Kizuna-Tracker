@@ -6,6 +6,7 @@ import type { ViewerProfile } from "@/lib/viewer";
 import { actions } from "../api/actions";
 import { useAction } from "../api/use-action";
 import { PhosphorIcon } from "../icons/svg";
+import { useSetting } from "../offline/use-setting";
 import { useTheme } from "../theme/ThemeProvider";
 import { Avatar, Button, ConfirmSheet, FieldNote, Input, ListRow, Sheet, Txt, useToast } from "../ui";
 import { AvatarPicker } from "./AvatarPicker";
@@ -16,9 +17,13 @@ export function NameRow({ profile }: { profile: ViewerProfile }) {
   const [open, setOpen] = useState(false);
   const [first, setFirst] = useState(firstName);
   const [last, setLast] = useState(lastName);
-  const { run, pending, error, setError } = useAction();
+  const { run, pending, error, setError } = useSetting();
   const show = () => { setFirst(firstName); setLast(lastName); setError(null); setOpen(true); };
-  const save = () => void run(() => actions.perfil.updateSettings({ firstName: first, lastName: last, reminderTime: profile.reminderTime.slice(0, 5) }), { success: () => setOpen(false) });
+  const save = () => {
+    if (!first.trim()) return setError("Escribe tu nombre (hasta 40 letras).");
+    if (!last.trim()) return setError("Escribe tu apellido (hasta 40 letras).");
+    void run({ kind: "name", firstName: first.trim(), lastName: last.trim() }, { success: () => setOpen(false) });
+  };
   return (
     <>
       <ListRow icon="user" label="Nombre" value={`${firstName} ${lastName}`} chevron onPress={show} />
@@ -45,20 +50,21 @@ export function PhotoRow({ profile }: { profile: ViewerProfile }) {
   const [large, setLarge] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [picked, setPicked] = useState<number | null>(null); // shown while the preset is being saved
-  const save = useAction();
+  const save = useSetting();
+  const remove = useAction();
   const toast = useToast();
   const photo = useAvatarUpload(() => { setPicked(null); setSheet(false); });
   const src = avatarUrl(profile.avatarPath, profile.avatarUpdatedAt);
   const preset = picked ?? profile.avatarPreset;
   const face = { name: `${profile.firstName} ${profile.lastName}`, src, preset };
-  const busy = save.pending || photo.busy;
+  const busy = save.pending || remove.pending || photo.busy;
 
   const close = () => { setLarge(false); setSheet(false); setPicked(null); save.setError(null); };
   const choose = async (n: number) => {
     if (n === preset) return;
     const previous = picked;
     setPicked(n);
-    if (!(await save.run(() => actions.avatar.setAvatarPreset(n), { toast: "Avatar actualizado" }))) setPicked(previous);
+    if (!(await save.run({ kind: "avatar", preset: n }, { toast: "Avatar actualizado" }))) setPicked(previous);
   };
   const stillPhoto = src ? <Txt v="small" color="muted">Tu foto sigue visible. Toca &apos;Quitar foto&apos; para mostrar el gatito.</Txt> : null;
 
@@ -92,8 +98,8 @@ export function PhotoRow({ profile }: { profile: ViewerProfile }) {
         body="Se borra la foto que subiste y vuelve a verse tu gatito."
         confirm="Quitar foto"
         danger={false}
-        error={save.error}
-        onConfirm={() => save.run(() => actions.avatar.removeAvatar(), { success: () => { setRemoving(false); toast("Foto quitada"); } })}
+        error={remove.error}
+        onConfirm={() => remove.run(() => actions.avatar.removeAvatar(), { success: () => { setRemoving(false); toast("Foto quitada"); } })}
         onClose={() => setRemoving(false)}
       />
       {photo.ui}

@@ -5,13 +5,11 @@ import { logSubtitle, MAX_EXERCISES, MAX_SETS_PER_EXERCISE, prefillFromLast, val
 import { dropArchived, type Routine } from "@/domain/routines";
 import type { LocalDate } from "@/domain/types";
 import { draftFromFields, fieldsFromDraft, nextSet, startFromRoutine, type FieldError, type SetFields, type WorkoutFields } from "@/lib/workout-form";
-import { actions } from "../api/actions";
-import { useAction } from "../api/use-action";
 import { useSession } from "../auth/session";
-import { pokeHoySync } from "../hoy/poke";
-import { Button, Card, FieldNote, IconButton, SectionHeader, Sheet, Txt, useBack } from "../ui";
+import { QUEUED_COPY, useLogSave, type LogTarget } from "../logs/use-log-save";
+import { Button, Card, FieldNote, IconButton, SectionHeader, Sheet, Txt, useBack, useToast } from "../ui";
 import { DayTypeChips } from "./DayTypeChips";
-import { dropDraft, readDraft, writeDraft, type WorkoutInput } from "./draft";
+import { draftKey, dropDraft, readDraft, writeDraft, type WorkoutInput } from "./draft";
 import { ExercisePicker, type ExerciseOption } from "./ExercisePicker";
 import { GymVenue, type SavedGym } from "./GymVenue";
 import { RoutinePicker } from "./RoutinePicker";
@@ -26,8 +24,8 @@ const FOCUS_MS = 150;
  * workout or null; `history` are earlier ones for "Repetir último de ...". What is typed is kept on the phone until it is
  * saved, so leaving the screen loses nothing. Saving confirms with a toast and goes back.
  */
-export function WorkoutLogger({ checkinId, date, backHref, exercises: initialOptions, initial, history, gym = null, initialVenue = "home", initialVerified = false, routines: initialRoutines, initialRoutineId }: {
-  checkinId: string;
+export function WorkoutLogger({ target, date, backHref, exercises: initialOptions, initial, history, gym = null, initialVenue = "home", initialVerified = false, routines: initialRoutines, initialRoutineId }: {
+  target: LogTarget;
   date: LocalDate;
   backHref: string;
   exercises: ExerciseOption[];
@@ -40,6 +38,8 @@ export function WorkoutLogger({ checkinId, date, backHref, exercises: initialOpt
   initialRoutineId: string | null;
 }) {
   const userId = useSession().session?.user.id ?? "";
+  const slot = draftKey(target.habitId, target.day);
+  const toast = useToast();
   const back = useBack(backHref);
   const base = useRef(JSON.stringify(initial)).current;
   const clean = useRef<WorkoutInput>({
@@ -47,7 +47,7 @@ export function WorkoutLogger({ checkinId, date, backHref, exercises: initialOpt
     venue: initialVerified ? "gym" : initialVenue,
     routineId: initialRoutineId,
   }).current;
-  const [start] = useState(() => readDraft(userId, checkinId, base) ?? clean);
+  const [start] = useState(() => readDraft(userId, slot, base) ?? clean);
   const [fields, setFields] = useState<WorkoutFields>(start.fields);
   const [venue, setVenue] = useState<Venue>(start.venue);
   const [routineId, setRoutineId] = useState(start.routineId);
@@ -63,15 +63,15 @@ export function WorkoutLogger({ checkinId, date, backHref, exercises: initialOpt
   const [sheet, setSheet] = useState<"exercise" | "routine" | "saveRoutine" | "delete" | null>(null);
   const close = () => setSheet(null);
   const [errorAt, setErrorAt] = useState<FieldError | null>(null);
-  const { run, pending, error, setError } = useAction();
+  const { run, pending, error, setError } = useLogSave(target);
 
   const finished = useRef(false);
   useEffect(() => {
     if (finished.current) return;
     const input: WorkoutInput = { fields, venue, routineId };
-    if (JSON.stringify(input) === JSON.stringify(clean)) dropDraft(userId, checkinId);
-    else writeDraft(userId, checkinId, base, input);
-  }, [fields, venue, routineId, clean, base, userId, checkinId]);
+    if (JSON.stringify(input) === JSON.stringify(clean)) dropDraft(userId, slot);
+    else writeDraft(userId, slot, base, input);
+  }, [fields, venue, routineId, clean, base, userId, slot]);
 
   // after adding a set or an exercise, its reps field takes the focus
   const repsRefs = useRef(new Map<string, RepsField>());
@@ -113,12 +113,12 @@ export function WorkoutLogger({ checkinId, date, backHref, exercises: initialOpt
     close();
   }
 
-  function leave() {
+  const leave = (message: string) => (queued: boolean) => {
     finished.current = true;
-    dropDraft(userId, checkinId);
-    pokeHoySync();
+    dropDraft(userId, slot);
+    toast(queued ? QUEUED_COPY : message);
     back();
-  }
+  };
   function save() {
     setErrorAt(null);
     const parsed = draftFromFields(fields);
@@ -132,10 +132,10 @@ export function WorkoutLogger({ checkinId, date, backHref, exercises: initialOpt
     if (!valid.ok) return setError(valid.error);
     const place = resolveGymSave({ venue, gym: gymPlace, here, alreadyVerified: verified && here === null });
     if (!place.ok) return setError(place.error);
-    void run(() => actions.entrenamiento.saveWorkout(checkinId, parsed.draft, { venue: place.venue, here: place.here }, routineId), { toast: "Entrenamiento guardado", success: leave });
+    void run({ type: "workout", draft: parsed.draft, place: { venue: place.venue, here: place.here }, routineId }, { success: leave("Entrenamiento guardado") });
   }
   async function remove() {
-    await run(() => actions.entrenamiento.deleteWorkout(checkinId), { toast: "Registro borrado", success: leave });
+    await run({ type: "clear", what: "workout" }, { success: leave("Registro borrado") });
     close();
   }
 

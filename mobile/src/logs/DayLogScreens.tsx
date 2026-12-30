@@ -1,28 +1,46 @@
 import { useLocalSearchParams } from "expo-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { View } from "react-native";
 import { MAX_CARDIO_PER_DAY, type CardioRowEntry } from "@/components/logs/cardio-fields";
 import { dayHeading } from "@/domain/calendar";
-import { actions } from "../api/actions";
+import { localDate } from "@/domain/dates";
+import { logDateParam } from "@/lib/log-date";
+import { useSession } from "../auth/session";
 import { useSaved, type Client } from "../data/use-saved";
+import { currentSnapshot } from "../hoy/rollover";
+import { outboxVersion, subscribeHoy } from "../hoy/store";
 import { useOpen } from "../nav/open-path";
 import { useTheme } from "../theme/ThemeProvider";
 import { Button, Card, EmptyState, FieldNote, Screen, Txt, useToast } from "../ui";
 import { CardioEntryRow } from "./CardioEntryRow";
 import { CardioSheet } from "./CardioSheet";
-import { loadCardioDay, loadReadingDay, loadTimeDay, loadWatchDay, type CardioDay, type DayLog, type ReadingDay, type TimeDay, type WatchDay } from "./data";
+import { loadBookPicker, loadCardioDay, loadMediaPicker, loadReadingDay, loadTimeDay, loadWatchDay, type CardioDay, type DayLog, type ReadingDay, type TimeDay, type WatchDay } from "./data";
 import { ConfirmInline } from "./parts";
+import { checkinOn, offlineDay, useUnread, withQueue, type DayKind, type Picker } from "./queued-day";
 import { ReadingForm } from "./ReadingSheet";
 import { TimeForm } from "./TimeSheet";
-import { useLogAction } from "./use-log-action";
+import { QUEUED_COPY, useLogSave } from "./use-log-save";
 import { WatchForm } from "./WatchSheet";
 
 /** Frame of the log of one day (`?fecha=YYYY-MM-DD`, else today): habit and date under the title. */
-function DayScreen<T extends DayLog>({ kind, title, load, children }: { kind: string; title: string; load: (c: Client, u: string, id: string, fecha?: string) => Promise<T | null>; children: (day: T) => ReactNode }) {
+function DayScreen<T extends DayLog>({ kind, title, load, children }: { kind: DayKind; title: string; load: (c: Client, u: string, id: string, fecha?: string) => Promise<T | null>; children: (day: T) => ReactNode }) {
   const { id, fecha } = useLocalSearchParams<{ id: string; fecha?: string }>();
-  // without a date the copy is for the day it was read on
-  const saved = useSaved(["registro", kind, id, fecha ?? new Date().toDateString()], (c, u) => load(c, u, id, fecha));
-  const day = saved.data;
+  const userId = useSession().session?.user.id ?? "";
+  // what waits on this phone shows here too
+  useSyncExternalStore(subscribeHoy, outboxVersion);
+  const zone = currentSnapshot(userId)?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const date = logDateParam(fecha, localDate(new Date(), zone));
+  const read = useSaved(["registro", kind, id, date], async (c, u) => {
+    const found = await load(c, u, id, date);
+    return found && withQueue(kind, u, id, date, found);
+  });
+  const picker = useSaved<Picker>(["log-kit", kind], (c, u) => (kind === "lectura" ? loadBookPicker(c, u) : kind === "visto" ? loadMediaPicker(c, u) : Promise.resolve({})));
+  const unread = useUnread(read);
+  // it could not be read: today can still be written from what Hoy and the lists know
+  const local = unread ? (offlineDay(kind, userId, id, date, picker.data) as unknown as T | undefined) : undefined;
+  const known = read.data === undefined ? local : read.data;
+  const day = known && { ...known, checkinId: checkinOn(userId, id, date, known.checkinId) };
+  const saved = { ...read, data: day, savedAt: read.savedAt ?? picker.savedAt };
   return (
     <Screen title={title} back={`/habitos/${id}`} saved={saved}>
       {day === null ? <MissingPage /> : null}
@@ -74,7 +92,10 @@ export const TiempoScreen = () => (
 );
 
 /** With a check-in the form edits; today without one it adds (that creates the check-in). */
-function TimeEditor({ day: { habitId, preset, checkinId, entry } }: { day: TimeDay }) {
+const targetOf = (day: DayLog) => ({ habitId: day.habitId, day: day.date, zone: day.zone });
+
+function TimeEditor({ day }: { day: TimeDay }) {
+  const { habitId, preset, checkinId, entry } = day;
   const toast = useToast();
   const [adding, setAdding] = useState(false);
   useEffect(() => {
@@ -89,7 +110,7 @@ function TimeEditor({ day: { habitId, preset, checkinId, entry } }: { day: TimeD
   return (
     <Card pad>
       {/* a new saved value restarts the form from it */}
-      <TimeForm key={`${checkinId}:${entry?.minutes}:${entry?.topic}`} mode={checkinId ? { kind: "edit", checkinId, entry } : { kind: "add", habitId }} preset={preset} onFinished={nothing} onSaved={toast} />
+      <TimeForm key={`${checkinId !== null}:${entry?.minutes}:${entry?.topic}`} target={targetOf(day)} mode={checkinId ? { kind: "edit", checkinId, entry } : { kind: "add", habitId }} preset={preset} onFinished={nothing} onSaved={toast} />
     </Card>
   );
 }
@@ -113,7 +134,7 @@ function ReadingEditor({ day }: { day: ReadingDay }) {
     >
       {(checkinId) => (
         <Card pad>
-          <ReadingForm key={`${checkinId}:${entry ? `${entry.bookId}:${entry.fromPage}:${entry.toPage}` : "none"}`} mode={{ kind: "edit", checkinId, entry }} books={day.books} onFinished={nothing} onSaved={toast} />
+          <ReadingForm target={targetOf(day)} key={`${entry ? `${entry.bookId}:${entry.fromPage}:${entry.toPage}` : "none"}`} mode={{ kind: "edit", checkinId, entry }} books={day.books} onFinished={nothing} onSaved={toast} />
         </Card>
       )}
     </Tracked>
@@ -140,7 +161,7 @@ function WatchEditor({ day }: { day: WatchDay }) {
       {(checkinId) => (
         <>
           <Card pad>
-            <WatchForm key={`${checkinId}:${JSON.stringify(day.entry)}`} mode={{ kind: "edit", checkinId, entry: day.entry }} media={day.media} onFinished={nothing} onSaved={toast} />
+            <WatchForm target={targetOf(day)} key={JSON.stringify(day.entry)} mode={{ kind: "edit", checkinId, entry: day.entry }} media={day.media} onFinished={nothing} onSaved={toast} />
           </Card>
           <Button label="Ver mis títulos" variant="ghost" onPress={() => open("/series")} />
         </>
@@ -166,16 +187,17 @@ export const DistanciaScreen = () => (
 );
 
 /** The outings of the day: edit in a sheet, delete after a question, "Salida" adds one. */
-function CardioEditor({ day: { habitId, entries }, checkinId }: { day: CardioDay; checkinId: string }) {
+function CardioEditor({ day, checkinId }: { day: CardioDay; checkinId: string }) {
+  const { entries } = day;
   const { colors } = useTheme();
   const toast = useToast();
-  const remove = useLogAction();
+  const remove = useLogSave(targetOf(day));
   const [sheet, setSheet] = useState<"add" | CardioRowEntry | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const full = entries.length >= MAX_CARDIO_PER_DAY;
 
-  async function confirm(id: string) {
-    await remove.run(() => actions.cardio.deleteCardio(id), { toast: "Salida borrada" });
+  async function confirm(entry: CardioRowEntry) {
+    await remove.run({ type: "cardio-clear", entryId: entry.id, was: entry }, { success: (queued) => toast(queued ? QUEUED_COPY : "Salida borrada") });
     setConfirming(null);
   }
 
@@ -186,7 +208,7 @@ function CardioEditor({ day: { habitId, entries }, checkinId }: { day: CardioDay
         {entries.map((e, i) => (
           <View key={e.id} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: colors.line, paddingVertical: confirming === e.id ? 8 : 0 }}>
             {confirming === e.id ? (
-              <ConfirmInline text="Se borrará esta salida. Tu check-in no cambia." pending={remove.pending} onCancel={() => setConfirming(null)} onConfirm={() => void confirm(e.id)} />
+              <ConfirmInline text="Se borrará esta salida. Tu check-in no cambia." pending={remove.pending} onCancel={() => setConfirming(null)} onConfirm={() => void confirm(e)} />
             ) : (
               <CardioEntryRow entry={e} disabled={remove.pending} onEdit={() => setSheet(e)} onDelete={() => setConfirming(e.id)} />
             )}
@@ -200,7 +222,7 @@ function CardioEditor({ day: { habitId, entries }, checkinId }: { day: CardioDay
         <CardioSheet
           open
           onClose={() => setSheet(null)}
-          habitId={habitId}
+          target={targetOf(day)}
           mode={sheet === "add" ? { kind: "add", checkinId } : { kind: "edit", entryId: sheet.id, entry: sheet }}
           defaultKind={entries.at(-1)?.kind ?? "run"}
           onSaved={toast}

@@ -1,13 +1,17 @@
 import { useState } from "react";
 import { View } from "react-native";
-import { actions } from "../api/actions";
-import { useAction } from "../api/use-action";
+import { HEIGHT_RANGE, parseHeightCm } from "@/domain/body";
+import { useSetting } from "../offline/use-setting";
 import { Button, Input, Sheet } from "../ui";
 
 function HeightForm({ current, onDone }: { current: number | null; onDone: () => void }) {
-  const action = useAction();
+  const action = useSetting();
   const [cm, setCm] = useState(current === null ? "" : String(current).replace(".", ","));
-  const save = (value: string | null) => void action.run(() => actions.cuerpo.setHeight(value), { success: onDone });
+  const save = (value: string | null) => {
+    const height = value === null ? null : parseHeightCm(value);
+    if (value !== null && height === null) return action.setError(HEIGHT_RANGE);
+    void action.run({ kind: "height", cm: height }, { success: onDone });
+  };
   return (
     <>
       <Input label="Altura (cm)" keyboardType="decimal-pad" autoComplete="off" placeholder="172" value={cm} onChangeText={setCm} error={action.error} onSubmitEditing={() => cm.trim() !== "" && save(cm)} />

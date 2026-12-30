@@ -4,9 +4,10 @@ import { useAction } from "../api/use-action";
 import { useLogout } from "../auth/use-logout";
 import { syncHoy } from "../hoy/engine";
 import { readOutbox } from "../hoy/store";
+import { flushSettings, settingsWaiting } from "../offline/settings";
 import { Button, ConfirmSheet, Input, ListRow, Sheet, Txt } from "../ui";
 
-const unsent = (userId: string) => (readOutbox(userId)?.ops.length ?? 0) > 0;
+const unsent = (userId: string) => (readOutbox(userId)?.ops.length ?? 0) > 0 || settingsWaiting(userId) > 0;
 
 /** Asks once. What Hoy still has to send goes first; if some of it cannot, leaving means losing it, so that is asked too. */
 export function SignOutRow({ userId }: { userId: string }) {
@@ -18,7 +19,7 @@ export function SignOutRow({ userId }: { userId: string }) {
   const confirm = async () => {
     setBusy(true);
     if (!discard && unsent(userId)) {
-      await syncHoy(userId);
+      await Promise.all([syncHoy(userId), flushSettings(userId)]);
       if (unsent(userId)) {
         setStep("discard");
         return setBusy(false);
@@ -33,7 +34,7 @@ export function SignOutRow({ userId }: { userId: string }) {
       <ConfirmSheet
         open={open}
         title={discard ? "Hay cambios sin enviar" : "¿Cerrar sesión?"}
-        body={discard ? "No pudimos enviar todo lo que marcaste en Hoy. Si sales ahora, esos cambios se pierden." : "En este teléfono dejan de llegar las notificaciones de hábitos. Puedes entrar de nuevo cuando quieras."}
+        body={discard ? "No pudimos enviar todo lo que guardaste en este teléfono. Si sales ahora, esos cambios se pierden." : "En este teléfono dejan de llegar las notificaciones de hábitos. Puedes entrar de nuevo cuando quieras."}
         confirm={discard ? "Salir y descartar" : "Cerrar sesión"}
         danger={discard}
         onConfirm={confirm}

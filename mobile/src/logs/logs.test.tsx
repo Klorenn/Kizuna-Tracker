@@ -3,8 +3,9 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import type { ReactElement } from "react";
 import { clearReading, takeReading } from "@/lib/celebration-bus";
 import { localDate } from "@/domain/dates";
-import { clearHoy, readOutbox, writeSnapshot } from "../hoy/store";
+import { clearHoy, readOutbox, subscribeHoy, writeOutbox, writeSnapshot } from "../hoy/store";
 import type { HoySnapshot } from "../hoy/types";
+import { settleOutcome } from "../offline/outcomes";
 import { CardioSheet } from "./CardioSheet";
 import { TiempoScreen, DistanciaScreen, VistoScreen } from "./DayLogScreens";
 import { FotoScreen } from "./FotoScreen";
@@ -25,7 +26,11 @@ let mockParams: Record<string, string> = {};
 jest.mock("expo-router", () => ({ useRouter: () => mockRouter, useLocalSearchParams: () => mockParams }));
 jest.mock("react-native-safe-area-context", () => ({ ...jest.requireActual("react-native-safe-area-context"), useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock("../auth/session", () => ({ useSession: () => ({ session: { user: { id: "u1" } } }) }));
+jest.mock("@react-native-community/netinfo", () => ({ __esModule: true, default: { fetch: async () => ({ isConnected: true, isInternetReachable: true }) }, addEventListener: () => () => undefined }));
 jest.mock("../lib/supabase", () => ({ supabase: () => ({}) }));
+// each test says how the send ends; by default the phone has no network and everything stays queued
+const mockSync = jest.fn(async (_u: string) => "pending");
+jest.mock("../hoy/engine", () => ({ syncHoy: (u: string) => mockSync(u) }));
 const mockLoad = jest.fn();
 jest.mock("./data", () => new Proxy({}, { get: (_t, name: string) => (name === "__esModule" ? false : (...args: unknown[]) => mockLoad(name, ...args)) }));
 const mockTake = jest.fn();
@@ -41,12 +46,14 @@ const press = async (name: string) => act(async () => void fireEvent.press(scree
 const type = async (label: string, value: string) => act(async () => void fireEvent.changeText(screen.getByLabelText(label), value));
 const close = jest.fn();
 const today = "2026-12-18";
-const day = { habitId: "h1", name: "Estudiar", preset: "study", date: today, today, checkinId: "c1" };
+const day = { habitId: "h1", name: "Estudiar", preset: "study", date: today, today, zone: "UTC", checkinId: "c1" };
+const target = { habitId: "h1", day: today, zone: "UTC" };
+const queued = () => (readOutbox("u1")?.ops ?? []).map((op) => (op.kind === "log" ? op.entry : `${op.kind}:${op.op}`));
 
 beforeEach(() => {
   jest.clearAllMocks();
   mockCall.mockResolvedValue({ ok: true });
-  mockParams = { id: "h1" };
+  mockParams = { id: "h1", fecha: today };
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   clearHoy();
   clearReading();
@@ -63,7 +70,8 @@ it("Tiempo: today without a check-in adds; a wrong time says why first", async (
   await press("45 min");
   await type("Qué estudiaste (opcional)", "Álgebra");
   await press("Guardar");
-  expect(mockCall).toHaveBeenCalledWith("tiempo.addTime", "h1", 45, "Álgebra");
+  expect(queued()).toEqual(["check:check", { type: "time-add", minutes: 45, topic: "Álgebra" }]);
+  expect(readOutbox("u1")?.ops[1]).toMatchObject({ habitId: "h1", day: today, zone: "UTC" });
 });
 
 it("Tiempo: a stored entry is edited and deleted after a question; a past day without check-in has no form", async () => {
@@ -71,9 +79,10 @@ it("Tiempo: a stored entry is edited and deleted after a question; a past day wi
   const view = await show(<TiempoScreen />);
   await screen.findByText("1 h 15 min");
   await press("Borrar registro");
-  expect(mockCall).not.toHaveBeenCalled();
+  expect(queued()).toEqual([]);
   await press("Borrar");
-  expect(mockCall).toHaveBeenCalledWith("tiempo.deleteTimeEntry", "c1");
+  expect(queued()).toEqual([{ type: "clear", what: "time" }]);
+  expect(await screen.findByText("Sin registro de tiempo")).toBeTruthy();
   await view.unmount();
   client.clear();
   mockLoad.mockResolvedValue({ ...day, date: "2026-12-01", checkinId: null, entry: null });
@@ -82,20 +91,23 @@ it("Tiempo: a stored entry is edited and deleted after a question; a past day wi
 });
 
 it("reading check-in: reaching the last page finishes the book, and Hoy is told", async () => {
-  await show(<ReadingSheet open onClose={close} mode={{ kind: "checkin", habitId: "h1" }} books={[{ id: "b1", title: "Dune", totalPages: 400, nextFrom: 380 }]} />);
+  await show(<ReadingSheet open onClose={close} target={target} mode={{ kind: "checkin", habitId: "h1" }} books={[{ id: "b1", title: "Dune", totalPages: 400, nextFrom: 380 }]} />);
   await type("Hasta", "401");
   await press("Guardar");
   expect(screen.getByText("El libro tiene 400 páginas.")).toBeTruthy();
   await type("Hasta", "400");
   await press("Guardar");
-  expect(mockCall).toHaveBeenCalledWith("registros.checkInWithReading", "h1", { bookId: "b1", fromPage: 380, toPage: 400, finished: true });
+  expect(queued()).toEqual(["check:check", { type: "reading", input: { bookId: "b1", fromPage: 380, toPage: 400, finished: true }, title: "Dune" }]);
   expect(takeReading()).toEqual({ pages: 20, finishedTitle: "Dune" });
   expect(close).toHaveBeenCalled();
 });
 
 it("reading check-in refused: the message stays and nothing is announced", async () => {
-  mockCall.mockResolvedValue({ ok: false, error: "No encontramos ese hábito.", checkedIn: false });
-  await show(<ReadingSheet open onClose={close} mode={{ kind: "checkin", habitId: "h1" }} books={[{ id: "b1", title: "Dune", totalPages: null, nextFrom: 0 }]} />);
+  mockSync.mockImplementationOnce(async () => {
+    for (const op of readOutbox("u1")?.ops ?? []) if (op.kind === "log") settleOutcome(op.id, "No encontramos ese hábito.");
+    return "done";
+  });
+  await show(<ReadingSheet open onClose={close} target={target} mode={{ kind: "checkin", habitId: "h1" }} books={[{ id: "b1", title: "Dune", totalPages: null, nextFrom: 0 }]} />);
   await type("Hasta", "10");
   await press("Guardar");
   expect(screen.getByText("No encontramos ese hábito.")).toBeTruthy();
@@ -103,8 +115,37 @@ it("reading check-in refused: the message stays and nothing is announced", async
   expect(close).not.toHaveBeenCalled();
 });
 
+it("with the app online Hoy sends in the same instant it is queued: that is not a failure, and a refusal still reaches the form", async () => {
+  let answer: string | null = null;
+  let sent = false;
+  const stop = subscribeHoy(() => {
+    if (sent) return;
+    sent = true;
+    const ops = readOutbox("u1")?.ops ?? [];
+    writeOutbox({ userId: "u1", ops: ops.map((op) => ({ ...op, tried: true as const })) });
+    for (const op of ops) if (op.kind === "log") settleOutcome(op.id, answer);
+  });
+  try {
+    await show(<ReadingSheet open onClose={close} target={target} mode={{ kind: "edit", checkinId: "c1", entry: null }} books={[{ id: "b1", title: "Dune", totalPages: null, nextFrom: 62 }]} />);
+    answer = "Revisa las páginas: la final no puede ser menor que la inicial.";
+    await type("Hasta", "50");
+    await press("Guardar");
+    expect(screen.getByText(answer)).toBeTruthy();
+    expect(close).not.toHaveBeenCalled();
+    clearHoy();
+    answer = null;
+    sent = false;
+    await type("Hasta", "90");
+    await press("Guardar");
+    expect(screen.queryByText(/No pudimos guardar/)).toBeNull();
+    expect(close).toHaveBeenCalled();
+  } finally {
+    stop();
+  }
+});
+
 it("outing: both field errors, then the entry in metres and seconds", async () => {
-  await show(<CardioSheet open onClose={close} habitId="h1" mode={{ kind: "add", checkinId: "c1" }} />);
+  await show(<CardioSheet open onClose={close} target={target} mode={{ kind: "add", checkinId: "c1" }} />);
   await press("Guardar");
   expect(screen.getByText("Escribe la distancia.")).toBeTruthy();
   expect(screen.getByText("Escribe el tiempo.")).toBeTruthy();
@@ -112,7 +153,7 @@ it("outing: both field errors, then the entry in metres and seconds", async () =
   await type("Minutos", "29");
   await type("Segundos", "40");
   await press("Guardar");
-  expect(mockCall).toHaveBeenCalledWith("cardio.addCardio", "c1", { kind: "run", distanceM: 5200, durationS: 1780, effort: null, note: null });
+  expect(queued()).toEqual([{ type: "cardio-add", input: { kind: "run", distanceM: 5200, durationS: 1780, effort: null, note: null } }]);
 });
 
 it("Distancia: deleting an outing asks first", async () => {
@@ -121,7 +162,8 @@ it("Distancia: deleting an outing asks first", async () => {
   await screen.findByText("Esfuerzo 3 de 5 · Parque");
   await press("Borrar salida");
   await press("Borrar");
-  expect(mockCall).toHaveBeenCalledWith("cardio.deleteCardio", "e1");
+  expect(queued()).toMatchObject([{ type: "cardio-clear", entryId: "e1" }]);
+  expect(await screen.findByText("Aún no hay salidas este día.")).toBeTruthy();
 });
 
 it("Visto: the next episode is suggested and saved", async () => {
@@ -131,7 +173,7 @@ it("Visto: the next episode is suggested and saved", async () => {
   await screen.findByText("Dark");
   await press("Un episodio más");
   await press("Guardar");
-  expect(mockCall).toHaveBeenCalledWith("visto.saveWatch", "c1", { mediaId: "m1", episodes: 2, season: 1, episodeTo: 5, minutes: null, completed: false, finished: false });
+  expect(queued()).toEqual([{ type: "watch", input: { mediaId: "m1", episodes: 2, season: 1, episodeTo: 5, minutes: null, completed: false, finished: false }, title: "Dark", mediaKind: "series" }]);
 });
 
 it("quantity: a typed amount is added in base units, and the last saved sum is undone", async () => {

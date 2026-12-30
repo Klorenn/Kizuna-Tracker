@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { useAction } from "../api/use-action";
+import type { SettingChange } from "../offline/settings";
+import { useSetting } from "../offline/use-setting";
 import { FieldNote, ListRow, Toggle } from "../ui";
 
-/** A saved yes/no. The switch flips at once and goes back, with the retry copy, when the save fails. */
-export function SwitchRow({ icon, label, hint, value, save }: { icon: string; label: string; hint: string; value: boolean; save: (next: boolean) => Promise<{ ok: true } | { ok: false; error: string }> }) {
+/** A saved yes/no. The switch flips at once and goes back, with the retry copy, when the server refuses it. */
+export function SwitchRow({ icon, label, hint, value, change }: { icon: string; label: string; hint: string; value: boolean; change: (next: boolean) => SettingChange }) {
   const [picked, setPicked] = useState<boolean | null>(null);
-  const { run, pending, error } = useAction();
+  const { run, pending, error } = useSetting();
   useEffect(() => setPicked(null), [value]);
   const toggle = async (next: boolean) => {
     setPicked(next);
-    if (!(await run(() => save(next)))) setPicked(null);
+    if (!(await run(change(next)))) setPicked(null);
   };
   return (
     <>

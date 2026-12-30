@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { parseWeightKg } from "@/domain/body";
+import { HEIGHT_RANGE, parseHeightCm, parseWeightKg, WEIGHT_RANGE } from "@/domain/body";
 import { createServerClient } from "@/lib/supabase/server";
 
 // Private body weight and height. Owner-only: the RPCs read auth.uid() and nothing here
@@ -10,8 +10,6 @@ import { createServerClient } from "@/lib/supabase/server";
 type Fail = { ok: false; error: string };
 
 const GENERIC = "No pudimos guardar el cambio. Inténtalo de nuevo.";
-const WEIGHT_RANGE = "Escribe un peso entre 20 y 400 kg.";
-const HEIGHT_RANGE = "Escribe una altura entre 80 y 250 cm.";
 
 const RPC_ERRORS: Record<string, string> = {
   not_authenticated: "Inicia sesión para continuar.",
@@ -32,14 +30,6 @@ function isRealDate(s: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   const d = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
-}
-
-/** A height typed by the user: comma or point, 80 to 250 cm, one decimal. */
-function parseHeightCm(raw: string): number | null {
-  const s = raw.trim().replace(",", ".");
-  if (!/^\d{2,3}(\.\d)?$/.test(s)) return null;
-  const n = Number(s);
-  return n >= 80 && n <= 250 ? n : null;
 }
 
 function refresh() {

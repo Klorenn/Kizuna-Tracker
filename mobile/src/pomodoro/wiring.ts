@@ -2,6 +2,7 @@ import * as Crypto from "expo-crypto";
 import * as Notifications from "expo-notifications";
 import { Vibration } from "react-native";
 import { createMMKV } from "react-native-mmkv";
+import { loadPrefs } from "@/lib/pomodoro-core";
 import type { Send } from "@/lib/pomodoro-sync";
 import { ActionError, actions } from "../api/actions";
 import { queryClient } from "../data/wiring";
@@ -81,6 +82,14 @@ export function engineFor(userId: string, habitId: string, habitName?: string): 
 
 /** The habits of this account with a timer stored on this phone. */
 export const storedHabitIds = (userId: string) => habitIdsOf(store.kv, userId);
+
+/** The finished blocks this phone still has, sent once with no screen open. */
+export async function sendStoredBlocks(userId: string): Promise<void> {
+  for (const habitId of storedHabitIds(userId)) {
+    const name = loadPrefs(habitId, storageFor(userId)).habitName;
+    await engineFor(userId, habitId, name || undefined).sendNow();
+  }
+}
 
 /** Logout: no timer, preference or unsent block stays on the phone, and nothing in flight writes one back. */
 export function clearPomodoro(): void {

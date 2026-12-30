@@ -1,5 +1,6 @@
 import { TZDate } from "@date-fns/tz";
 import NetInfo, { addEventListener } from "@react-native-community/netinfo";
+import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import * as Crypto from "expo-crypto";
@@ -13,14 +14,16 @@ import { isWorkoutTapFlow } from "@/components/habit-row-equal";
 import { shouldShowFirstRunCard } from "@/lib/first-day";
 import { firstRunSteps } from "@/lib/first-run";
 import { logEntryHref } from "@/lib/log-text";
-import { NEEDS_NET } from "../api/actions";
 import { useSession } from "../auth/session";
 import { Cat } from "../components/Cat";
 import { useSaved } from "../data/use-saved";
 import { PhosphorIcon } from "../icons/svg";
 import { CardioSheet } from "../logs/CardioSheet";
+import { QUEUED_CHECKIN } from "../logs/queued-day";
 import { TimeSheet } from "../logs/TimeSheet";
+import { forgetDays } from "../logs/use-log-save";
 import { Backdrop } from "../look/Backdrop";
+import { settingsWaiting, subscribeSettings } from "../offline/settings";
 import { useOpen } from "../nav/open-path";
 import { PomodoroBanner } from "../pomodoro/PomodoroBanner";
 import { useTheme } from "../theme/ThemeProvider";
@@ -97,13 +100,14 @@ function undoPhoto(userId: string, habitId: string, itemId: string | undefined, 
   void forgetPhoto(dropped.uri);
 }
 
-type OpenSheet = { kind: "time"; row: TodayRow } | { kind: "cardio"; row: TodayRow; checkinId: string } | { kind: "undo"; row: TodayRow };
+type OpenSheet = { kind: "time"; row: TodayRow } | { kind: "cardio"; row: TodayRow } | { kind: "undo"; row: TodayRow };
 
 /** Hoy. It reads this phone's copy and queues every tap before any network; what surrounds the list comes from `loadExtras`. */
 export function HoyScreen() {
   const { colors, radius } = useTheme();
   const open = useOpen();
   const toast = useToast();
+  const client = useQueryClient();
   const userId = useSession().session?.user.id ?? null;
   const saved = useSaved(["hoy-extras"], loadExtras);
   const extras = saved.data;
@@ -118,6 +122,7 @@ export function HoyScreen() {
   const [readFailed, setReadFailed] = useState(false);
 
   useEffect(() => subscribeHoy(() => setRev((n) => n + 1)), []);
+  useEffect(() => subscribeSettings(() => setRev((n) => n + 1)), []);
   // midnight can pass with the app open, or asleep: Hoy moves to the new day by itself
   useEffect(() => {
     const again = () => setRev((n) => n + 1);
@@ -208,17 +213,17 @@ export function HoyScreen() {
 
   function mark(row: TodayRow, op: "check" | "undo") {
     const when = stamp();
-    if (when) queue(when.userId, { kind: "check", habitId: row.id, day: when.day, zone: when.zone, op });
+    if (!when) return;
+    queue(when.userId, { kind: "check", habitId: row.id, day: when.day, zone: when.zone, op });
+    if (op === "undo") forgetDays(client, when.userId, row.id);
   }
 
-  /** Workout: one tap marks the day and opens its log, which needs the saved check-in. */
-  async function openWorkout(row: TodayRow) {
-    if (!online) return toast(NEEDS_NET);
+  /** Workout: one tap marks the day and opens its log; what is written there is sent after the check. */
+  function openWorkout(row: TodayRow) {
     const when = stamp();
     if (!when) return;
     mark(row, "check");
-    await syncHoy(when.userId);
-    if (currentSnapshot(when.userId)?.todayCheckins.some((c) => c.habit_id === row.id)) open(logEntryHref(row.id, "workout", when.day));
+    open(logEntryHref(row.id, "workout", when.day));
   }
 
   async function takePhoto(row: TodayRow, itemId?: string) {
@@ -240,7 +245,7 @@ export function HoyScreen() {
   const actions: RowActions = {
     toggle: (row) => {
       if (locked) return;
-      if (!row.done && isWorkoutTapFlow(row)) void openWorkout(row);
+      if (!row.done && isWorkoutTapFlow(row)) openWorkout(row);
       else if (row.done && undoLosesCopy(row)) setSheet({ kind: "undo", row });
       else mark(row, row.done ? "undo" : "check");
     },
@@ -263,8 +268,8 @@ export function HoyScreen() {
       if (when && entry) queue(when.userId, { kind: "quantity", entryId, habitId: row.id, amount: entry.amount, day: when.day, zone: when.zone, op: "remove" });
     },
     open,
-    addTime: (row) => (online ? setSheet({ kind: "time", row }) : toast(NEEDS_NET)),
-    addCardio: (row, checkinId) => (online ? setSheet({ kind: "cardio", row, checkinId }) : toast(NEEDS_NET)),
+    addTime: (row) => setSheet({ kind: "time", row }),
+    addCardio: (row) => setSheet({ kind: "cardio", row }),
     addLog: (row) => {
       if (snapshot && row.logType !== "none" && row.logType !== "quantity") open(logEntryHref(row.id, row.logType, snapshot.today));
     },
@@ -278,6 +283,7 @@ export function HoyScreen() {
   });
 
   const today = snapshot?.today ?? "";
+  const target = sheet && snapshot ? { habitId: sheet.row.id, day: snapshot.today, zone: snapshot.timeZone } : null;
   const steps = extras ? firstRunSteps({ hasHabit: rows.length > 0, hasFriend: extras.hasFriend, hasPush: extras.hasPush }) : [];
   const dateLabel = format(snapshot ? new TZDate(now, snapshot.timeZone) : now, "EEE d MMM", { locale: es });
   const month = extras && extras.month !== null ? monthRowValue({ ok: true, completed: extras.month }) : null;
@@ -295,7 +301,7 @@ export function HoyScreen() {
           <NotificationBell />
         </View>
         {otherDay ? <Txt v="small" color="muted">{OTHER_DAY}</Txt> : null}
-        {link === false ? <Txt v="small" color="muted" numberOfLines={1}>{offlineCopy(ops.length, snapshot && !otherDay ? datosDe(snapshot) : "")}</Txt> : null}
+        {link === false ? <Txt v="small" color="muted" numberOfLines={1}>{offlineCopy(ops.length + (userId ? settingsWaiting(userId) : 0), snapshot && !otherDay ? datosDe(snapshot) : "")}</Txt> : null}
         {notice ? (
           <View accessibilityLiveRegion="polite" style={{ padding: 12, borderRadius: radius.md, backgroundColor: colors.alertSoft }}><Txt v="smallMedium" color="alertText">{notice}</Txt></View>
         ) : null}
@@ -327,7 +333,7 @@ export function HoyScreen() {
                       row={row}
                       timeZone={snapshot.timeZone}
                       locked={locked}
-                      checkinId={snapshot.todayCheckins.find((c) => c.habit_id === row.id)?.id ?? null}
+                      checkinId={snapshot.todayCheckins.find((c) => c.habit_id === row.id)?.id ?? (row.done ? QUEUED_CHECKIN : null)}
                       photoQueued={queuedPhoto(ops, row.id, undefined, today) !== null}
                       queuedSteps={row.items.filter((i) => queuedPhoto(ops, row.id, i.id, today)).map((i) => i.id)}
                       queuedSums={ops.flatMap((op) => (op.kind === "quantity" && op.op === "add" && op.habitId === row.id && op.day === today ? [op.entryId] : []))}
@@ -381,8 +387,8 @@ export function HoyScreen() {
           </Pressable>
         ) : null}
       </ScrollView>
-      {sheet?.kind === "time" ? <TimeSheet open mode={{ kind: "add", habitId: sheet.row.id }} preset={sheet.row.preset} onClose={() => setSheet(null)} onSaved={toast} /> : null}
-      {sheet?.kind === "cardio" ? <CardioSheet open habitId={sheet.row.id} mode={{ kind: "add", checkinId: sheet.checkinId }} defaultKind={sheet.row.preset === "walk" ? "walk" : "run"} onClose={() => setSheet(null)} onSaved={toast} /> : null}
+      {sheet?.kind === "time" && target ? <TimeSheet open target={target} mode={{ kind: "add", habitId: sheet.row.id }} preset={sheet.row.preset} onClose={() => setSheet(null)} onSaved={toast} /> : null}
+      {sheet?.kind === "cardio" && target ? <CardioSheet open target={target} mode={{ kind: "add", checkinId: QUEUED_CHECKIN }} defaultKind={sheet.row.preset === "walk" ? "walk" : "run"} onClose={() => setSheet(null)} onSaved={toast} /> : null}
       <ConfirmSheet
         open={sheet?.kind === "undo"}
         title="¿Deshacer el hábito de hoy?"

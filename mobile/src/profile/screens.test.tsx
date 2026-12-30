@@ -15,6 +15,7 @@ jest.mock("expo-router", () => ({ useRouter: () => mockRouter, useFocusEffect: (
 jest.mock("../auth/session", () => ({ useSession: () => ({ state: { status: "signedIn" }, session: null }) }));
 jest.mock("../data/me", () => ({ useIsAdmin: () => false }));
 jest.mock("../lib/env", () => ({ env: () => ({ supabaseUrl: "http://db", supabaseAnonKey: "x", apiUrl: "https://kizuna.app" }) }));
+jest.mock("@react-native-community/netinfo", () => ({ __esModule: true, default: { fetch: async () => ({ isConnected: true, isInternetReachable: true }) }, addEventListener: () => () => undefined }));
 jest.mock("../lib/supabase", () => ({ supabase: () => ({}) }));
 jest.mock("../push/wiring", () => ({ pushRegistrar: { permission: async () => "ask", enable: async () => "granted" } }));
 jest.mock("expo-alternate-app-icons", () => ({ supportsAlternateIcons: true, getAppIconName: () => null, setAlternateAppIcon: jest.fn() }));
